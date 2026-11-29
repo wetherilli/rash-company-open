@@ -875,6 +875,10 @@
   #log .mirlog .mlrow{display:flex;gap:10px;align-items:flex-start;margin-top:7px;}
   #log .mirlog .mllabel{flex:none;width:58px;color:var(--muted);font-size:11.5px;letter-spacing:.08em;padding-top:9px;}
   /* 한 줄에 셋 — 폭을 고정합니다(사용자 지침 2026-11-14). 넓은 화면 · 폰 모두 */
+  /* 영원 주간 랭킹 한 줄 아래의 편성 — 아이콘과 이름을 가로로(openEternalRank) */
+  .rkparty{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;}
+  .rkparty .rkm{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--text-2);}
+  .rkparty .rkm img{width:16px;height:16px;image-rendering:pixelated;image-rendering:crisp-edges;display:block;}
   #log .mirlog .mlchips{flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
   #log .mirlog .mlline{flex:1;color:var(--text-2);padding-top:6px;}
   #log .mirlog .mlchip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--panel-2);
@@ -923,6 +927,9 @@
                     font-size:11.5px;line-height:1.4;color:var(--text-2);}
   .packgate .pgfuse b{color:var(--gold);}
   .packgate .pgfuse .fzshort{display:none;color:var(--gold);font-weight:700;}
+  /* 이미 지닌 팩 — 합성 줄 자리에 회색으로(영원에서 같은 팩이 다시 설 때) */
+  .packgate .pgfuse.pgdup{border-color:var(--line);background:transparent;color:var(--text-3);}
+  .packgate .pgfuse.pgdup .fzshort{color:var(--text-3);}
   /* 8-2 카드 갈림길 — 카드 아이콘은 넓은 화면에서도 늘 보입니다(테마팩 카드의 .pgic 는 좁은 화면에서만) */
   .routegate .pgcard{text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;min-height:96px;}
   .routegate .rcic{margin-bottom:6px;}
@@ -1559,6 +1566,11 @@
   .bulletbox{margin:8px 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:6px;background:var(--panel-2);}
   .bulletbox p{margin:0;line-height:1.75;padding-left:1.1em;text-indent:-1.1em;color:var(--text-2);font-size:13px;}
   .bulletbox p + p{margin-top:4px;}
+  /* 흰 글씨 불릿 상자 — 테마마다 가장 밝은 글자색(--text)이라 밝은 테마에서도 읽힙니다 (영원 주간 랭킹) */
+  .bulletbox.bright p{color:var(--text);}
+  .slot .bulletbox{margin:6px 0 0;}
+  /* 랭킹 상품 한 줄 — 순위 열 · 상품 열(상품마다 줄바꿈) */
+  .bulletbox .rkpz{display:inline-grid;grid-template-columns:2.8em auto;text-indent:0;vertical-align:top;}
   .bulletbox p::before{content:"·";display:inline-block;width:1.1em;text-indent:0;color:var(--gold);font-weight:800;}
   /* 특정 배정의 선택 획득 줄 (engine.js openGacha · openPickupSpark) — 정보 상자와 배정 단추 사이 */
   .sparkrow{display:flex;gap:12px;align-items:center;margin:8px 0;padding:10px 14px;
@@ -1905,6 +1917,8 @@
   }
 
   .modalfoot{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+  /* 어비스 돌입 준비 — 영원 모드 손잡이(켜짐은 금빛) */
+  .modalfoot .mgeternal.on{border-color:var(--gold);color:var(--gold);}
   /* 맨 위로 올린 손잡이 줄 (engine.js liftSheetFoot) — 제목은 왼쪽, 손잡이는 오른쪽. 스크롤해도 위에 붙습니다 */
   .sheettop{
     position:sticky;top:-26px;z-index:6;   /* #modal 의 위 여백(26px)까지 덮어 위로 비치는 글이 없게 */display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;
@@ -2363,26 +2377,26 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.0.5"></script>
-<script src="data/vault.js?v=3.0.5"></script>
-<script src="data/characters.js?v=3.0.5"></script>
-<script src="data/skills.js?v=3.0.5"></script>
-<script src="data/allies.js?v=3.0.5"></script>
-<script src="data/gifts.js?v=3.0.5"></script>
-<script src="data/pickup.js?v=3.0.5"></script>
-  <script src="data/hard.js?v=3.0.5"></script>
-<script src="data/achievements.js?v=3.0.5"></script>
-<script src="data/mail.js?v=3.0.5"></script>
-<script src="data/notice.js?v=3.0.5"></script>
-<script src="data/patch.js?v=3.0.5"></script>
-<script src="data/event.js?v=3.0.5"></script>
-<script src="data/reward.js?v=3.0.5"></script>
-<script src="data/tutorial.js?v=3.0.5"></script>
-<script src="data/foes.js?v=3.0.5"></script>
-<script src="data/story.js?v=3.0.5"></script>
-<script src="data/mirrorpacks.js?v=3.0.5"></script>
-<script src="data/bgm.js?v=3.0.5"></script>
-<script src="engine.js?v=3.0.5"></script>
+<script src="data/access.js?v=3.1.0"></script>
+<script src="data/vault.js?v=3.1.0"></script>
+<script src="data/characters.js?v=3.1.0"></script>
+<script src="data/skills.js?v=3.1.0"></script>
+<script src="data/allies.js?v=3.1.0"></script>
+<script src="data/gifts.js?v=3.1.0"></script>
+<script src="data/pickup.js?v=3.1.0"></script>
+  <script src="data/hard.js?v=3.1.0"></script>
+<script src="data/achievements.js?v=3.1.0"></script>
+<script src="data/mail.js?v=3.1.0"></script>
+<script src="data/notice.js?v=3.1.0"></script>
+<script src="data/patch.js?v=3.1.0"></script>
+<script src="data/event.js?v=3.1.0"></script>
+<script src="data/reward.js?v=3.1.0"></script>
+<script src="data/tutorial.js?v=3.1.0"></script>
+<script src="data/foes.js?v=3.1.0"></script>
+<script src="data/story.js?v=3.1.0"></script>
+<script src="data/mirrorpacks.js?v=3.1.0"></script>
+<script src="data/bgm.js?v=3.1.0"></script>
+<script src="engine.js?v=3.1.0"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {

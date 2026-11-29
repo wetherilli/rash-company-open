@@ -256,6 +256,67 @@ const DEEP_MIX_VOICE = {
 const DEEP_ENH_PERK = { mult: 1.5, plus: 1 };
 /* 층을 넘길 때마다 받는 몫. firstMoney 는 «그 층에 처음 닿았을 때만» 나옵니다.
  * 완주 삯은 MIRROR_DEEP 의 bonus · codex · fragBoxSelect · event (mirrorClear 가 줍니다). */
+/* ── 영원 — 어비스 6층부터 끝없이 (사용자 지침 2026-11-28) ─────────────────
+ *  5층을 넘긴 뒤 [더 내려가기] 를 고르면 6층부터 이어집니다. 다 내려갔으면 갈림길의 [여기서 마치기].
+ *  수치 — 5층(DEEP_STEPS 의 끝 줄)에서 층마다 체력 × growth.hp · 공격 × growth.atk (체력 50 단위).
+ *    방어는 10층까지 층마다 defEarly(10층 큰보스 30 — 체포를 쓰게), 그 뒤로는 defLate 씩. 상한은 없습니다.
+ *  기믹 — 모든 선택지가 «뒤섞인» 것이고, 빌려 입는 수는 mix 표(그 층 이상에서 n).
+ *  갈림길 칸(fork) — 층마다 chance 로 서고, 서면 잡졸 · 보스 자리 가운데 하나(반반)가 전투 대신 카드 셋이 됩니다.
+ *    카드마다 결과를 미리 굴려 둡니다(odds — 특전 · 회복 · 조력자). 화면에는 이름만 보입니다.
+ *    특전은 «이번 판에 아직 안 가진» 테마팩 특전 하나(남은 것이 없으면 회복). 조력자는 allies 가운데 하나로,
+ *    그 층의 큰보스를 쓰러뜨릴 때까지 함께 갑니다. 카드 이름 · 그림은 8-2 갈림길 것 그대로. */
+const ETERNAL_RULE = {
+  growth: { hp: 1.15, atk: 1.08 },
+  defEarly: 2.4, defEarlyUntil: 10, defLate: 1,
+  mix: [ { from: 6, n: 2 }, { from: 11, n: 3 }, { from: 16, n: 4 } ],
+  /* 주간 랭킹 상품 — 지난주 1·2·3등에게, 그 주가 지난 뒤 처음 켤 때 한 번(보관함 정리 창으로).
+   * 순서대로 1등 · 2등 · 3등. 적는 법은 data/mail.js 의 give 와 같습니다. 액수는 사용자가 정합니다(2026-11-29) */
+  prize: [
+    { fragBoxSelect: 30, advisorTicket: 1 },
+    { fragBoxSelect: 20, giftTicket: 1 },
+    { fragBoxRandom: 20 }
+  ],
+  /* 층을 넘길 때의 몫 — 그 층 이상에서 이 줄(DEEP_PAY 대신). 안 2(사용자 지침 2026-11-28 — 6층이 5층보다 어려운데
+   * 1~5층 평균(교본 3 · 상자 6)의 3분의 1이라 짜다는 것). firstMoney 는 그 층에 처음 닿았을 때만 */
+  pay: [ { from: 6,  codex: 3, fragBox: 6,  firstMoney: 300 },
+         { from: 11, codex: 4, fragBox: 8,  firstMoney: 300 },
+         { from: 16, codex: 5, fragBox: 10, firstMoney: 300 } ],
+  fork: {
+    chance: 0.7,
+    odds: { perk: 0.6, heal: 0.3, ally: 0.1 },
+    allies: ["베르렐리우스", "하축론", "이서진"],
+    cards: [
+      { id: 1, name: "고드름이 자라있는 통로", img: "assets/scene/갈림길 고드름이 자라있는 통로.jpg",
+        lines: ["유리로 된 고드름이 천장에서 바닥까지 자라 있다.", "부러뜨리며 지나갈 때마다 저 아래에서 같은 소리가 되돌아온다."] },
+      { id: 2, name: "얼음 속에 갇혀있는 공룡", img: "assets/scene/갈림길 얼음 속에 갇혀있는 공룡.jpg",
+        lines: ["깨진 거울 속에 공룡 한 마리가 굳어 있다.", "눈만은 아직 이쪽을 따라 움직인다."] },
+      { id: 3, name: "망가진 전기울타리", img: "assets/scene/갈림길 망가진 전기울타리.jpg", wx: "snow",
+        lines: ["끊어진 울타리 너머로 푸른 불꽃이 튄다.", "무엇을 가두려던 것인지, 이제는 아무도 기억하지 못한다."] },
+      { id: 4, name: "부서진 사원증", img: "assets/scene/갈림길 부서진 사원증.jpg",
+        lines: ["바닥에 사원증 조각이 흩어져 있다.", "맞춰 보아도 얼굴 자리만은 끝내 비어 있다."] },
+      { id: 5, name: "폭발한 사무실", img: "assets/scene/갈림길 폭발한 사무실.jpg",
+        lines: ["책상과 서류가 터져 나간 그대로 공중에 멈춰 있다.", "시계만 거꾸로 돌고 있다."] },
+      { id: 6, name: "낙서가 가득한 회의실", img: "assets/scene/갈림길 낙서가 가득한 회의실.jpg",
+        lines: ["화이트보드마다 같은 글씨가 빽빽하다. «더 아래로.»", "누가 썼는지는 알 수 없다."] },
+      { id: 7, name: "폐쇄된 실험실", img: "assets/scene/갈림길 폐쇄된 실험실.jpg",
+        lines: ["봉인 테이프가 안쪽에서 찢겨 있다.", "시험관 속 액체가 이쪽 발소리에 맞춰 출렁인다."] },
+      { id: 8, name: "틈이 보이는 공간", img: "assets/scene/갈림길 틈이 보이는 공간.jpg",
+        lines: ["거울과 거울 사이에 손가락 하나 들어갈 틈이 있다.", "그 틈으로 다른 층의 빛이 새어 든다."] },
+      { id: 9, name: "놓쳐버린 돋보기", img: "assets/scene/갈림길 놓쳐버린 돋보기.jpg",
+        lines: ["금테 돋보기 하나가 유리 바닥 위를 구른다.", "비춰 보면 바닥 아래가 한 겹 더 보인다."] }
+    ],
+    tails: {
+      perk: "유리 조각 하나가 손에 박히듯 쥐어진다. 차갑지 않다.",
+      heal: "깨진 틈으로 바람이 든다. 숨이 한결 가벼워진다."
+    }
+  }
+};
+
+/* 행운의 클로버 — 영원에서 이미 지닌 팩(합성 특전의 재료 포함)에 다시 들어서면 특전 대신 받습니다(사용자 지침 2026-11-28).
+ * 하나마다 층 보상(황금교본 · 선택 상자 · 처음 닿은 층 원고료)이 payUp 만큼 늡니다 — 여럿이면 더해지되 max 개까지(사용자 지침 2026-11-28 — 상한).
+ * 테마팩 특전과 같은 결로 고를 때 얻고, 그 팩을 넘지 못하면 잃습니다. 아이콘은 assets/icon/<name>.png */
+const MIRROR_CLOVER = { name: "행운의 클로버", payUp: 0.20, max: 5 };   // 5개 = +100%
+
 const DEEP_PAY = {
   codex:      1,
   fragBox:    2,
@@ -317,14 +378,14 @@ const MIRROR_PACKS = [
   { id: "rail3pack1", name: "두 번 우는 것", railOnly: true, tier: "railLine3",
     bg: "assets/scene/거울굴절철도3호선중간역.jpg",
     foes: ["geugya_remnant", "deathleaper", "rail3_locust"],
-    perk: { name: "먼저 우는 쪽", desc: "적의 선공으로 받는 피해 -50%.", effect: { firstCut: 0.50 } } },
+    perk: { name: "먼저 우는 쪽", desc: "적의 선공으로 받는 피해 -25%.", effect: { firstCut: 0.25 } } },
   { id: "rail3pack2", name: "감은 눈", railOnly: true, tier: "railLine3",
     bg: "assets/scene/거울굴절철도3호선종착역.jpg",
     foes: ["hwangjeo_phantasm", "tanaconda", "rail3_therizino"],
-    perk: { name: "감은 눈으로 본 것", desc: "광역 공격에 방어를 고르면 그 피해를 절반 더 줄인다.", effect: { aoeGuardCut: 0.5 } } },
+    perk: { name: "감은 눈으로 본 것", desc: "광역 공격에 방어를 고르면 그 피해를 20% 더 줄인다.", effect: { aoeGuardCut: 0.20 } } },
   { id: "pack15", name: "숨겨둔 로단", bg: "assets/scene/공격받은 메카고질라.jpg",
     foes: ["olympiad_rival", "gimhuijae", "rodan_toy"],
-    perk: { name: "꺾이지 않는 날개", desc: "광역 공격으로 받는 피해 -30%.", effect: { aoeCut: 0.30 } } },
+    perk: { name: "꺾이지 않는 날개", desc: "광역 공격으로 받는 피해 -20%.", effect: { aoeCut: 0.20 } } },
   /* ⚠ 2026-10-14 에 다시 갈랐습니다(사용자 지침) — «한 팩에 초대형 보스는 하나만».
    * 이서진(2500)과 기가노토사우루스(2800)를 스토리에 맞춰 크게 올리고 나니, 둘이 한 팩에
    * 서던 「돌아온 원한」이 체력 합 5490 으로 거울 던전에서 가장 무거운 팩(G안 팩 4140)을
@@ -440,14 +501,14 @@ const PERK_FUSES = [
     perk: { name: "만석 출항", desc: "매 전투를 관리력이 가득 찬 채로 시작하고, 최대 관리력 +2.",
             effect: { manageFull: true, manageMax: 2 } } },
   { id: "divein", parts: ["rail3pack1", "pack06"], deep: true,
-    perk: { name: "먼저 뛰어드는 쪽", desc: "적의 선공 피해 -50%, 이번 판 3번까지는 선공 무효. 매 전투 1턴 전원 공격력 +150%, 시작 관리력 +1.",
-            effect: { firstCut: 0.5, firstNullify: 3, firstTurnAtk: 1.5, manage: 1 } } },
+    perk: { name: "먼저 뛰어드는 쪽", desc: "적의 선공 피해 -40%, 이번 판 1번은 선공 무효. 매 전투 1턴 전원 공격력 +150%, 시작 관리력 +1.",
+            effect: { firstCut: 0.40, firstNullify: 1, firstTurnAtk: 1.5, manage: 1 } } },
   { id: "whiptea", parts: ["pack09", "pack04"],
     perk: { name: "채찍과 찻잔", desc: "교정으로 줄이는 피해 +15%p, 독촉의 배수가 1.5에서 2.5로 오르고, 전투 시작 관리력 +1.",
             effect: { correct: 0.15, push: 1.0, manage: 1 } } },
   { id: "blindflight", parts: ["pack15", "rail3pack2"], deep: true,
-    perk: { name: "눈을 감고 나는 법", desc: "광역 피해 -30%, 방어를 고르면 절반 더. 매 전투 첫 광역은 방어 없이도 최소 -60%.",
-            effect: { aoeCut: 0.3, aoeGuardCut: 0.5, aoeFirstCut: 0.6 } } },
+    perk: { name: "눈을 감고 나는 법", desc: "광역 피해 -20%, 방어를 고르면 20% 더. 매 전투 첫 광역은 방어 없이도 최소 -60%.",
+            effect: { aoeCut: 0.20, aoeGuardCut: 0.20, aoeFirstCut: 0.6 } } },
   { id: "rightbone", parts: ["pack05", "rail2pack"], deep: true,
     perk: { name: "바로 맞춘 뼈", desc: "전원의 공격력 +25%, 방어력 +30%, 최대 체력 +15%.",
             effect: { all: { atk: 0.25, def: 0.30, hp: 0.15 } } } },

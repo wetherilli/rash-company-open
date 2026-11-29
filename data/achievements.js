@@ -394,5 +394,25 @@ const ACHIEVEMENTS = [
     reward: "E.G.O 기프트 선택권 1개",
     when: { kill: "지와", where: "mirrorDeep", synergy: "흑수들의 왕" },
     give: { giftTicket: 1 }
+  },
+  /* 사용자 지침(2026-11-28) — 어비스 영원 15층. 이름도 사용자 지침.
+   * «닿는다» 는 처음 닿은 층 원고료와 같은 결로 «그 층을 넘겼을 때» 입니다.
+   * engine.js SCENE_EXT.deepPackDone 이 15층 이상을 넘기면 checkAchievements(null, "mirrorDeep:floor15") 를 부릅니다. */
+  {
+    name: "빛이 들지 않는 곳",
+    desc: "어비스 거울 던전을 15층까지 내려간다.",
+    reward: "지원 작성위원 ★★★ B구역 등업게시판 이종희",
+    when: { clear: "mirrorDeep:floor15" },
+    give: { support: "B구역 등업게시판|이종희" }
+  },
+  /* 사용자 지침(2026-11-29) — 영원 모드 주간 랭킹 1~3위. 이름 · 보상도 사용자 지침.
+   * 순위는 주가 지나야 정해지므로, 새 주에 처음 켤 때 지난주 순위를 보는 engine.js rankPrizeCheck 가
+   * 3위 안이면 checkAchievements(null, "rankTop3") 를 부릅니다 — 주간 상품과 같은 자리입니다. */
+  {
+    name: "내가 최고야",
+    desc: "영원 모드 주간 랭킹에서 순위권(1~3위)에 든다.",
+    reward: "E.G.O 기프트 선택권 1개",
+    when: { clear: "rankTop3" },
+    give: { giftTicket: 1 }
   }
 ];

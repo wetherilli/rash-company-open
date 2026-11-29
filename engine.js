@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.0.5";
+const VERSION = "3.1.0";
 const VERSION_NAME = "그리워할 수 밖에 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -326,6 +326,12 @@ function vaultBody() {
      * vaultSig() 에는 넣지 않습니다 — 옛 판 셈법(vaultSigOld…)을 또 하나 얼려야 하고,
      * 배정 진행 기록이라 출석 · 탐사와 같은 결로 둡니다. 합칠 때는 vaultMergeOnce 가 큰 쪽을 남깁니다. */
     pickupPts: S.pickupPts || {},
+    /* 영원 주간 랭킹 상품을 살펴본 주(그 주 월요일 'YYYY-MM-DD') — 한 주에 한 번만 받게 (rankPrizeCheck) */
+    rankPrizeWeek: S.rankPrizeWeek || "",
+    /* 받은 랭킹 상품 알림 — 보관함 정리 창을 볼 때까지 남깁니다(glass 가 보관함을 다시 읽으므로 S 에만 두면 사라집니다) */
+    rankNote: S.rankNote || null,
+    /* 지난주 랭킹 결과를 아직 못 보여 준 주 — 유리창에서 한 번 띄우고 지웁니다(rankPrizeCheck · glass) */
+    rankShow: S.rankShow || "",
     /* 엔케팔린 캡슐 — 보관함에서 바로 쓰는 소모품. 개수 하나만 남깁니다. */
     enkCap:   enkCapCount(),
     /* 동기화 모듈 — 캡슐과 같은 결의 소모품. 개수 하나만 남깁니다. SYNC_MODULE 참고. */
@@ -414,6 +420,9 @@ function loadVault() {
     frags:    v.frags || {},
     sync:     v.sync || {},
     fragBox:  v.fragBox || { select: 0, random: 0 },
+    rankPrizeWeek: typeof v.rankPrizeWeek === "string" ? v.rankPrizeWeek : "",
+    rankNote: v.rankNote || null,
+    rankShow: typeof v.rankShow === "string" ? v.rankShow : "",
     pickupPts: v.pickupPts || {},     // 특정 배정 선택 획득 횟수 — newState 가 내려간 배정 몫을 상자로 돌려줍니다
     enkCap:   (+v.enkCap) || 0,
     syncModule: (+v.syncModule) || 0,
@@ -833,6 +842,8 @@ function vaultMergeOnce(seed) {
   const pa = Object.assign({}, seed.pickupPts || {}), pb = now.pickupPts || {};
   for (const k in pb) pa[k] = Math.max(+pa[k] || 0, +pb[k] || 0);
   seed.pickupPts = pa;
+  /* 랭킹 상품을 살펴본 주 — 늦은 쪽(옛 파일을 들여와 지난주 상품을 또 받지 않게) */
+  if ((now.rankPrizeWeek || "") > (seed.rankPrizeWeek || "")) seed.rankPrizeWeek = now.rankPrizeWeek;
   return seed;
 }
 
@@ -906,6 +917,7 @@ const KZ_API       = "https://konzentrat-next.dinozexal315.workers.dev/api";
 const KZ_TOKEN_KEY = "rash_company_kz_token";   // 콘첸트라트 로그인 토큰
 const KZ_USER_KEY  = "rash_company_kz_user";    // 연결한 이름 (보여 주기용)
 const KZ_AT_KEY    = "rash_company_kz_at";      // 마지막으로 구름과 맞춘 때 — 서버가 준 updatedAt 그대로
+const KZ_RANK_KEY  = "rash_company_kz_rank";    // 아직 못 올린 영원 랭킹 결과 카드(오프라인이었을 때) — 하나만 남깁니다
 
 const Cloud = {
   on()   { return !!Store.get(KZ_TOKEN_KEY); },
@@ -979,7 +991,36 @@ const Cloud = {
      * 출입 코드를 넘은 뒤에만 — 알림은 싸움 중 업적처럼 지금 기록에 뜹니다. */
     if (gateOpen() && cloudLinkAchieve())
       this.push().catch(() => {});
+    if (Store.get(KZ_RANK_KEY)) this.rankPut().catch(() => {});
+    if (gateOpen()) rankPrizeCheck().catch(() => {});
   },
+
+  /* ── 영원 모드 주간 랭킹 (사용자 지침 2026-11-29) ──
+   *  판을 마친 결과 카드(mirrorRecordBuild)를 통째로 올립니다 — 랭킹에서 누르면 그 사람의 편성 · 고른 팩이 뜹니다.
+   *  서버(콘첸트라트 eternalRankPut)가 «그 주 본인 기록보다 높을 때만» 바꾸고, 주는 서버 시각(한국 월요일 0시)으로 가릅니다.
+   *  쓰기마다 서버가 전역 잠금을 잡으므로 판이 끝날 때 한 번만 보냅니다. 닿지 못하면 하나만 남겨 두었다가
+   *  다음에 켤 때(autoPull) 보냅니다 — 더 높은 층의 카드가 오면 그것으로 갈아 끼웁니다. */
+  async rankPut(rec) {
+    if (rec) {
+      let old = null;
+      try { old = JSON.parse(Store.get(KZ_RANK_KEY) || "null"); } catch (e) { old = null; }
+      if (!old || !(old.floor >= rec.floor)) Store.set(KZ_RANK_KEY, JSON.stringify(rec));
+    }
+    if (!this.on()) return null;
+    let card = null;
+    try { card = JSON.parse(Store.get(KZ_RANK_KEY) || "null"); } catch (e) { card = null; }
+    if (!card || !card.floor) { Store.del(KZ_RANK_KEY); return null; }
+    try {
+      const r = await this.call("eternalRankPut", { floor: card.floor, card: JSON.stringify(card), ver: card.ver || VERSION });
+      Store.del(KZ_RANK_KEY);
+      return r;
+    } catch (e) {
+      /* 연결 문제가 아니면(PIN 없는 계정 · 너무 큰 카드) 다시 보내 봐야 같으니 버립니다 */
+      if (e && e.code !== "network" && e.code !== "busy" && e.code !== "auth") Store.del(KZ_RANK_KEY);
+      throw e;
+    }
+  },
+  rankList(back) { return this.call("eternalRankList", { back: back || 0 }); },
 
   disconnect() { Store.del(KZ_TOKEN_KEY); Store.del(KZ_USER_KEY); Store.del(KZ_AT_KEY); }
 };
@@ -1471,6 +1512,9 @@ function newState() {
     fragBox,
     pickupPts,              // 특정 배정 선택 획득 횟수 { 배정 name: 횟수 }
     pickupNote,             // 내려간 배정의 횟수를 상자로 돌려줬을 때 한 번 알릴 내용
+    rankPrizeWeek: (v && typeof v.rankPrizeWeek === "string") ? v.rankPrizeWeek : "",
+    rankShow: (v && typeof v.rankShow === "string") ? v.rankShow : "",
+    rankNote: (v && v.rankNote && v.rankNote.week) ? v.rankNote : null,   // 지난주 랭킹 상품을 받았을 때 한 번 알릴 내용 (rankPrizeCheck)
     supportNote,            // 업적 ✓ 인데 없던 지원 작성위원을 채웠을 때 한 번 알릴 내용
     enkCap: (v && +v.enkCap) || 0,   // 엔케팔린 캡슐 — 보관함에 남는 소모품
     syncModule: (v && +v.syncModule) || 0,   // 동기화 모듈 — 보관함에 남는 소모품
@@ -1657,7 +1701,7 @@ function openPatch(back) {
  *  예전에는 유리창 기록칸에 글줄로만 찍혀 지나가 버렸습니다. 이제 상점 알림(openNotice) 다음에
  *  창 하나로 띄웁니다(glass). 띄울 때 지우고 곧바로 보관함에 적습니다 — 도장을 찍어 두어야
  *  다음 번에 또 깎이거나 또 돌려받지 않습니다. */
-function vaultChangeDue() { return !!(S && (S.verNote || S.eventNote || S.pickupNote || S.supportNote)); }
+function vaultChangeDue() { return !!(S && (S.verNote || S.eventNote || S.pickupNote || S.supportNote || S.rankNote)); }
 function vaultChangeGroups() {
   const out = [];
   const n = S.verNote;
@@ -1692,11 +1736,17 @@ function vaultChangeGroups() {
     lines: sn.map(x => iconMini(supportIconName(x)) + "업적 「" + x.ach + "」의 보상 " + stars(x.star) + " " + x.sp +
                        josa(x.sp, "을") + " 보관함에 넣어 드렸습니다.")
   });
+  const rk = S.rankNote;
+  if (rk) out.push({
+    head: "영원 모드 주간 랭킹 " + rk.rank + "등",
+    lines: ["지난주(" + rk.week.replace(/-/g, ".") + " 월요일부터) 영원 모드에서 <b>" + rk.floor + "층</b>까지 넘겨 <b>" + rk.rank + "등</b>을 했습니다."]
+      .concat(rk.give.map(x => "<b>" + x + "</b>" + josa(x.replace(/<[^>]*>/g, ""), "을") + " 보관함에 넣어 드렸습니다."))
+  });
   return out;
 }
 function openVaultChange(then) {
   const groups = vaultChangeGroups();
-  S.verNote = null; S.eventNote = null; S.pickupNote = null; S.supportNote = null;
+  S.verNote = null; S.eventNote = null; S.pickupNote = null; S.supportNote = null; S.rankNote = null;
   saveVault();
   $modal.classList.add("on");
   $sheet.innerHTML = '<h2>보 관 함 정 리</h2>' +
@@ -2355,8 +2405,10 @@ function packPerks() {
   if (!S || !S.mirror || !S.railSave || typeof MIRROR_PACKS === "undefined") return [];
   const rule = mirrorRuleNow();
   if (!rule || !rule.packRounds || S.railSave.key !== rule.key) return [];
-  const ids = (S.railSave.clearedPacks || []).concat(S.railSave.current ? [S.railSave.current] : []);
+  const ids = heldPackIds();
+  const cl = cloverCount();
   return fusePackPerks(ids, rule)
+    .concat(cl ? [{ name: MIRROR_CLOVER.name, desc: cloverDesc(cl) + (cl > 1 ? " (" + cl + "개)" : ""), effect: {}, clover: cl }] : [])
     .concat(emberReady() ? [MIRROR_EMBER_PERK] : []);   // 「불씨」 가호 — 쓰기 전까지만
 }
 
@@ -2401,7 +2453,11 @@ function fusePackPerks(ids, rule) {
 /* 이번 판에 들고 있는 팩 id — 갈림길 카드의 «합쳐짐» 귀띔이 봅니다 */
 function heldPackIds() {
   if (!S || !S.railSave) return [];
-  return (S.railSave.clearedPacks || []).concat(S.railSave.current ? [S.railSave.current] : []);
+  /* 영원의 갈림길에서 받은 특전(forkPerks)도 «들고 있는 팩» 입니다. 한 판에 같은 팩이 두 번 들 수 있어(영원에서 풀을
+   * 다 쓰면) 겹친 것은 한 번만 셉니다 — 특전이 두 겹으로 붙지 않게 */
+  const all = (S.railSave.clearedPacks || []).concat(S.railSave.forkPerks || [],
+                                                     S.railSave.current ? [S.railSave.current] : []);
+  return all.filter((id, i) => all.indexOf(id) === i);
 }
 /* 이 팩을 고르면 지닌 특전과 맞물리는 조합 — 없으면 null */
 function fuseWith(packId) {
@@ -2937,7 +2993,7 @@ function foeTypeText(b) {
 /* 팩을 고른 자리(enterPack)에서 부릅니다 — 얻었음을 알리고, «얻는 순간» 듣는 것(광신·보복)을 겁니다.
  * 그 몫은 S.arc 에 바로 얹히므로, enterPack 이 부르기 «전에» 갈림길 때의 S.arc 를
  * S.railSave.arc 로 떠 둡니다 — 지거나 이어하면 resumeMirror 가 그것으로 되돌립니다. */
-function grantPackPerk(packId) {
+function grantPackPerk(packId, fromFork) {
   const pack = (typeof MIRROR_PACKS !== "undefined") ? MIRROR_PACKS.find(x => x.id === packId) : null;
   /* 어비스 거울 던전 — 강화 선택지로 들어섰으면 강화된 특전을 얻습니다 */
   const p = deepPerkOf(pack, !!(deepRule() && S.railSave && S.railSave.currentEnh));
@@ -2950,7 +3006,8 @@ function grantPackPerk(packId) {
   divider();
   say("▶ 특전 「" + p.name + "」을 얻었다.", "gain");
   say("　" + p.desc, "sys");
-  say("　이 팩부터 거울을 나설 때까지 이어진다. 이 팩을 넘지 못하면 잃는다.", "sys");
+  say(fromFork ? "　거울을 나설 때까지 이어진다."
+               : "　이 팩부터 거울을 나설 때까지 이어진다. 이 팩을 넘지 못하면 잃는다.", "sys");
   /* 특전 합성 — 이 팩으로 재료가 다 모였으면 합쳐졌음을 알리고, «얻는 순간» 듣는 몫의 차이를 더 얹습니다 */
   const fused = packPerks().find(k => k.fuse && k.from.indexOf(packId) >= 0);
   if (!fused) return;
@@ -2973,6 +3030,57 @@ function arcCopy(a) {
   for (const k in (a.stacks || {})) stacks[k] = Object.assign({}, a.stacks[k]);   // 인격 스택(히트 · 염화)도 함께
   return { kills: a.kills || 0, retribution: Object.assign({}, a.retribution), stacks: stacks };
 }
+/* 이 판에 이미 지닌 팩인가 — 넘긴 팩 · 영원 갈림길 특전 · 합성 특전의 재료 모두(heldPackIds).
+ * 지금 들어서는 팩(current)은 빼고 봅니다 — openPackGate 가 지우지만, 고르기 전 자리라도 틀리지 않게 */
+function packHeldBefore(rule, packId) {
+  const rs = S.railSave;
+  if (!rs || rs.key !== rule.key) return false;
+  const ids = (rs.clearedPacks || []).concat(rs.forkPerks || []);
+  return ids.indexOf(packId) >= 0;
+}
+/* 지닌 팩을 «강화 자리» 로 다시 들어서면 그 특전이 강화로 오릅니다 — 어비스 1~3층에서 강화 없이 넘긴 팩을 영원에서 만날 때 */
+function packDupUpgrades(rule, packId) {
+  const rs = S.railSave;
+  return !!(rule.deep && rs && rs.currentEnh && (rs.enh || []).indexOf(packId) < 0);
+}
+/* 지금 듣는 특전(합성 포함)이 주는 광신의 합 — 강화로 오를 때 그 차이만 얹으려고 */
+function perkKillSum() {
+  return packPerks().reduce((t, k) => t + ((k.effect && k.effect.kills) || 0), 0);
+}
+/* 행운의 클로버 — 지닌 수(넘긴 팩 몫 + 지금 치르는 팩 몫)와 층 보상 배수 */
+function cloverCount() {
+  const rs = S.railSave;
+  if (!rs || typeof MIRROR_CLOVER === "undefined") return 0;
+  return Math.min(MIRROR_CLOVER.max || Infinity, (rs.clover || 0) + (rs.currentDup && rs.current ? 1 : 0));
+}
+function cloverDesc(n) { return "층 보상 +" + Math.round(MIRROR_CLOVER.payUp * n * 100) + "%."; }
+function cloverPay(v) { return Math.round(v * (1 + MIRROR_CLOVER.payUp * cloverCount())); }
+
+/* 이미 지닌 팩에 다시 들어설 때 — 새로 얻는 것이 없다고 알리거나, 강화로 오른 몫만 얹습니다 */
+function regrantPackPerk(packId, upgrade, killsBefore) {
+  const pack = MIRROR_PACKS.find(x => x.id === packId);
+  const p = deepPerkOf(pack, upgrade);
+  if (!p) return;
+  divider();
+  if (!upgrade) {
+    const c = MIRROR_CLOVER;
+    if (c.max && (S.railSave.clover || 0) >= c.max) {   // 이미 상한 — 더 늘지 않습니다
+      say("▶ 「" + p.name + "」" + josa(p.name, "은") + " 이미 지닌 특전이다. 「" + c.name + "」" + josa(c.name, "은") + " 이미 가득하다(층 보상 +" + Math.round(c.payUp * c.max * 100) + "%).", "sys");
+      return;
+    }
+    say("▶ 「" + p.name + "」" + josa(p.name, "은") + " 이미 지닌 특전이다. 대신 「" + c.name + "」" + josa(c.name, "을") + " 얻었다.", "gain");
+    say("　" + cloverDesc(1) + (c.max ? " 최대 " + c.max + "개(+" + Math.round(c.payUp * c.max * 100) + "%)까지 더해진다." : ""), "sys");
+    say("　이 팩부터 거울을 나설 때까지 이어진다. 이 팩을 넘지 못하면 잃는다.", "sys");
+    return;
+  }
+  if (!S.arc) S.arc = { kills: 0, retribution: {} };
+  const gain = perkKillSum() - killsBefore;
+  if (gain > 0) S.arc.kills = (S.arc.kills || 0) + gain;
+  say("▶ 지닌 특전 「" + p.name + "」" + josa(p.name, "이") + " 강화되었다.", "gain");
+  say("　" + p.desc, "sys");
+  say("　이 팩을 넘지 못하면 강화는 풀린다.", "sys");
+}
+
 /* 갈림길의 세 갈래를 «카드» 로 세웁니다 (사용자 지침 2026-10-14 — 글줄로 적으니 안 읽혔습니다).
  * 카드 하나가 길 하나입니다: 어느 길인지 · 팩 이름 · 그 팩이 주는 특전(아이콘 · 이름 · 효과).
  * 카드를 누르면 그 길로 들어갑니다 — 예전의 경로 손잡이 셋을 이 카드가 대신합니다.
@@ -2988,6 +3096,8 @@ function drawPackGate(shown, heardId, picking, onPick) {
   const box = document.createElement("div");
   box.className = "packgate";
   const held = packPerks();
+  const heldIds = S.railSave ? (S.railSave.clearedPacks || []).concat(S.railSave.forkPerks || []) : [];   // packHeldBefore 와 같은 잣대
+  const heldEnh = (S.railSave && S.railSave.enh) || [];
   let h = "";
   if (held.length)
     h += '<div class="pgheld"><span class="pglabel">지닌 특전</span>' +
@@ -3017,7 +3127,11 @@ function drawPackGate(shown, heardId, picking, onPick) {
                   '<div><div class="pgname">' + k.name + '</div><div class="sub">' + k.desc + '</div></div>' +
                 '</div>'
               : '<div class="sub">특전 없음</div>') +
-           fuseHintHTML(p.id, enhAt[i]) +
+           (heldIds.indexOf(p.id) >= 0
+              ? '<div class="pgfuse pgdup"><span class="fzlong">' +
+                  (enhAt[i] && heldEnh.indexOf(p.id) < 0 ? '지닌 특전 — 넘기면 <b>강화</b>' : ((MIRROR_CLOVER.max && (S.railSave.clover || 0) >= MIRROR_CLOVER.max) ? '이미 지닌 특전 — 클로버도 가득' : '이미 지닌 특전 — 대신 <b>' + MIRROR_CLOVER.name + '</b>')) +
+                '</span><span class="fzshort">지님</span></div>'
+              : fuseHintHTML(p.id, enhAt[i])) +
          '</div>';
   });
   h += '</div>';
@@ -7310,7 +7424,8 @@ function play(s) {
        * mirrorClear() 가 결과 카드(고른 테마팩 목록)를 지을 때 이걸 읽습니다. */
       /* 특전은 팩을 고를 때 이미 얻었습니다(enterPack) — 깬 팩 목록에 실리면서 굳습니다 */
       S.railSave = { key: rule.key, round: nextRound, clearedPacks: cleared, arc: arcCopy(S.arc),
-                     boons: (S.railSave && S.railSave.boons) || null };   // 가호는 판 끝까지 갑니다
+                     boons: (S.railSave && S.railSave.boons) || null,     // 가호는 판 끝까지 갑니다
+                     fuseUse: Object.assign({}, S.railSave && S.railSave.fuseUse) };   // 판마다 쓴 횟수 — 층을 넘어도 이어지게
       if (nextRound > rule.packRounds) return mirrorClear();
       saveVault();
       openPackGate(rule, nextRound, cleared);
@@ -10746,7 +10861,7 @@ function defeat() {
 
   buttons([
     packCP
-      ? { label: "테마팩 선택으로", cls: "primary", fn: () => {
+      ? { label: (mrule.deep && eternalForkCP(S.railSave.round || 1)) ? "갈림길로" : "테마팩 선택으로", cls: "primary", fn: () => {
           S.waiting = false;
           resumeMirror();
         } }
@@ -15487,6 +15602,9 @@ function mirrorFoeCopy(id, src, r, k, dk, base) {
    *  강타만 쓰고, 광역 선공은 **어려움과 거울에서만** 합니다. 어려움 쪽은
    *  data/hard.js 의 HARD_STEPS.<장>.foes 가 같은 꼴로 맡습니다. */
   /* id 는 «열쇠 글자» 입니다 — 사본은 FOES[id] 쪽입니다(2026-11-14 에 이걸로 한 번 틀렸습니다) */
+  /* 제 곡 — 이서진 · 이창수 · 모든 것을 그리워하는 유아인처럼 곡을 가진 적은 거울에서도 그 곡으로 섭니다(사용자 지침 2026-11-28).
+   * 예전에는 이 칸을 옮기지 않아, foes.js 의 «거울 테마팩에서는 전투가 시작될 때부터» 가 실제로는 안 되고 있었습니다(bgmWant 는 사본을 봅니다). */
+  if ("bgm" in f) FOES[id].bgm = f.bgm;
   if (f.mirrorAdd) for (const key in f.mirrorAdd) FOES[id][key] = f.mirrorAdd[key];
   return id;
 }
@@ -15679,6 +15797,8 @@ const MIRROR_BINDS = [
 ];
 /* 돌입 준비 화면에서 켜 둔 제약 — 가호처럼 창을 닫았다 열어도 남고, 새로고침하면 다 꺼집니다 */
 let MIRROR_BIND_PICK = {};
+/* 영원 모드 손잡이(어비스 돌입 준비 화면) — 처음은 켜짐. 제약처럼 창을 닫았다 열어도 남고, 새로고침하면 켜짐으로 */
+let MIRROR_ETERNAL_PICK = true;
 function bindDef(id) { return MIRROR_BINDS.find(x => x.id === id) || null; }
 /* 지금 판에 걸린 제약인가 — 거울 안이고, 이 갈래의 진행(railSave)에 실렸을 때만.
  * slotCount 가 판 밖에서도 부르므로 S 부터 차례로 봅니다. */
@@ -15975,6 +16095,19 @@ function openMirrorGate(tier, back) {
            '</div>' +
            (bindN ? '<div class="mgnote red">건 제약 <b>' + bindN + '개</b>　·　완주 보상 <b>×' +
                     bindRewardMult(bindPickedIds()) + '</b></div>' : '');
+      /* 영원 모드 주간 랭킹(사용자 지침 2026-11-29) — 콘첸트라트에 연결된 사람끼리 */
+      if (typeof ETERNAL_RULE !== "undefined")
+        h += '<div class="mghead">주간 랭킹</div>' +
+             '<div class="grid one"><div class="slot hasic" id="mgrank">' + iconHTML("황금교본") + '<div>' +
+               '<div class="nm">영원 모드 주간 랭킹</div>' +
+               /* 설명은 흰 글씨 불릿 상자로 한 줄씩 (사용자 지침 2026-11-29) */
+               '<div class="bulletbox bright">' + [
+                 '이번 주 영원 모드에서 <b>몇 층까지 넘겼는지</b> 겨룹니다.',
+                 '줄을 누르면 그 판의 <b>결과 카드</b>(편성 · 고른 테마팩)가 뜹니다.',
+                 '<b>월요일 0시</b>에 새로 셉니다.',
+                 Cloud.on() ? '' : '<b>[기록] → [콘첸트라트 연결]</b>을 해야 랭킹에 오릅니다.'
+               ].filter(Boolean).map(x => '<p>' + x + '</p>').join('') + '</div>' +
+             '</div></div></div>';
     }
 
     if (MIRROR_PREP_ACTIONS.length) {
@@ -16014,6 +16147,11 @@ function openMirrorGate(tier, back) {
 
     h += '<div class="modalfoot">' +
            '<button id="mgback" class="ghost">돌아가기</button>' +
+           /* 어비스 — 영원 모드 손잡이(사용자 지침 2026-11-28). 켜 두면 5층을 마쳤을 때 더 내려갈지 묻습니다 */
+           (rule.deep && typeof ETERNAL_RULE !== "undefined"
+             ? '<button id="mgeternal" class="ghost mgeternal' + (MIRROR_ETERNAL_PICK ? ' on' : '') + '"' +
+               ' title="켜 두면 5층을 마쳤을 때 영원 모드(6층부터 끝없이)로 진행할지 묻습니다">영원 모드 ' +
+               (MIRROR_ETERNAL_PICK ? 'ON' : 'OFF') + '</button>' : '') +
            (saved ? '<button id="mgresume" class="primary">이어하기</button>' : '') +
            '<button id="mgenter"' + (saved ? ' class="ghost"' : ' class="primary"') +
              (canGo ? '' : ' disabled') + '>' +
@@ -16059,7 +16197,13 @@ function openMirrorGate(tier, back) {
       const boons = rule.packRounds ? boonPickedIds() : [];
       if (boons.length && S.codex < boonPickedCost()) { draw(null, "황금교본이 부족합니다."); return; }
       closeModal(); startMirror(rule.key, scouted, boons, rule.deep ? bindPickedIds() : []);
+      /* 영원 모드 — 이번 판에 실어 둡니다(openPackGate 가 5층 뒤에 봅니다) */
+      if (rule.deep && S.railSave && S.railSave.key === rule.key) { S.railSave.eternalWant = !!MIRROR_ETERNAL_PICK; saveVault(); }
     };
+    const rankBtn = document.getElementById("mgrank");
+    if (rankBtn) rankBtn.onclick = () => openEternalRank(() => openMirrorGate(tier, back));
+    const etBtn = document.getElementById("mgeternal");
+    if (etBtn) etBtn.onclick = () => { MIRROR_ETERNAL_PICK = !MIRROR_ETERNAL_PICK; draw(null); };
     if (saved) document.getElementById("mgresume").onclick = () => { closeModal(); resumeMirror(); };
   };
   draw(null);
@@ -16189,7 +16333,7 @@ function drawPackChoices(rule, round, clearedPacks) {
   /* 어비스 거울 던전 — 4·5층은 심층 풀(deepDrawChoices), 1~3층은 익스트림의 뽑기 그대로이되
    * 3층의 거울굴절철도 한 자리는 셋째(강화 자리)에 오지 않게 앞으로 옮깁니다 */
   if (rule.deep) {
-    if (deepIsDeepFloor(round)) return deepDrawChoices(clearedPacks);
+    if (deepIsDeepFloor(round)) return deepDrawChoices(clearedPacks, round);
     const picks = drawPackChoices(MIRROR_EXTREME, round, clearedPacks);
     if (picks.length >= 3 && picks[2].railOnly) {
       const j = picks.findIndex(p => !p.railOnly);
@@ -16262,7 +16406,19 @@ function buildPackRunScenes(rule, pack, round) {
         const list = mix[+String(sc.foe).replace("__mirror_", "")];
         if (!list || !list.length) continue;
         deepMixApply(sc.foe, list);
-        scenes.splice(i, 0, { t: "n", text: "유리 속에서 다른 것의 그림자가 겹친다 — " + deepMixText(list) + "." });
+        scenes.splice(i, 0, { t: "n", mixFor: sc.foe, text: "유리 속에서 다른 것의 그림자가 겹친다 — " + deepMixText(list) + "." });
+      }
+    }
+    /* 영원 — 이 층에 갈림길 칸이 섰으면 그 자리(잡졸 · 보스)의 전투를 카드 셋으로 바꿉니다 */
+    const fk = S.railSave && S.railSave.fork;
+    if (eternalFloor(round) && fk && fk.floor === round && fk.at >= 0) {
+      const fid = "__mirror_" + fk.at;
+      const at = scenes.findIndex(sc => (sc.t === "battle" || sc.t === "bossCine") && sc.foe === fid);
+      if (at >= 0) {
+        let from = at;
+        if (from > 0 && scenes[from - 1].mixFor === fid) from--;
+        scenes.splice(from, at - from + 1, { t: "eternalFork" },
+                      { t: "eternalForkBack", img: pack.bg || mirrorBG(rule) });
       }
     }
     return scenes;
@@ -16282,12 +16438,19 @@ function enterPack(rule, pack, round) {
   }
   /* 테마팩 특전 — 고르는 순간 얻습니다(사용자 지침 2026-10-21). 얻기 «전» 의 스택을 떠 두고
    * 지금 팩을 current 로 실어 둡니다 — 지거나 이어하면 openPackGate 가 current 를 지웁니다. */
+  /* 이미 지닌 팩 — 영원에서 풀을 다 쓰면 다시 섭니다. 합성 특전의 재료로 들어가 있는 것도 «지닌 것» 입니다
+   * (heldPackIds 가 재료 id 를 그대로 들고 있음). 특전을 다시 주지 않습니다 — 광신 같은 «얻는 순간» 몫이 두 번 얹히지 않게 */
+  const dup = packHeldBefore(rule, pack.id);
+  const dupUp = dup && packDupUpgrades(rule, pack.id);
+  const killsBefore = dup ? perkKillSum() : 0;
   if (S.railSave && S.railSave.key === rule.key) {
     S.railSave.arc = arcCopy(S.arc);
     S.railSave.current = pack.id;
+    S.railSave.currentDup = dup && !dupUp;   // 행운의 클로버 — 이 팩을 넘기면 굳습니다(deepPackDone)
   }
   packSeenMark(pack.id);         // 테마팩 도감 — 들어가 본 팩(openPackCodex)
-  grantPackPerk(pack.id);
+  if (dup) regrantPackPerk(pack.id, dupUp, killsBefore);
+  else grantPackPerk(pack.id);
   MIRROR = { id: rule.key, no: rule.name, title: "", subtitle: rule.sub,
              scenes: buildPackRunScenes(rule, pack, round) };
   S.sc = 0;
@@ -16324,6 +16487,15 @@ function openPackGate(rule, round, clearedPacks) {
   if (S.railSave && S.railSave.current) delete S.railSave.current;
   if (rule.deep) {
     if (S.railSave) delete S.railSave.currentEnh;   // 강화 표시도 함께
+    if (alliesOn().length) S.party = ownParty();     // 영원의 갈림길에서 온 조력자는 갈림길에 서지 않습니다
+    /* 영원 — 5층을 넘긴 자리면 먼저 마칠지 묻고, 내려왔으면 이 층의 갈림길 칸을 굴려 둡니다 */
+    /* 영원 모드를 끄고 들어온 판(eternalWant === false)은 묻지 않고 곧장 완주로 — 옛 판(칸 없음)은 켠 것으로 봅니다 */
+    if (eternalFloor(round) && S.railSave && !S.railSave.eternal)
+      return S.railSave.eternalWant === false ? mirrorClear() : eternalAsk(rule, round, clearedPacks);
+    if (eternalFloor(round) && S.railSave && !(S.railSave.fork && S.railSave.fork.floor === round)) {
+      S.railSave.fork = eternalForkRoll(round);
+      saveVault();
+    }
     if (deepIsDeepFloor(round)) {
       divider();
       say("── 어비스 " + round + "층 ──" + (deepBest() ? "　(최고 기록 " + deepBest() + "층)" : ""), "place");
@@ -16334,7 +16506,8 @@ function openPackGate(rule, round, clearedPacks) {
   S.waiting = true;
   divider();
   say((round > 1 ? round + "번째 갈림길입니다." : "길이 갈려 있습니다.") +
-      (rule.packRounds > 1 ? "　(" + round + " / " + rule.packRounds + ")" : ""), "sys");
+      (eternalFloor(round) && rule.deep ? "　(영원)"
+        : rule.packRounds > 1 ? "　(" + round + " / " + rule.packRounds + ")" : ""), "sys");
   speak("이형우", "\"이번 거울에서는 길이 갈려있습니다.\"");
   speak("이형우", "\"어느 쪽으로 가시겠습니까?\"");
   render();
@@ -16396,8 +16569,14 @@ function packGateChoices(rule, round, clearedPacks, shown, heardId, picking, g) 
         render();
         packGateChoices(rule, round, clearedPacks, fresh, null, false, g);
       } },
-    { label: "유리창으로", cls: "ghost", fn: () => { S.waiting = false; glass(); } }
-  ]).concat(picking ? [{ label: "그만두기", cls: "ghost",
+    /* 갈림길에서 나가면 진행(railSave)이 남아 다음에 이 갈림길부터 이어합니다 — 그래서 «저장하고 나가기»(사용자 지침 2026-11-28) */
+    { label: "저장하고 나가기", cls: "ghost", fn: () => { S.waiting = false; saveVault(); glass(); } },
+    /* 영원 — 여기까지 내려온 것으로 마칩니다(완주 보상은 이때) */
+    (rule.deep && eternalFloor(round) && !picking)
+      ? { label: "여기서 마치기", cls: "ghost",
+          fn: () => { say("→ 여기서 마칠까?", "sys"); eternalStop(() => packGateChoices(rule, round, clearedPacks, shown, heardId, false, g)); } }
+      : null
+  ]).filter(Boolean).concat(picking ? [{ label: "그만두기", cls: "ghost",
       fn: () => packGateChoices(rule, round, clearedPacks, shown, heardId, false, g) }] : []));
 }
 
@@ -16546,8 +16725,10 @@ function resumeMirror() {
     S.mirrorHard = rule !== MIRROR_RULE;
     S.mirrorRunTurns = S.railSave.turns || 0;
     S.ended = false;
+    S.party = ownParty();   // 조력자는 갈림길을 지난 자리(eternalForkResume)에서만 다시 섭니다
     S.party.forEach(w => { if (w) S.hp[w] = maxHp(w); });
     render();
+    if (rule.deep && eternalForkCP(round)) return eternalForkResume(rule);
     openPackGate(rule, round, cleared);
     return;
   }
@@ -16875,6 +17056,136 @@ function railFork(rule, cycle) {
  *
  *  packIds — 테마팩 갈래에서 이번 판에 고른 팩 id 목록(순서대로).
  *  거울굴절철도 등 팩이 없는 갈래는 null 을 넘깁니다. */
+/* ── 영원 모드 주간 랭킹 화면 (사용자 지침 2026-11-29) ─────────────
+ *  콘첸트라트(eternalRankList)에서 그 주 순위를 받아 늘어놓고, 한 줄을 누르면 그 사람이 올린
+ *  결과 카드를 openMirrorResult 로 엽니다. [이번 주] · [지난주] 를 오갑니다. */
+/* ── 주간 랭킹 상품 (사용자 지침 2026-11-29) ───────────────────────
+ *  그 주가 지난 뒤 처음 켤 때(Cloud.autoPull) 지난주 순위를 한 번 받아 보고, 내가 1~3등이면
+ *  ETERNAL_RULE.prize 를 보관함에 넣고 «보관함 정리» 창(openVaultChange)으로 알립니다.
+ *  들어가 있든 못 들었든 그 주는 살펴본 것으로 적어(S.rankPrizeWeek) 다시 묻지 않습니다 — 한 주에 한 번만.
+ *  유리창에 이미 서 있으면 그 자리에서 창을 띄웁니다(glass 가 vaultChangeDue 를 봅니다). */
+async function rankPrizeCheck() {
+  if (!Cloud.on() || !S || vaultLocked() || typeof ETERNAL_RULE === "undefined" || !ETERNAL_RULE.prize) return;
+  const r = await Cloud.rankList(1);
+  const week = r && r.week;
+  if (!week || !(week > (S.rankPrizeWeek || ""))) return;
+  const me = (r.rows || []).find(x => x.me);
+  const prize = me && ETERNAL_RULE.prize[(+me.rank || 0) - 1];
+  S.rankPrizeWeek = week;
+  /* 지난주 결과 화면 — 매주 처음 켤 때 한 번(사용자 지침 2026-11-29). 아무도 안 올랐으면 띄울 것이 없습니다 */
+  if ((r.rows || []).length) S.rankShow = week;
+  if (prize) {
+    const got = giveApply(prize);
+    S.rankNote = { week, rank: +me.rank, floor: +me.floor || 0, give: got.slice() };
+  }
+  /* 업적 「내가 최고야」 — 순위권(1~3위)에 들었다 (data/achievements.js) */
+  if (me && +me.rank >= 1 && +me.rank <= 3) checkAchievements(null, "rankTop3");
+  saveVault();
+  Cloud.push().catch(() => {});
+  if ((prize || S.rankShow) && AT_GLASS && !$modal.classList.contains("on") && !S.battle) glass();
+}
+
+/* 랭킹 화면의 상품 안내 — 불릿 상자 줄들 (ETERNAL_RULE.prize 를 그대로 읽습니다) */
+function rankPrizeLines() {
+  const P = (typeof ETERNAL_RULE !== "undefined" && ETERNAL_RULE.prize) || [];
+  if (!P.length) return [];
+  /* 순위 칸과 상품 칸을 두 열로 — 상품은 하나씩 줄을 바꿔 같은 열에 세웁니다(사용자 지침 2026-11-29) */
+  return ['<b>주간 상품</b> — 지난주 <b>1~' + P.length + '등</b>에게<br>새 주에 처음 켤 때 <b>보관함 정리</b> 창으로 한 번 드립니다.']
+    .concat(P.map((g, i) => '<span class="rkpz"><b>' + (i + 1) + '등</b><span>' +
+      Object.keys(g).map(k => mailGiveText({ give: { [k]: g[k] } })).join('<br>') + '</span></span>'));
+}
+
+function openEternalRank(back, weekBack) {
+  weekBack = weekBack || 0;
+  $modal.classList.add("on");
+  const foot = '<div class="modalfoot">' +
+      '<button id="rkback" class="ghost">돌아가기</button>' +
+      '<button id="rkweek" class="ghost">' + (weekBack ? '이번 주' : '지난주') + '</button>' +
+    '</div>';
+  const wire = () => {
+    document.getElementById("rkback").onclick = () => { if (back) back(); else { closeModal(); render(); } };
+    document.getElementById("rkweek").onclick = () => openEternalRank(back, weekBack ? 0 : 1);
+  };
+  /* sub — 머리 밑 설명 줄들(배열). 흰 글씨 불릿 상자로 (사용자 지침 2026-11-29) */
+  const head = (t, sub) => '<h3>영원 모드 주간 랭킹</h3>' +
+    (sub && sub.length ? '<div class="bulletbox bright">' + sub.map(x => '<p>' + x + '</p>').join('') + '</div>' : '') + t;
+  if (!Cloud.on()) {
+    $sheet.innerHTML = head('<div class="mgnote">콘첸트라트에 연결하면 랭킹을 보고, 영원 모드를 마친 판이 저절로 오릅니다. ' +
+                            '<b>[기록] → [콘첸트라트 연결]</b></div>', rankPrizeLines()) +
+      '<div class="modalfoot"><button id="rkback" class="ghost">돌아가기</button></div>';
+    document.getElementById("rkback").onclick = () => { if (back) back(); else { closeModal(); render(); } };
+    return;
+  }
+  $sheet.innerHTML = head('<div class="mgnote">불러오는 중…</div>') + foot;
+  wire();
+  Cloud.rankList(weekBack).then(r => {
+    if (!$modal.classList.contains("on") || !document.getElementById("rkweek")) return;   // 그새 다른 창으로 갔으면 그대로
+    const rows = (r && r.rows) || [];
+    const wk = String((r && r.week) || "").replace(/[^0-9-]/g, "");
+    const sub = [
+      '<b>' + (weekBack ? '지난주' : '이번 주') + '</b>' + (wk ? '　(' + wk.replace(/-/g, ".") + ' 월요일부터)' : ''),
+      '영원 모드에서 <b>넘긴 층</b> 순서입니다.',
+      '같은 층이면 <b>먼저 닿은 사람</b>이 앞입니다.'
+    ].concat(rankPrizeLines());
+    const cards = rows.map(x => rankCardClean(x.card));
+    /* 줄에는 순위 · 이름 · 층만 — 편성 · 고른 팩은 누르면 뜨는 결과 카드에서 봅니다(사용자 지침 2026-11-29).
+     * 이름은 콘첸트라트 계정 이름 그대로입니다 — 서버가 순위를 줄 때마다 지금 계정 이름을 붙여 보냅니다. */
+    const list = rows.length
+      ? '<div class="grid one">' + rows.map((x, i) =>
+          '<div class="slot' + (x.me ? ' sel' : '') + (cards[i] ? '' : ' ro') + '" data-rk="' + i + '">' +
+            '<div class="nm">' + (+x.rank || i + 1) + '위　<b>' + (+x.floor || 0) + '층</b>　' + rankEsc(x.name) +
+              (x.me ? ' (나)' : '') +
+              '<span class="sub" style="font-weight:normal">　' + (x.at ? mirrorRecordDateText(Date.parse(x.at)) : '') + '</span></div>' +
+            /* 아래 줄 — 쓴 편성(작성위원 · 지원 작성위원)의 아이콘과 이름. 카드의 글은 rankCardClean 이 이미 이스케이프했습니다 */
+            (cards[i] && cards[i].party.some(Boolean)
+              ? '<div class="rkparty">' + cards[i].party.filter(Boolean).map(w =>
+                  '<span class="rkm">' + (w.ic ? '<img src="' + iconSrc(w.ic) + '" alt="" onerror="this.style.display=\'none\'">' : '') + w.name + '</span>').join('') + '</div>'
+              : '') +
+          '</div>').join('') + '</div>'
+      : '<div class="mgnote">' + (weekBack ? '지난주에는' : '이번 주에는') + ' 아직 오른 사람이 없습니다.</div>';
+    $sheet.innerHTML = head(list, sub) + foot;
+    wire();
+    $sheet.querySelectorAll(".slot[data-rk]").forEach(el => {
+      const c = cards[+el.dataset.rk];
+      if (c) el.onclick = () => openMirrorResult(c, () => openEternalRank(back, weekBack), rankEsc(rows[+el.dataset.rk].name));
+    });
+  }).catch(e => {
+    if (!document.getElementById("rkweek")) return;
+    $sheet.innerHTML = head('<div class="mgnote red">랭킹을 불러오지 못했습니다 — ' + rankEsc((e && e.message) || "") + '</div>') + foot;
+    wire();
+  });
+}
+
+/* 남이 올린 결과 카드는 화면에 innerHTML 로 그려지므로, 아는 칸만 골라 글자를 모두 이스케이프해 다시 짓습니다.
+ * 태그는 걷어 내고(우리 특전 글의 <b> 같은 것) 글만 남깁니다. 읽지 못하면 null — 그 줄은 누를 수 없습니다. */
+function rankEsc(t) {
+  return String(t == null ? "" : t).replace(/<[^>]*>/g, "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function rankCardClean(raw) {
+  let c = null;
+  try { c = typeof raw === "string" ? JSON.parse(raw) : raw; } catch (e) { c = null; }
+  if (!c || typeof c !== "object") return null;
+  const E = rankEsc, N = v => (isFinite(+v) ? Math.max(0, Math.floor(+v)) : 0);
+  const arr = (a, n) => (Array.isArray(a) ? a.slice(0, n) : []);
+  const strs = (a, n) => arr(a, n).map(E);
+  const picks = {};
+  if (c.picks && typeof c.picks === "object") Object.keys(c.picks).slice(0, 20).forEach(k => { picks[E(k)] = N(c.picks[k]); });
+  return {
+    at: N(c.at), ver: E(c.ver).slice(0, 20), key: E(c.key), name: E(c.name) || "어비스 거울 던전",
+    turns: N(c.turns), cycles: c.cycles ? N(c.cycles) : null, skips: null, railK: null, fallen: null,
+    binds: strs(c.binds, 10), floor: N(c.floor) || null,
+    party: arr(c.party, 6).map(p => p && typeof p === "object"
+      ? { name: E(p.name), title: E(p.title), star: N(p.star) || null, sync: N(p.sync), ic: E(p.ic) } : null),
+    advisors: arr(c.advisors, 3).filter(a => a && typeof a === "object").map(a => ({ name: E(a.name), title: E(a.title), star: N(a.star) || null })),
+    gifts: arr(c.gifts, 3).filter(g => g && typeof g === "object").map(g => ({ name: E(g.name), star: N(g.star) || null })),
+    picks, synergies: strs(c.synergies, 10), packs: strs(c.packs, 200), perks: strs(c.perks, 200),
+    packCards: arr(c.packCards, 200).filter(k => k && typeof k === "object").map(k => ({
+      name: E(k.name),
+      perk: k.perk && typeof k.perk === "object" ? { name: E(k.perk.name), desc: E(k.perk.desc) } : null }))
+  };
+}
+
 function mirrorRecordBuild(rule, packIds, enhIds, bindIds) {
   const party = S.party.map(w => {
     if (!w) return null;
@@ -16922,6 +17233,7 @@ function mirrorRecordBuild(rule, packIds, enhIds, bindIds) {
     railK: rule.express ? railExpressScale(rule) : null,               // 3호선 — 끝낸 배수
     fallen: rule.grave ? rail4State().fallen.length : null,            // 4호선 — 이 선로에서 내린 사람 수
     binds: bindNames(bindIds),                                         // 어비스 — 건 제약(이름만 얼려 둡니다)
+    floor: rule.deep ? (packIds || []).length : null,                  // 어비스 — 넘긴 층 수(영원이면 6층 이상)
     party, advisors, gifts, picks, synergies, packs, perks, packCards
   };
 }
@@ -16962,6 +17274,7 @@ function mirrorRecordText(rec) {
   const lines = [
     "「라슈 컴퍼니」 " + rec.name + " 클리어",
     "턴수 " + rec.turns + "턴" + (rec.cycles ? "　(" + rec.cycles + "순환)" : ""),
+    ...(rec.floor ? ["어비스 " + rec.floor + "층까지"] : []),
     ...(rec.fallen != null ? ["이 선로에서 내린 사람 " + rec.fallen + "명"] : []),
     ...(rec.railK != null ? ["운행 " + railScaleText(rec.railK) + "　(지나친 역 " + (rec.skips || 0) + ")"] : []),
     "편성 " + partyStr,
@@ -16980,7 +17293,7 @@ function mirrorRecordText(rec) {
  * mirrorClear() 에서 막 딴 기록으로 열리거나, 「기록」 화면(openRecord)에서
  * 보관함에 남은 최근 세 판 중 하나를 다시 열어 볼 수 있습니다.
  * 나가는 손잡이는 늘 유리창으로 갑니다 — 어디서 열렸든 같습니다. */
-function openMirrorResult(rec) {
+function openMirrorResult(rec, back, who) {
   $modal.classList.add("on");
 
   const emptySlot = '<div class="slot ro"><div class="lock">비어 있음</div></div>';
@@ -17067,9 +17380,12 @@ function openMirrorResult(rec) {
 
   $sheet.innerHTML =
     '<div class="mrcard">' +
+      /* 랭킹에서 연 남의 카드 — 맨 위에 그 사람(콘첸트라트 계정 이름) */
+      (who ? '<div class="nm" style="font-size:17px;margin-bottom:6px">' + who + '</div>' : '') +
       '<div class="mrclear">' + rec.name + ' 클리어</div>' +
       '<div class="mrstats"><b class="mrturn">' + rec.turns + '턴</b>' +
         (rec.cycles ? '<span class="mrcyc">' + rec.cycles + '순환</span>' : '') +
+        (rec.floor ? '<span class="mrcyc">' + rec.floor + '층</span>' : '') +
       '</div>' +
       bindHTML +
       '<div class="mrlabel">편성</div>' +
@@ -17089,10 +17405,10 @@ function openMirrorResult(rec) {
     '</div>' +
     '<div class="hint" style="margin-top:14px">이 화면을 캡처해서 자랑할 곳에 공유하세요.</div>' +
     '<div class="modalfoot" style="justify-content:flex-end">' +
-      '<button id="mrExit" class="primary">유리창으로 나가기</button>' +
+      '<button id="mrExit" class="primary">' + (back ? '돌아가기' : '유리창으로 나가기') + '</button>' +
     '</div>';
 
-  document.getElementById("mrExit").onclick = () => { closeModal(); glass(); };
+  document.getElementById("mrExit").onclick = () => { if (back) return back(); closeModal(); glass(); };
 }
 
 /* ── 기록칸 안의 결과 카드 (사용자 지침 2026-11-14) ────────────────────
@@ -17124,6 +17440,7 @@ function sayMirrorCard(rec) {
   }).join('');
   const stats = [rec.turns + "턴"]
     .concat(rec.cycles ? [rec.cycles + "순환"] : [])
+    .concat(rec.floor ? [rec.floor + "층"] : [])
     .concat(rec.fallen != null ? ["내린 사람 " + rec.fallen + "명"] : [])
     .concat(rec.railK != null ? ["운행 " + railScaleText(rec.railK) + " · 지나친 역 " + (rec.skips || 0)] : []);
   const box = document.createElement("div");
@@ -17178,28 +17495,9 @@ function copyText(text, okMsg, btn) {
   } catch (e) { fail(); }
 }
 
-function mirrorClear() {
-  const rule = mirrorRuleNow();
-  /* 결과 카드(테마팩 갈래)용 — 지우기 전에 «이번 판에서 고른 팩» 목록을
-   * 먼저 빼 둡니다. case "mirrorPackDone" 이 마지막 팩까지 실어 둔 것입니다. */
-  const clearedPackIds = (rule.packRounds && S.railSave && S.railSave.key === rule.key)
-    ? (S.railSave.clearedPacks || []) : null;
-  /* 어비스 — 강화로 넘은 팩. 결과 카드가 강화된 특전 글로 보이게 함께 떠 둡니다 */
-  const clearedEnh = (rule.deep && S.railSave && S.railSave.key === rule.key)
-    ? (S.railSave.enh || []).slice() : [];
-  /* 어비스 — 이번 판에 건 제약. railSave 를 지우기 전에 떠 둡니다(완주 보상 배수 · 결과 카드) */
-  const clearedBinds = (rule.deep && S.railSave && S.railSave.key === rule.key && S.railSave.binds)
-    ? (S.railSave.binds.ids || []).filter(id => bindDef(id)) : [];
-  /* 완주했으므로 저장해 둔 이어하기 자리는 이제 필요 없습니다 — 임시 데이터라
-   * 여기서 지웁니다(saveVault() 는 이 함수 뒤 어디선가 자연히 한 번 더 돌아
-   * 보관함에도 반영됩니다). */
-  if (S.railSave && S.railSave.key === rule.key) S.railSave = null;
-  divider();
-  say(rule.loop            ? "둥글게 휘어 있던 선로가 마침내 풀린다."
-    : rule === MIRROR_EXTREME ? "흩어진 조각들이 하나씩 제자리를 찾아 간다."
-    : rule === MIRROR_HARD    ? "깨진 유리가 도로 맞물린다."
-    :                           "유리창이 다시 맑아진다.", "good");
-  pxMirrorMend();
+/* 완주 보상 — mirrorClear 가 주고, 어비스 영원 모드는 진입하는 순간 미리 줍니다(사용자 지침 2026-11-28 —
+ * 6층부터 내려가다 그만둬도 그 전 층까지의 몫은 남게). 주간 과제 · 처음 완주 표시 · 색 테마도 여기서. */
+function mirrorClearPay(rule, clearedBinds) {
   /* 이 갈래를 «처음» 완주하는가 — 표를 남기기 전에 봐 두어야 합니다 */
   const firstRun = !(S.mirrorDone && S.mirrorDone[rule.key]);
   if (!S.mirrorDone) S.mirrorDone = {};
@@ -17257,6 +17555,35 @@ function mirrorClear() {
   if (clearNote) say(clearNote, "sys");
   /* 색 테마 — 이 갈래를 처음 완주해 열리는 테마가 있으면 한 줄 (needMirror) */
   if (firstRun) sayPaletteUnlock([rule.key]);
+}
+
+function mirrorClear() {
+  const rule = mirrorRuleNow();
+  /* 결과 카드(테마팩 갈래)용 — 지우기 전에 «이번 판에서 고른 팩» 목록을
+   * 먼저 빼 둡니다. case "mirrorPackDone" 이 마지막 팩까지 실어 둔 것입니다. */
+  const clearedPackIds = (rule.packRounds && S.railSave && S.railSave.key === rule.key)
+    ? (S.railSave.clearedPacks || []) : null;
+  /* 어비스 — 강화로 넘은 팩. 결과 카드가 강화된 특전 글로 보이게 함께 떠 둡니다 */
+  const clearedEnh = (rule.deep && S.railSave && S.railSave.key === rule.key)
+    ? (S.railSave.enh || []).slice() : [];
+  /* 어비스 — 이번 판에 건 제약. railSave 를 지우기 전에 떠 둡니다(완주 보상 배수 · 결과 카드) */
+  const clearedBinds = (rule.deep && S.railSave && S.railSave.key === rule.key && S.railSave.binds)
+    ? (S.railSave.binds.ids || []).filter(id => bindDef(id)) : [];
+  /* 완주했으므로 저장해 둔 이어하기 자리는 이제 필요 없습니다 — 임시 데이터라
+   * 여기서 지웁니다(saveVault() 는 이 함수 뒤 어디선가 자연히 한 번 더 돌아
+   * 보관함에도 반영됩니다). */
+  const paidBefore = !!(rule.deep && S.railSave && S.railSave.key === rule.key && S.railSave.eternalPaid);
+  if (S.railSave && S.railSave.key === rule.key) S.railSave = null;
+  if (alliesOn().length) S.party = ownParty();   // 영원의 갈림길에서 온 조력자 — 판 밖으로는 데려가지 않습니다
+  divider();
+  say(rule.loop            ? "둥글게 휘어 있던 선로가 마침내 풀린다."
+    : rule === MIRROR_EXTREME ? "흩어진 조각들이 하나씩 제자리를 찾아 간다."
+    : rule === MIRROR_HARD    ? "깨진 유리가 도로 맞물린다."
+    :                           "유리창이 다시 맑아진다.", "good");
+  pxMirrorMend();
+  /* 영원 모드 — 완주 보상은 진입할 때 이미 받았습니다(eternalAsk). 결과 카드와 마무리만 */
+  if (paidBefore) say("완주 보상은 영원 모드에 들어설 때 이미 받았다.", "sys");
+  else mirrorClearPay(rule, clearedBinds);
   /* 완주 업적은 여기서 봅니다. S.mirror 를 내리기 전에 불러야
    * 편성·시너지 조건이 아직 거울 안의 것으로 읽힙니다. */
   checkAchievements(null, rule.key);
@@ -17268,7 +17595,9 @@ function mirrorClear() {
     ? mirrorRecordBuild(rule, clearedPackIds, clearedEnh, clearedBinds) : null;
   if (record) pushMirrorRecord(record);
   saveVault();
-  Cloud.push().catch(() => {});   // 거울을 마쳤으니 구름에도
+  /* 거울을 마쳤으니 구름에도. 영원 층(6층~)을 넘긴 판이면 그 뒤에 주간 랭킹에도 — 잠금이 겹치지 않게 차례로 */
+  const ranked = record && rule.deep && record.floor > rule.packRounds;
+  Cloud.push().catch(() => {}).then(() => ranked ? Cloud.rankPut(record) : null).catch(() => {});
   S.mirror = false;
   S.mirrorTier = null;
   S.mirrorHard = false;
@@ -20437,6 +20766,14 @@ function glass() {
     buttons([{ label: "…", cls: "primary", disabled: true }]);
     return openVaultChange(() => { closeModal(); glass(); });
   }
+  /* 지난주 영원 랭킹 결과 — 새 주에 처음 켤 때 한 번, 보관함 정리(상품) 창 다음에 (사용자 지침 2026-11-29) */
+  if (!INSTALL_ASKING && S.rankShow) {
+    S.rankShow = "";
+    saveVault();
+    render();
+    buttons([{ label: "…", cls: "primary", disabled: true }]);
+    return openEternalRank(() => { closeModal(); glass(); }, 1);
+  }
   /* 오늘 출석을 아직 안 받았으면 출석 창을 띄웁니다 — 알림이 있으면 알림을 닫은 뒤에 */
   if (!INSTALL_ASKING && rewardAutoDue()) {
     REWARD_AUTO_DAY = enkDayKey(Date.now());
@@ -22374,8 +22711,183 @@ function deepBest() {
 /* 4·5층 i 번째 자리의 바탕 수치 */
 function deepStepBase(n, i) {
   const row = DEEP_STEPS[Math.min(DEEP_STEPS.length, n - deepFirstFloor() + 1) - 1];
-  return row[Math.min(2, i)];
+  const b = row[Math.min(2, i)];
+  if (!eternalFloor(n)) return b;
+  /* 영원(6층~) — 5층 값에서 층마다 곱합니다(ETERNAL_RULE 머리말) */
+  const E = ETERNAL_RULE, k = n - MIRROR_DEEP.packRounds;
+  const early = Math.min(k, E.defEarlyUntil - MIRROR_DEEP.packRounds);
+  return { hp:  Math.round(b.hp * Math.pow(E.growth.hp, k) / 50) * 50,
+           atk: Math.round(b.atk * Math.pow(E.growth.atk, k)),
+           def: b.def + Math.round(E.defEarly * early) + E.defLate * Math.max(0, k - early) };
 }
+
+/* ── 영원 — 어비스 6층부터 끝없이 (사용자 지침 2026-11-28, data/mirrorpacks.js 의 ETERNAL_RULE) ──
+ *  5층을 넘기면 — 돌입 준비 화면의 영원 모드가 켜져 있었으면(railSave.eternalWant) [진입하기] / [마치기] 를 묻고(eternalAsk), 꺼져 있었으면 곧장 완주. 진입하면 S.railSave.eternal.
+ *  완주 보상(mirrorClearPay)은 진입하는 순간 한 번(railSave.eternalPaid) — 그만두거나 판이 지워져도 남습니다. 층마다의 몫(DEEP_PAY)은 그대로.
+ *  지면 그 층의 갈림길로 돌아갑니다(다른 테마팩 갈래와 같게). 다만 갈림길 칸을 이미 지났으면 그 자리로(eternalForkResume).
+ *  ■ 갈림길 칸 — S.railSave.fork = { floor, at, cards, res, done }. 층의 갈림길이 처음 열릴 때 굴려 담고(eternalForkRoll),
+ *    지고 돌아와도 · 창을 닫았다 이어도 그대로입니다 — 다시 굴릴 길이 없습니다. 고르면 done 에 결과와
+ *    그때의 체력 · 스택 · 모은 처치 원고료를 떠 두어, 그 뒤에 지면 그 자리로 돌아옵니다. */
+function eternalFloor(n) { return typeof ETERNAL_RULE !== "undefined" && n > MIRROR_DEEP.packRounds; }
+function eternalOn() { return !!(deepRule() && S.railSave && S.railSave.eternal); }
+function eternalPayRow(floor) {
+  let row = ETERNAL_RULE.pay[0];
+  ETERNAL_RULE.pay.forEach(r => { if (floor >= r.from) row = r; });
+  return row;
+}
+function eternalMixN(floor) {
+  let n = DEEP_MIX_COUNT.deep;
+  ETERNAL_RULE.mix.forEach(m => { if (floor >= m.from) n = m.n; });
+  return n;
+}
+function eternalCard(id) { return ETERNAL_RULE.fork.cards.find(c => c.id === id) || null; }
+/* 그 층의 갈림길 칸을 굴립니다 — 설지 말지 · 어느 자리 · 카드 셋 · 카드마다의 결과 */
+function eternalForkRoll(floor) {
+  const F = ETERNAL_RULE.fork;
+  if (Math.random() >= F.chance) return { floor: floor, at: -1 };
+  const ids = F.cards.map(c => c.id);
+  const cards = [];
+  while (cards.length < 3 && ids.length) cards.push(ids.splice(rnd(ids.length), 1)[0]);
+  const res = {};
+  cards.forEach(id => {
+    const x = Math.random();
+    const kind = x < F.odds.perk ? "perk" : x < F.odds.perk + F.odds.heal ? "heal" : "ally";
+    res[id] = kind === "ally" ? { kind: kind, ally: F.allies[rnd(F.allies.length)] } : { kind: kind };
+  });
+  return { floor: floor, at: rnd(2), cards: cards, res: res, done: null };
+}
+/* 이번 판에 아직 안 가진 테마팩 특전 하나(팩 id) — 없으면 null */
+function eternalPerkPick() {
+  const held = heldPackIds();
+  const can = MIRROR_PACKS.filter(p => p.perk && held.indexOf(p.id) < 0);
+  return can.length ? can[rnd(can.length)].id : null;
+}
+/* 갈림길을 지난 자리가 남아 있는가 — 지금 층의 것이고 결과까지 받았으면 */
+function eternalForkCP(round) {
+  const f = S.railSave && S.railSave.fork;
+  return !!(f && f.floor === round && f.done && f.done.pack);
+}
+/* 5층을 넘긴 자리 — 마칠지 더 내려갈지 */
+function eternalAsk(rule, round, cleared) {
+  setBackdrop(mirrorBG(rule), rule.name);
+  S.waiting = true;
+  divider();
+  say("어비스 " + MIRROR_DEEP.packRounds + "층의 바닥에도 금이 가 있다. 그 아래로 유리가 끝없이 이어진다.", "n");
+  say("영원 모드로 진행할 수 있습니다. 진입하시겠습니까?", "sys");
+  say("완주 보상은 어느 쪽을 골라도 지금 받습니다. 6층부터는 층을 넘길 때마다 그 층의 몫을 받습니다.", "sys");
+  render();
+  buttons([
+    { label: "진입하기", cls: "primary", fn: () => {
+        say("→ 영원 모드로 진입한다.", "sys");
+        /* 완주 보상을 지금 — 6층부터 그만두거나 다른 거울로 새로 들어가 이 판이 지워져도 남게 */
+        const rs = S.railSave;
+        mirrorClearPay(rule, ((rs.binds && rs.binds.ids) || []).filter(id => bindDef(id)));
+        checkAchievements(null, rule.key);   // 다섯 층을 다 내려간 업적도 지금(마칠 때 다시 봐도 한 번뿐)
+        rs.eternal = true;
+        rs.eternalPaid = true;
+        saveVault();
+        S.waiting = false;
+        openPackGate(rule, round, cleared);
+      } },
+    { label: "마치기", fn: () => { S.waiting = false; mirrorClear(); } }
+    /* [유리창으로] 는 두지 않습니다 — 진입하거나 마치거나 둘 중 하나입니다. 마치면 결과 카드를 거쳐 나갑니다(사용자 지침 2026-11-28) */
+  ]);
+}
+/* 영원의 갈림길에서 [여기서 마치기] — 한 번 더 묻습니다 */
+function eternalStop(back) {
+  buttons([
+    { label: "정말 마치기", cls: "primary", fn: () => { S.waiting = false; mirrorClear(); } },
+    { label: "돌아가기", cls: "ghost", fn: back }
+  ]);
+}
+/* 갈림길을 지난 자리로 돌아갑니다 — 지고 돌아오거나, 창을 닫았다 이어하거나 */
+function eternalForkResume(rule) {
+  const rs = S.railSave, d = rs.fork.done;
+  const base = MIRROR_PACKS.find(p => p.id === d.pack);
+  if (!base) { rs.fork.done = null; return openPackGate(rule, rs.round, rs.clearedPacks || []); }
+  rs.current = base.id;
+  rs.currentEnh = true;
+  const pack = Object.assign({}, base, { name: deepEnhName(base) });
+  if (d.arc) S.arc = { kills: d.arc.kills || 0, retribution: Object.assign({}, d.arc.retribution) };
+  S.party = ownParty();
+  const al = d.ally && allyByName(d.ally);
+  if (al && S.party.indexOf(allyId(al)) < 0) S.party.push(allyId(al));
+  S.party.forEach(w => { if (w) S.hp[w] = (d.hp && d.hp[w] != null) ? Math.min(d.hp[w], maxHp(w)) : maxHp(w); });
+  PACK_PAY = d.pay || 0;
+  MIRROR = { id: rule.key, no: rule.name, title: "", subtitle: rule.sub,
+             scenes: buildPackRunScenes(rule, pack, rs.round) };
+  SCENES = buildScenes(MIRROR);
+  S.sc = d.sc;
+  S.ended = false;
+  preloadScenes(SCENES, S.sc);
+  CUR_WX = null;
+  setBackdrop(pack.bg || mirrorBG(rule), null);
+  clearLog();
+  $log.classList.remove("recalling");
+  showCard(null);
+  divider();
+  say(rule.name + " — " + pack.name, "place");
+  say("갈림길을 지난 자리로 돌아왔다.", "sys");
+  divider();
+  render();
+  next();
+}
+SCENE_EXT.eternalFork = function (s) {
+  const rs = S.railSave, f = rs && rs.fork;
+  if (!f || f.done || !f.cards) return next();
+  S.waiting = true;
+  divider();
+  say("유리 바닥이 세 갈래로 갈라져 있다. 어디로 갈까?", "n");
+  render();
+  const r = { per: 3, cards: ETERNAL_RULE.fork.cards };
+  const pick = id => {
+    const c = eternalCard(id);
+    if (!c || f.done) return;
+    $log.querySelectorAll(".packgate").forEach(el => el.parentNode.removeChild(el));
+    say("→ " + c.name, "sys");
+    divider();
+    CUR_WX = c.wx || null;
+    showCard(c.img, c.name, c.name);
+    say("▶ " + c.name, "place");
+    (c.lines || []).forEach(t => say(t, "n"));
+    let res = f.res[id] || { kind: "heal" };
+    let perkId = null;
+    if (res.kind === "perk") {
+      perkId = eternalPerkPick();
+      if (!perkId) res = { kind: "heal" };   // 다 가졌으면 회복으로
+    }
+    if (res.kind === "perk") {
+      say(ETERNAL_RULE.fork.tails.perk, "n");
+      rs.forkPerks = (rs.forkPerks || []).concat(perkId);
+      rs.enh = (rs.enh || []).concat(perkId);           // 어비스 깊은 층 — 강화된 특전으로
+      grantPackPerk(perkId, true);
+    } else if (res.kind === "ally") {
+      allyJoin(res.ally);
+    } else {
+      say(ETERNAL_RULE.fork.tails.heal, "n");
+      S.party.forEach(w => { if (w) S.hp[w] = maxHp(w); });   // 쓰러진 사람도 함께
+      say("전원의 체력이 가득 찬다.", "gain");
+    }
+    /* 갈림길을 지난 자리 — 그 뒤에 지거나 창을 닫으면 여기로 돌아옵니다(eternalForkResume) */
+    f.done = { id: id, kind: res.kind, perk: perkId, ally: res.kind === "ally" ? res.ally : null,
+               pack: rs.current, sc: SCENES.indexOf(s) + 1,
+               hp: Object.assign({}, S.hp), arc: arcCopy(S.arc), pay: PACK_PAY };
+    saveVault();
+    S.waiting = false;
+    render();
+    cont();
+  };
+  routeDrawCards(r, { shown: f.cards }, pick);
+  buttons(f.cards.map((id, i) => ({ label: (eternalCard(id) || {}).name || "길", key: String(i + 1), fn: () => pick(id) })));
+};
+/* 갈림길 칸 뒤 — 카드의 장소에서 팩의 무대로 돌아옵니다 */
+SCENE_EXT.eternalForkBack = function (s) {
+  CUR_WX = null;
+  setBackdrop(s.img || null, null);
+  stageWeather();
+  render();
+  return next();
+};
 
 /* ── 강화 선택지 ───────────────────────────────────────────────
  *  지금 갈림길에서 그 팩이 강화 선택지인가 — 4·5층이면 늘, 1~3층이면 셋째 자리.
@@ -22518,7 +23030,19 @@ function deepRailUnlocked(p) {
 function deepPool() {
   return MIRROR_PACKS.filter(p => p.deepOnly ? deepPackUnlocked(p) : deepRailUnlocked(p));
 }
-function deepDrawChoices(clearedPacks) {
+function deepDrawChoices(clearedPacks, round) {
+  /* 영원(6층~) — 모든 팩이 섭니다. 갈림길에서 받은 특전의 팩도 이미 든 것으로 칩니다.
+   * 다 쓰면 그때부터는 다시 섞습니다(같은 팩의 특전은 heldPackIds 가 한 번만 셉니다) */
+  if (eternalFloor(round)) {
+    const used = (clearedPacks || []).concat((S.railSave && S.railSave.forkPerks) || []);
+    let pool = deepPool().concat(MIRROR_PACKS.filter(p => !p.deepOnly && !p.railOnly && packUnlocked(p)));
+    if (pool.length < 3) pool = pool.concat(MIRROR_PACKS.filter(p => p.deepOnly && pool.indexOf(p) < 0));   // 길이 끊기지 않게(아래와 같은 까닭)
+    let bag = pool.filter(p => used.indexOf(p.id) < 0);
+    if (bag.length < 3) bag = bag.concat(pool.filter(p => bag.indexOf(p) < 0 && used.indexOf(p.id) >= 0));
+    const picks = [];
+    while (picks.length < 3 && bag.length) picks.push(bag.splice(rnd(bag.length), 1)[0]);
+    return picks;
+  }
   const left = p => (clearedPacks || []).indexOf(p.id) < 0;
   let bag = deepPool().filter(left);
   /* 고를 것이 하나도 없으면 아직 못 만난 적의 어비스 팩이라도 세웁니다 — 판 가운데서 길이 끊기지 않게.
@@ -22576,7 +23100,10 @@ const DEEP_MIX_KINDS = [
 ];
 function deepMixDonors(floor) {
   const out = [];
-  const packs = deepIsDeepFloor(floor)
+  /* 영원(6층~)은 빌려 입는 수가 늘어나므로 철도 밖의 모든 팩에서 빌립니다 */
+  const packs = eternalFloor(floor)
+    ? MIRROR_PACKS.filter(p => !p.railOnly && (p.deepOnly ? deepPackUnlocked(p) : packUnlocked(p)))
+    : deepIsDeepFloor(floor)
     ? MIRROR_PACKS.filter(p => p.deepOnly)
     : MIRROR_PACKS.filter(p => !p.deepOnly && !p.railOnly && packUnlocked(p));
   packs.forEach(p => p.foes.forEach(f => { if (out.indexOf(f) < 0 && FOES[f]) out.push(f); }));
@@ -22602,7 +23129,8 @@ function deepMixFor(pack, floor, enh) {
   if (!rs.deepMix) rs.deepMix = {};
   const key = floor + ":" + pack.id;
   if (!rs.deepMix[key]) {
-    const n = deepIsDeepFloor(floor) ? DEEP_MIX_COUNT.deep : DEEP_MIX_COUNT.upper;
+    const n = eternalFloor(floor) ? eternalMixN(floor)
+            : deepIsDeepFloor(floor) ? DEEP_MIX_COUNT.deep : DEEP_MIX_COUNT.upper;
     const donors = deepMixDonors(floor);
     rs.deepMix[key] = pack.foes.map(src => deepMixPick(src, n, donors));
   }
@@ -22664,28 +23192,44 @@ SCENE_EXT.deepPackDone = function (s) {
 
   divider();
   say((deepIsDeepFloor(floor) ? "어비스 " : "") + floor + "층을 넘었다.", "good");
-  S.codex += DEEP_PAY.codex;
-  addFragBox("select", DEEP_PAY.fragBox);
-  const floorCards = [codexCard(DEEP_PAY.codex, "보유 " + S.codex), fragBoxCard(DEEP_PAY.fragBox, "보유 " + fragBoxCount("select"))];
+  /* 영원(6층~)은 ETERNAL_RULE.pay 의 그 구간 줄, 1~5층은 DEEP_PAY */
+  const PAY0 = eternalFloor(floor) ? eternalPayRow(floor) : DEEP_PAY;
+  /* 행운의 클로버 — 지금 넘긴 팩의 몫까지 셉니다(고를 때 얻은 것) */
+  const PAY = { codex: cloverPay(PAY0.codex), fragBox: cloverPay(PAY0.fragBox), firstMoney: cloverPay(PAY0.firstMoney) };
+  const clover = cloverCount();
+  S.codex += PAY.codex;
+  addFragBox("select", PAY.fragBox);
+  const floorCards = [codexCard(PAY.codex, "보유 " + S.codex), fragBoxCard(PAY.fragBox, "보유 " + fragBoxCount("select"))];
   packPayOut(floorCards);   // 이 층에서 모은 처치 원고료(PACK_PAY)
   if (!S.mirrorDone) S.mirrorDone = {};
   if (!S.mirrorDone[deepKey(floor)]) {
     S.mirrorDone[deepKey(floor)] = true;
-    S.money += DEEP_PAY.firstMoney;
-    floorCards.unshift(moneyCard(DEEP_PAY.firstMoney, "처음 닿은 깊이"));
+    S.money += PAY.firstMoney;
+    floorCards.unshift(moneyCard(PAY.firstMoney, "처음 닿은 깊이"));
   }
-  sayGainCards(floorCards, floor + "층 보상");
+  sayGainCards(floorCards, floor + "층 보상" + (clover ? " — " + MIRROR_CLOVER.name + " +" + Math.round(MIRROR_CLOVER.payUp * clover * 100) + "%" : ""));
   /* 업적 「거울에 비친 철도」 — 어비스에서 넘긴 거울굴절철도 팩을 판을 넘어 셉니다 */
   if (packDone && packDone.railOnly) {
     S.mirrorDone["mirrorDeep:rail:" + packDone.id] = true;
     const n = Object.keys(S.mirrorDone).filter(k => k.indexOf("mirrorDeep:rail:") === 0).length;
     if (n >= 4) checkAchievements(null, "mirrorDeep:rails4");
   }
+  /* 업적 「빛이 들지 않는 곳」 — 영원 15층을 넘기면(그보다 깊은 층에서도 아직 못 받았으면 받습니다) */
+  if (floor >= 15) checkAchievements(null, "mirrorDeep:floor15");
 
+  /* 영원의 갈림길에서 함께 온 조력자는 층을 넘기면 물러납니다 */
+  if (alliesOn().length) allyLeave(true);
   S.railSave = { key: rule.key, round: floor + 1, clearedPacks: cleared, enh: enh, arc: arcCopy(S.arc),
                  turns: S.mirrorRunTurns || 0, boons: rs.boons || null,     // 가호는 판 끝까지(mirrorPackDone 과 같게)
-                 binds: rs.binds || null };                                 // 제약도 판 끝까지
-  if (floor >= rule.packRounds) return mirrorClear();
+                 binds: rs.binds || null,                                   // 제약도 판 끝까지
+                 eternal: !!rs.eternal,                                     // 영원 — 내려가기로 했는가
+                 eternalWant: rs.eternalWant,
+                 eternalPaid: !!rs.eternalPaid,                             // 영원 — 완주 보상을 진입할 때 받았는가                               // 영원 모드 손잡이(돌입 준비 화면) — 5층 뒤에 물을까
+                 forkPerks: (rs.forkPerks || []).slice(),                   // 영원의 갈림길에서 받은 특전
+                 clover: clover,                                            // 행운의 클로버 — 판 끝까지
+                 fuseUse: Object.assign({}, rs.fuseUse) };                  // 판마다 쓴 횟수(선공 무효) — 층을 넘어도 이어지게
+  /* 5층을 넘기면 — 영원이 있으면 갈림길이 먼저 «마칠까, 더 내려갈까» 를 묻습니다(eternalAsk) */
+  if (floor >= rule.packRounds && typeof ETERNAL_RULE === "undefined") return mirrorClear();
   saveVault();
   openPackGate(rule, floor + 1, cleared);
 };
@@ -22700,7 +23244,9 @@ function deepFacts(r, o) {
              "4·5층에는 어비스 전용 테마팩과 완주해 본 거울굴절철도의 팩이 서고, 갈래가 모두 «뒤섞인» 갈래입니다(버릇 둘씩). " +
              "소리를 들어 보면 무엇이 섞였는지 압니다. " +
              "층을 넘길 때마다 그 자리에서 몫을 받고, 다섯 층을 다 넘기면 완주 삯을 받습니다. " +
-             "지면 그 층의 갈림길로 돌아가 다시 고릅니다. 유리창으로 나가면 다음에 그 층의 갈림길부터 이어합니다.";
+             "지면 그 층의 갈림길로 돌아가 다시 고릅니다. 유리창으로 나가면 다음에 그 층의 갈림길부터 이어합니다. " +
+             "<b>아래의 «영원 모드» 를 켜 두면, 다섯 층을 넘긴 뒤 끝없이 더 내려갈지 묻습니다</b> — 층마다 더 단단하고 사나워지며, " +
+             "길 가운데에 카드 갈림길이 서기도 합니다. 완주 삯은 진입할 때 받고, 그 뒤로는 층을 넘길 때마다 그 층의 몫을 받습니다.";
   return o;
 }
 

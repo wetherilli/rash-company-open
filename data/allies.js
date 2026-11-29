@@ -54,6 +54,8 @@ const ALLIES = [
     atk: 200, def: 200, hp: 1000,   // 공격 150 → 200(사용자 지침 2026-11-25)
     atkType: "slash",             // 참격(사용자 지침 2026-11-13)
     stagger: [],                  // 흐트러지지 않습니다(사용자 지침 2026-11-15)
+    /* 강타 — 4차례부터 3차례마다 1.5배(사용자 지침 2026-11-28, 아멜리아와 같은 결 — engine.js allyHeavyFor) */
+    heavy: { from: 4, every: 3, mult: 1.5, label: "강타", lines: ["길은 제가 엽니다. 따라오십시오, 노란테."] },
     portrait: null,               // CREW.guide 의 그림을 저절로 씁니다
     icon: "교육위원 - 이승찬 - 3성",   // 같은 사람(배길수 / 이승찬)의 교육위원 명찰
     note: "여태 한 번도 나서지 않았던 사람.",
@@ -69,6 +71,7 @@ const ALLIES = [
     atk: 32, def: 26, hp: 260,
     atkType: "blunt",             // 타격(사용자 지침 2026-11-13)
     stagger: [0.2],               // 흐트선 하나(사용자 지침 2026-11-15)
+    heavy: { from: 4, every: 3, mult: 1.5, label: "강타", lines: ["비켜 주세요 — 스테고우로스가 지나갑니다!"] },   // 사용자 지침 2026-11-28
     staggerLine: "…괜찮습니다. 조금만, 숨 좀 돌리고요.",
     portrait: null,               // CREW.driver 의 그림을 저절로 씁니다
     icon: "교육위원 - 이정빈 - 3성",   // 같은 사람(이정빈)의 교육위원 명찰
@@ -98,5 +101,23 @@ const ALLIES = [
     loseOnDown: true,
     line: "초보적인 것이지요?"
     // bye(작별 대사)는 뺐습니다 — 8-2 끝에서 조용히 걷힙니다(사용자 지침 2026-11-19)
+  },
+  {
+    /* 거울 전용 — 어비스 영원(6층~)의 갈림길에서만 옵니다(사용자 지침 2026-11-28, ETERNAL_RULE.fork).
+     * 이야기에는 서지 않습니다. 그림은 7.5장 적 그림, 아이콘은 교육위원 명찰 그대로. */
+    name: "이서진", title: "제3발톱 큰형님",
+    idText: "제3발톱 큰형님",
+    mirrorOnly: true,
+    color: "#3f6fa8",
+    atk: 110, def: 40, hp: 700,
+    atkType: "blunt",             // 타격 — 적 쪽 이서진이 타격에 강한 결
+    stagger: [0.3],
+    staggerLine: "크… 이 정도로 큰형님이 눕겠나.",
+    heavy: { from: 4, every: 3, mult: 1.5, label: "강타", lines: ["큰형님 주먹은 두 번 안 간다!"] },   // 사용자 지침 2026-11-28
+    portrait: "assets/enemy/큰형님 이서진.png",
+    icon: "교육위원 - 이서진 - 3성",
+    note: "돔배기 값을 받으러 거울 속까지 따라온 사람.",
+    line: "뭐꼬, 느그 아직 안 뒤졌나? …됐다, 이 층까지만 같이 간다.",
+    bye:  "돔배기 값은 다음에 받으러 온다이."
   }
 ];
