@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.1.1";
+const VERSION = "3.1.2";
 const VERSION_NAME = "그리워할 수 밖에 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -6640,29 +6640,27 @@ function uniqueSkillFlash(level, quote, skillName, after) {
   flashFx(headlineHTML, quote, after, "white", "unlock");
 }
 
-/* 이번 묶음에서 처음 손에 넣은 ★★★ — 없으면 null.
- * 중복으로 나온 것은 축하할 일이 아니라 세지 않습니다. */
-function bigWin(out) {
-  return (out || []).find(r =>
-    r.isNew && (r.kind === "adv" ? r.adv.star : r.id.star) >= 3) || null;
-}
-
-/* 특정 배정에서는 «그 배정의 대상» 을 먼저 집습니다.
- * 한 묶음에 대상과 그 밖의 ★★★ 이 같이 나오면 대상 쪽을 보여 주는 것이 맞습니다. */
-function bigWinOn(out, p) {
-  if (!p) return null;
-  return (out || []).find(r =>
-    r.isNew && (r.kind === "adv" ? r.adv.star : r.id.star) >= 3 &&
-    pickupHit(p, r.kind === "adv" ? r.adv.title : r.id.title,
-                 r.kind === "adv" ? r.adv.name : null)) || null;
-}
-
 /* 빛날 때 함께 보여 줄 한 줄.
  * 인격은 그 인격에 적힌 짧은 말(note)만 보여 줍니다 — 이름은 뒤에 결과로 나오니까요. */
 function bigWinLine(r) {
   if (!r) return null;
   if (r.kind === "adv") return titleName(r.adv);
   return r.id.note || null;
+}
+
+/* 이번 묶음에서 처음 손에 넣은 ★★★ 을 «전부» 차례로 빛냅니다(사용자 지침 2026-12-04).
+ * 하나가 뜨고 눌러 넘기면 다음 것이 뜨고, 마지막 것을 넘기면 done.
+ *   wins   빛낼 것들(차례대로) — 비었으면 바로 done
+ *   lineOf 그 하나에 붙일 한 줄
+ *   green  그 하나를 초록빛(특정 배정의 대상)으로 띄울지 */
+function starFlashAll(wins, lineOf, green, done) {
+  let i = 0;
+  const next = () => {
+    if (i >= wins.length) { if (done) done(); return; }
+    const w = wins[i++];
+    starFlash(3, lineOf(w), next, !!(green && green(w)));
+  };
+  next();
 }
 
 /* ── 단축키 ────────────────────────────────────────────────────
@@ -13036,7 +13034,7 @@ function openEventShop(back) {
         /* 교환소에서 인격을 손에 넣는 것도 «배정에서 먹은» 것과 같은 자리입니다 —
          * 특정 배정과 같은 초록빛으로 한 번 터뜨립니다. 배정은 ★★★ 에만 빛이
          * 붙지만 여기는 성급을 가리지 않습니다(사용자 지침 2026-11-21).
-         * 겹쳐서 파편으로 돌아온 자리에는 붙이지 않습니다 — bigWin 과 같은 결입니다. */
+         * 겹쳐서 파편으로 돌아온 자리에는 붙이지 않습니다 — starFlashAll 과 같은 결입니다. */
         if (새로) starFlash(p.id.star, p.id.note || null, flash, true);
         else flash();
     };
@@ -13380,9 +13378,12 @@ function openGacha(done, pk, deal) {
       render();
       /* 처음 얻은 ★★★ 이 섞여 있으면 한 번 빛낸 뒤에 펼친다.
        * 그것이 이 특정 배정의 대상이면 초록빛으로 터집니다. */
-      const onBanner = bigWinOn(out, pickup);
-      const win = onBanner || bigWin(out);
-      if (win) starFlash(3, bigWinLine(win), () => { draw(out); pxNewBurst(); }, !!onBanner);
+      /* 여럿이면 하나씩 차례로 — 그 배정의 대상이 먼저, 나머지는 나온 차례대로 */
+      const isWin = r => r.isNew && (r.kind === "adv" ? r.adv.star : r.id.star) >= 3;
+      const onPick = r => !!pickup && pickupHit(pickup, r.kind === "adv" ? r.adv.title : r.id.title,
+                                                        r.kind === "adv" ? r.adv.name : null);
+      const wins = out.filter(r => isWin(r) && onPick(r)).concat(out.filter(r => isWin(r) && !onPick(r)));
+      if (wins.length) starFlashAll(wins, bigWinLine, onPick, () => { draw(out); pxNewBurst(); });
       else draw(out);
     };
 
@@ -13605,8 +13606,8 @@ function openStockGacha(kind, done) {
       render();
       /* 중복은 축하할 일이 아니니 연출을 넣지 않습니다.
        * 이름은 알리지 않습니다 — 눌러 봐야 무엇을 얻었는지 알도록. */
-      const win = out.find(r => r.isNew && r.star >= 3) || null;
-      if (win) starFlash(3, win.desc || null, () => { draw(out); pxNewBurst(); });
+      const wins = out.filter(r => r && r.isNew && r.star >= 3);   // 여럿이면 하나씩 차례로
+      if (wins.length) starFlashAll(wins, w => w.desc || null, null, () => { draw(out); pxNewBurst(); });
       else draw(out);
     };
 
