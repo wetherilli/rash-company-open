@@ -924,6 +924,15 @@
   .olreward .olcompass{margin-left:auto;display:flex;align-items:center;gap:4px;color:var(--text-2);font-weight:400;font-size:13px;}
   .olreward .olrwsec{display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px;color:var(--text);}
   .olreward .olreroll{display:flex;align-items:center;gap:4px;padding:4px 10px;font-size:12.5px;}
+  /* 다시 뽑기 — 주사위 굴림(사용자 지침 2026-12-08). 아이콘이 튀며 두 바퀴 구르고, 글은 내려앉을 때 드러남 */
+  .olreward.olrolling .olrw,.olreward.olrolling .olsync,.olreward.olrolling .olreroll{pointer-events:none;}
+  .olreward .olrw.olroll .ic{animation:olroll 620ms cubic-bezier(.3,.7,.4,1) both;}
+  .olreward .olrw.olroll > div:last-child{opacity:.15;}
+  .olreward .olrw.olland > div:last-child{animation:olrolltxt .25s ease-out both;}
+  .olreward .olrw.olland .ic{animation:olrollland .25s ease-out both;}
+  @keyframes olroll{0%{transform:translateY(-16px) rotate(0) scale(.7)}30%{transform:translateY(0) rotate(280deg) scale(1)}50%{transform:translateY(-8px) rotate(480deg)}70%{transform:translateY(0) rotate(630deg)}85%{transform:translateY(-3px) rotate(700deg)}100%{transform:translateY(0) rotate(720deg)}}
+  @keyframes olrollland{0%{transform:scale(1.18)}100%{transform:scale(1)}}
+  @keyframes olrolltxt{0%{opacity:.15}100%{opacity:1}}
   .olreward .olcat{cursor:pointer;}
   .olreward .olcat.ro{cursor:default;opacity:.5;}
   .olreward .olrw{cursor:pointer;}
@@ -2396,27 +2405,27 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.2.1"></script>
-<script src="data/vault.js?v=3.2.1"></script>
-<script src="data/characters.js?v=3.2.1"></script>
-<script src="data/skills.js?v=3.2.1"></script>
-<script src="data/allies.js?v=3.2.1"></script>
-<script src="data/gifts.js?v=3.2.1"></script>
-<script src="data/pickup.js?v=3.2.1"></script>
-  <script src="data/hard.js?v=3.2.1"></script>
-<script src="data/achievements.js?v=3.2.1"></script>
-<script src="data/mail.js?v=3.2.1"></script>
-<script src="data/notice.js?v=3.2.1"></script>
-<script src="data/patch.js?v=3.2.1"></script>
-<script src="data/event.js?v=3.2.1"></script>
-<script src="data/reward.js?v=3.2.1"></script>
-<script src="data/tutorial.js?v=3.2.1"></script>
-<script src="data/foes.js?v=3.2.1"></script>
-<script src="data/story.js?v=3.2.1"></script>
-<script src="data/mirrorpacks.js?v=3.2.1"></script>
-<script src="data/outline.js?v=3.2.1"></script>
-<script src="data/bgm.js?v=3.2.1"></script>
-<script src="engine.js?v=3.2.1"></script>
+<script src="data/access.js?v=3.2.2"></script>
+<script src="data/vault.js?v=3.2.2"></script>
+<script src="data/characters.js?v=3.2.2"></script>
+<script src="data/skills.js?v=3.2.2"></script>
+<script src="data/allies.js?v=3.2.2"></script>
+<script src="data/gifts.js?v=3.2.2"></script>
+<script src="data/pickup.js?v=3.2.2"></script>
+  <script src="data/hard.js?v=3.2.2"></script>
+<script src="data/achievements.js?v=3.2.2"></script>
+<script src="data/mail.js?v=3.2.2"></script>
+<script src="data/notice.js?v=3.2.2"></script>
+<script src="data/patch.js?v=3.2.2"></script>
+<script src="data/event.js?v=3.2.2"></script>
+<script src="data/reward.js?v=3.2.2"></script>
+<script src="data/tutorial.js?v=3.2.2"></script>
+<script src="data/foes.js?v=3.2.2"></script>
+<script src="data/story.js?v=3.2.2"></script>
+<script src="data/mirrorpacks.js?v=3.2.2"></script>
+<script src="data/outline.js?v=3.2.2"></script>
+<script src="data/bgm.js?v=3.2.2"></script>
+<script src="engine.js?v=3.2.2"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {

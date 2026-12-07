@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.2.1";
+const VERSION = "3.2.2";
 const VERSION_NAME = "개요구축";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -24846,7 +24846,7 @@ function outlineReward() {
   }
   if (!rw.ids) outlineRewardDraw(rw);
   outlineSave();
-  divider();
+  clearLog();          // 보상 화면은 빈 기록 칸에서 엽니다 — 앞 전투의 줄을 걷음(사용자 지침 2026-12-08)
   outlineDrawReward();
   render();
   buttons([{ label: "넘어가기", cls: "ghost", fn: () => outlineRewardDone() }]);
@@ -24978,9 +24978,31 @@ function outlineReroll(which) {
   OUTLINE.compass -= cost;
   outlineRewardDraw(OUTLINE.reward, which);
   outlineSave();
-  say(OUTLINE_RULE.compassName + "을 써서 " + ({ ids: "인격", gifts: "E.G.O 기프트", advs: "교육위원" }[which]) +
-      " 목록을 다시 뽑았다.　(남은 것 " + OUTLINE.compass + ")", "sys");
-  outlineDrawReward();
+  outlineDrawReward();          // 기록 줄은 남기지 않습니다 — 나침반 수는 머리에 보이고, 굴림 연출이 대신 알립니다(사용자 지침 2026-12-08)
+  outlineRollFx(which);
+}
+/* 다시 뽑기 연출 — 주사위 굴림(사용자 지침 2026-12-08). 카드마다 아이콘이 구르며 다른 후보의 얼굴을
+ *  번갈아 비추다가, 차례로 멈춰 새 카드에 내려앉습니다. 구르는 동안은 누르지 못합니다. */
+const OL_ROLL_MS = 620, OL_ROLL_GAP = 110, OL_ROLL_TICK = 70;
+function outlineRollFx(which) {
+  const box = $log.querySelector(".olreward");
+  if (!box) return;
+  const faces = which === "ids"   ? Object.keys(SINNERS).map(memberIconName)
+              : which === "gifts" ? outlineGiftPool().map(g => g.name)
+              : advisorList().filter(a => !a.hidden).map(advisorIconName);
+  const cards = Array.from(box.querySelectorAll(".olrw"));
+  if (!cards.length || !faces.length) return;
+  box.classList.add("olrolling");
+  cards.forEach((card, i) => {
+    const ic = card.querySelector(".ic"), img = ic && ic.querySelector("img");
+    if (!img) return;
+    const real = img.getAttribute("src"), end = OL_ROLL_MS + i * OL_ROLL_GAP;
+    ic.style.animationDuration = end + "ms";
+    card.classList.add("olroll");
+    const t = setInterval(() => { img.src = iconSrc(faces[rnd(faces.length)]); }, OL_ROLL_TICK);
+    setTimeout(() => { clearInterval(t); img.src = real; card.classList.remove("olroll"); card.classList.add("olland"); }, end);
+  });
+  setTimeout(() => box.classList.remove("olrolling"), OL_ROLL_MS + cards.length * OL_ROLL_GAP);
 }
 function outlineRewardClose() {
   $log.querySelectorAll(".olreward").forEach(el => el.parentNode.removeChild(el));
@@ -25017,10 +25039,7 @@ function outlineTakeSync(who) {
   S.hp[who] = Math.min(maxHp(who), curHp(who) + Math.max(0, maxHp(who) - before));
   /* 보관함의 동기화와 같은 연출 — 고유 능력이 열리거나 강해지는 단계면 흰빛(uniqueSkillFlash) */
   const s = SINNERS[who], nl = lv + 1, skill = UNIQUE_SKILLS[who];
-  const after = () => {
-    say(withJosa(s.name, "의") + " 동기화가 " + nl + "단계로 올랐다.", "gain");
-    outlineRewardDone();
-  };
+  const after = () => outlineRewardDone();   // 연출이 알리므로 기록 줄은 남기지 않습니다(사용자 지침 2026-12-08)
   if (skill && UNIQUE_SKILL_TIERS.includes(nl)) uniqueSkillFlash(nl, s.quote, skill.name, after);
   else syncFlash(nl, s.quote, after);
 }
@@ -25042,8 +25061,9 @@ function outlineTakeGiftUp(name) {
   if (!S.giftLv) S.giftLv = {};
   S.giftLv[name] = lv + 1;
   S.party.forEach(w => { if (w) S.hp[w] = Math.min(curHp(w), maxHp(w)); });
-  say("E.G.O 기프트 「" + giftLabel(giftView(g)) + "」 로 강화했다.", "gain");
-  outlineRewardDone();
+  /* 보관함의 기프트 강화와 같은 연출(사용자 지침 2026-12-08) */
+  const v = giftView(g);
+  flashFx(giftLabel(v), v.flavor && v.flavor !== "TODO" ? v.flavor : null, () => outlineRewardDone(), "red", "giftUp");
 }
 /* 교육위원 — 얻고 나서 바로 세웁니다. 칸이 비었으면 거기, 같은 사람이 서 있으면 그 자리,
  * 칸이 다 찼으면 바꿀 자리를 묻습니다(보관만 해 두고 편성 창에서 세워도 됩니다) */
