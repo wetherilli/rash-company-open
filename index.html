@@ -916,6 +916,18 @@
   .packgate .pgcard.enh{border-color:var(--red);}   /* 어비스 거울 던전 — «뒤섞인» 강화 선택지 */
   .packgate .pgcard.enh .pgpath,.packgate .pgcard.enh .nm,.packgate .pgcard.enh .pgname{color:var(--red);}
   .packgate .pgname{color:var(--text-2);font-weight:700;font-size:12.5px;margin-bottom:2px;}
+  /* 개요구축(사용자 지침 2026-12-07) — 보상 화면 머리 · 결과 카드의 «지나온 길» 줄 */
+  .packgate .olrwhead{color:var(--gold);font-weight:700;font-size:14px;margin-bottom:8px;letter-spacing:.06em;}
+  .olpath{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0;}
+  .olpath span{color:var(--muted);font-size:12px;min-width:56px;}
+  .olreward .olrwhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .olreward .olcompass{margin-left:auto;display:flex;align-items:center;gap:4px;color:var(--text-2);font-weight:400;font-size:13px;}
+  .olreward .olrwsec{display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px;color:var(--text);}
+  .olreward .olreroll{display:flex;align-items:center;gap:4px;padding:4px 10px;font-size:12.5px;}
+  .olreward .olrw{cursor:pointer;}
+  .olreward .olrw.owned{cursor:default;}
+  .olreward .olhave{color:var(--gold);}
+  .olreward .olsync{margin-top:6px;padding:4px 10px;font-size:12.5px;}
   .packgate .pgperk .sub{font-size:12px;line-height:1.45;}
   .packgate .pgic{display:none;}             /* 좁은 화면에서만 — 아래 @media */
   /* 특전 합성 귀띔 — 이 팩을 고르면 지닌 특전과 합쳐질 때(fuseHintHTML, 사용자 지침 2026-11-23) */
@@ -1359,6 +1371,8 @@
   /* 좁은 화면에서 줄이 넘어갈 때 끝 글자 한 자만 떨어지지 않게 — 두 줄 길이를 고르게 나눕니다
    * (사용자 지침 2026-11-21). 안 되는 브라우저에서는 그냥 여느 줄바꿈으로 돌아갑니다. */
   .partnote p,.hintbox p,.hintbox .hintlist li{text-wrap:balance;}
+  /* 개요구축 돌입 준비 — 긴 줄이 반으로 쪼개지지 않게 끝까지 채우고, 단어 안에서는 끊지 않습니다 */
+  .hintbox.olprep .hintlist li{text-wrap:pretty;word-break:keep-all;}
   .hintbox .hintlist{margin:0;color:inherit;font-size:inherit;line-height:inherit;}
   .hintbox .hintlist b{color:var(--text);}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;}
@@ -2377,26 +2391,27 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.1.2"></script>
-<script src="data/vault.js?v=3.1.2"></script>
-<script src="data/characters.js?v=3.1.2"></script>
-<script src="data/skills.js?v=3.1.2"></script>
-<script src="data/allies.js?v=3.1.2"></script>
-<script src="data/gifts.js?v=3.1.2"></script>
-<script src="data/pickup.js?v=3.1.2"></script>
-  <script src="data/hard.js?v=3.1.2"></script>
-<script src="data/achievements.js?v=3.1.2"></script>
-<script src="data/mail.js?v=3.1.2"></script>
-<script src="data/notice.js?v=3.1.2"></script>
-<script src="data/patch.js?v=3.1.2"></script>
-<script src="data/event.js?v=3.1.2"></script>
-<script src="data/reward.js?v=3.1.2"></script>
-<script src="data/tutorial.js?v=3.1.2"></script>
-<script src="data/foes.js?v=3.1.2"></script>
-<script src="data/story.js?v=3.1.2"></script>
-<script src="data/mirrorpacks.js?v=3.1.2"></script>
-<script src="data/bgm.js?v=3.1.2"></script>
-<script src="engine.js?v=3.1.2"></script>
+<script src="data/access.js?v=3.2.0"></script>
+<script src="data/vault.js?v=3.2.0"></script>
+<script src="data/characters.js?v=3.2.0"></script>
+<script src="data/skills.js?v=3.2.0"></script>
+<script src="data/allies.js?v=3.2.0"></script>
+<script src="data/gifts.js?v=3.2.0"></script>
+<script src="data/pickup.js?v=3.2.0"></script>
+  <script src="data/hard.js?v=3.2.0"></script>
+<script src="data/achievements.js?v=3.2.0"></script>
+<script src="data/mail.js?v=3.2.0"></script>
+<script src="data/notice.js?v=3.2.0"></script>
+<script src="data/patch.js?v=3.2.0"></script>
+<script src="data/event.js?v=3.2.0"></script>
+<script src="data/reward.js?v=3.2.0"></script>
+<script src="data/tutorial.js?v=3.2.0"></script>
+<script src="data/foes.js?v=3.2.0"></script>
+<script src="data/story.js?v=3.2.0"></script>
+<script src="data/mirrorpacks.js?v=3.2.0"></script>
+<script src="data/outline.js?v=3.2.0"></script>
+<script src="data/bgm.js?v=3.2.0"></script>
+<script src="engine.js?v=3.2.0"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {

@@ -33,6 +33,9 @@
  *      ["mirrorExtreme", "mirrorDeep"] 로 적습니다 — 어비스 거울 던전(v2.25.0)도 같은 조건으로 칩니다(사용자 지침 2026-10-30).
  *      where       "story" 본편 · "mirror" 거울 던전(하드·익스트림 포함)
  *                  · "mirrorHard" 하드만 · "mirrorExtreme" 익스트림만
+ *                  · "outline" 개요구축 — 거울 던전과 따로 셉니다(사용자 지침 2026-12-07).
+ *                    개요구축 안에서는 where 에 "outline" 을 적은 업적만 걸리고, "mirror" 는 개요구축을 치지 않습니다.
+ *                    예 — { kill: "김연준", where: "outline" } «개요구축에서 김연준 처치»
  *                  여럿을 배열로 적으면 그중 하나만 맞으면 됩니다 —
  *                  where: ["mirrorHard", "mirrorExtreme"]
  *                  적지 않으면 어디서든.
