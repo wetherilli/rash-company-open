@@ -1677,7 +1677,8 @@
   .mreyebrow{color:var(--gold-mid);font-size:11px;font-weight:700;letter-spacing:.32em;}
   .mrclear{color:var(--gold-hi);font-weight:800;font-size:22px;letter-spacing:.03em;margin-top:6px;
     text-shadow:0 0 18px rgba(216,178,106,.35);}
-  .mrstats{margin-top:10px;display:flex;align-items:baseline;justify-content:center;gap:10px;}
+  .mrstats{margin-top:10px;display:flex;align-items:baseline;justify-content:center;gap:10px;flex-wrap:wrap;row-gap:2px;}
+  .mrstats > *{white-space:nowrap;}   /* 폰에서 «0 / 턴» · «선 / 택» 처럼 한 덩이가 쪼개지지 않게(2026-12-08) */
   .mrturn{color:var(--hi);font-weight:800;font-size:34px;letter-spacing:.01em;}
   .mrcyc{color:var(--gold);font-size:14px;font-weight:700;}
   .mrbody{margin-top:18px;}
@@ -2213,6 +2214,20 @@
     #log .packgate .pgpath,#log .packgate .pgperk{display:none;}
     #log .packgate .pgcard > .sub{display:none;}     /* «특전 없음» */
     #log .packgate .pgfuse{margin-top:5px;padding:2px 6px;}
+    /* 개요구축 — 폰(2026-12-08). 보상 · 이벤트 고르는 창이 서는 동안만 기록칸을 화면 60%까지 늘립니다(평소 180 은 그대로).
+     * 보상 카드는 셋 나란히 두되 아이콘을 위로 올려 글이 한 글자씩 세로로 쪼개지지 않게, 동기화 · 강화 칸도 한 줄로 */
+    #log:has(.olreward),#log:has(.olevent){height:auto;max-height:60vh;min-height:180px;}
+    #log .olreward .grid.three > *{min-width:0;}
+    #log .olreward .slot.hasic{flex-direction:column;align-items:center;text-align:center;gap:6px;padding:9px 6px;}
+    #log .olreward .slot.hasic > div:last-child{min-width:0;width:100%;word-break:keep-all;overflow-wrap:anywhere;}
+    #log .olreward .olrw .nm{font-size:12.5px;line-height:1.35;}
+    #log .olreward .olrw .sub{font-size:11px;line-height:1.4;}
+    #log .olreward .olsync{padding:6px 3px;font-size:11px;white-space:nowrap;letter-spacing:-.02em;}
+    #log .olreward .olrwhead{row-gap:4px;}
+    #log .olevent .olevc{padding:9px 11px;}
+    #log .olevent .olevc .sub{font-size:12px;}
+    .mrcard{padding:20px 14px 18px;}
+    .mrclear{font-size:19px;word-break:keep-all;}
     #log .packgate .pgfuse .fzlong{display:none;}
     #log .packgate .pgfuse .fzshort{display:inline;}
     #log .packgate .pgcard .nm{font-size:12.5px;margin:0;line-height:1.35;word-break:keep-all;}
@@ -2411,27 +2426,27 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.3.0"></script>
-<script src="data/vault.js?v=3.3.0"></script>
-<script src="data/characters.js?v=3.3.0"></script>
-<script src="data/skills.js?v=3.3.0"></script>
-<script src="data/allies.js?v=3.3.0"></script>
-<script src="data/gifts.js?v=3.3.0"></script>
-<script src="data/pickup.js?v=3.3.0"></script>
-  <script src="data/hard.js?v=3.3.0"></script>
-<script src="data/achievements.js?v=3.3.0"></script>
-<script src="data/mail.js?v=3.3.0"></script>
-<script src="data/notice.js?v=3.3.0"></script>
-<script src="data/patch.js?v=3.3.0"></script>
-<script src="data/event.js?v=3.3.0"></script>
-<script src="data/reward.js?v=3.3.0"></script>
-<script src="data/tutorial.js?v=3.3.0"></script>
-<script src="data/foes.js?v=3.3.0"></script>
-<script src="data/story.js?v=3.3.0"></script>
-<script src="data/mirrorpacks.js?v=3.3.0"></script>
-<script src="data/outline.js?v=3.3.0"></script>
-<script src="data/bgm.js?v=3.3.0"></script>
-<script src="engine.js?v=3.3.0"></script>
+<script src="data/access.js?v=3.3.1"></script>
+<script src="data/vault.js?v=3.3.1"></script>
+<script src="data/characters.js?v=3.3.1"></script>
+<script src="data/skills.js?v=3.3.1"></script>
+<script src="data/allies.js?v=3.3.1"></script>
+<script src="data/gifts.js?v=3.3.1"></script>
+<script src="data/pickup.js?v=3.3.1"></script>
+  <script src="data/hard.js?v=3.3.1"></script>
+<script src="data/achievements.js?v=3.3.1"></script>
+<script src="data/mail.js?v=3.3.1"></script>
+<script src="data/notice.js?v=3.3.1"></script>
+<script src="data/patch.js?v=3.3.1"></script>
+<script src="data/event.js?v=3.3.1"></script>
+<script src="data/reward.js?v=3.3.1"></script>
+<script src="data/tutorial.js?v=3.3.1"></script>
+<script src="data/foes.js?v=3.3.1"></script>
+<script src="data/story.js?v=3.3.1"></script>
+<script src="data/mirrorpacks.js?v=3.3.1"></script>
+<script src="data/outline.js?v=3.3.1"></script>
+<script src="data/bgm.js?v=3.3.1"></script>
+<script src="engine.js?v=3.3.1"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {
