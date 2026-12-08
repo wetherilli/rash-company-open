@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.2.2";
+const VERSION = "3.3.0";
 const VERSION_NAME = "개요구축";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -24433,7 +24433,8 @@ function openOutlinePrep(back) {
     '<div class="hintbox olprep" style="margin-top:12px"><ul class="hintlist">' +
       '<li><b>전용 보관함</b> — 판마다 빈 보관함을 새로 만듭니다. 동기화는 모두 0단계, 지원 작성위원은 없습니다. ' +
         '판에서 얻은 것은 이 판 안에서만 씁니다.</li>' +
-      '<li><b>시작</b> — 무작위 ' + stars(R.startStar) + ' 작성위원 인격 ' + R.startPick + '개 가운데 하나를 얻고 시작합니다.</li>' +
+      '<li><b>시작</b> — 무작위 ' + stars(R.startStar) + ' 작성위원 인격 ' + R.startPick + '개 가운데 하나, ' +
+        stars(R.startGiftStar || 1) + ' E.G.O 기프트 3개 가운데 하나를 얻고 시작합니다.</li>' +
       '<li><b>길</b> — 카드 셋 가운데 하나를 고르며 나아갑니다. 전투 · 정예 전투 · 휴식 · 이벤트, ' +
         '그리고 선택지 다섯을 마친 뒤부터는 도상 보스가 섭니다. ' + R.bossMust + '번째 선택에서는 반드시 보스와 싸웁니다.</li>' +
       '<li><b>첨삭이 통하지 않습니다.</b> 쓰러진 사람은 휴식에서만 일어납니다. 세울 사람이 없으면 그 판은 끝납니다.</li>' +
@@ -24468,14 +24469,21 @@ function outlineStart() {
     const ids = SINNERS[w].ids.filter(i => i.star === R.startStar && !i.todo);
     picks.push(idKey(w, ids[rnd(ids.length)]));
   }
-  OUTLINE = { ver: 1, at: Date.now(), phase: "pick", choices: picks, stage: 1, step: 0,
+  OUTLINE = { ver: 1, at: Date.now(), phase: "pick", choices: picks, giftChoices: outlineStartGifts(), stage: 1, step: 0,
               gate: null, node: null, reward: null, store: null, path: [], lastParty: null };
   outlineSave();
   openOutlineStarter();
 }
+/* 시작 기프트 — 이 성급의 E.G.O 기프트 셋(사용자 지침 2026-12-08). 굴린 셋은 고정 */
+function outlineStartGifts() {
+  const all = outlineGiftPool().filter(g => g.star === (OUTLINE_RULE.startGiftStar || 1)), out = [];
+  while (out.length < 3 && all.length) out.push(all.splice(rnd(all.length), 1)[0].name);
+  return out;
+}
 function openOutlineStarter() {
   $modal.classList.add("on");
-  let chosen = null;
+  let chosen = null, gift = null;
+  if (!OUTLINE.giftChoices) { OUTLINE.giftChoices = outlineStartGifts(); outlineSave(); }   // 기프트 고르기 전에 굴린 판
   const draw = () => {
     let h = '<h2>기본 편성</h2>' +
             '<div class="hint">빈 보관함이 준비되었습니다. 함께 시작할 사람을 한 명 고르십시오.</div>' +
@@ -24491,21 +24499,38 @@ function openOutlineStarter() {
              '<div class="sub">공 ' + st.atk + '　방 ' + st.def + '　체 ' + st.hp + '</div>' +
            '</div>' + atkTypeIconHTML(id.atkType || s.atkType || null) + '</div>';
     });
-    h += '</div><div class="modalfoot">' +
-         '<button id="olstart"' + (chosen ? ' class="primary"' : ' disabled') + '>이 사람으로 시작</button>' +
+    h += '</div>';
+    /* 시작 기프트 — 셋 가운데 하나 */
+    if (OUTLINE.giftChoices.length) {
+      h += '<div class="hint" style="margin-top:14px">가져갈 E.G.O 기프트를 하나 고르십시오.</div><div class="grid three" style="margin-top:8px">';
+      OUTLINE.giftChoices.forEach(nm => {
+        const g = giftById(nm);
+        if (!g) return;
+        h += '<div class="slot hasic' + (gift === g.name ? ' sel' : '') + '" data-olgift="' + g.name + '">' + giftIconHTML(g) + '<div>' +
+               '<div class="nm"><span class="star">' + stars(g.star) + '</span> ' + g.name + '</div>' +
+               '<div class="sub">' + g.desc + '</div></div></div>';
+      });
+      h += '</div>';
+    }
+    const ready = chosen && (gift || !OUTLINE.giftChoices.length);
+    h += '<div class="modalfoot">' +
+         '<button id="olstart"' + (ready ? ' class="primary"' : ' disabled') + '>이대로 시작</button>' +
          '<button id="olcancel" class="ghost">나중에</button></div>';
     $sheet.innerHTML = h;
     $sheet.querySelectorAll("[data-olpick]").forEach(el => { el.onclick = () => { chosen = el.dataset.olpick; draw(); }; });
-    document.getElementById("olstart").onclick = () => { if (chosen) outlineBegin(chosen); };
+    $sheet.querySelectorAll("[data-olgift]").forEach(el => { el.onclick = () => { gift = el.dataset.olgift; draw(); }; });
+    document.getElementById("olstart").onclick = () => { if (ready) outlineBegin(chosen, gift); };
     document.getElementById("olcancel").onclick = () => closeModal();   // 굴린 셋은 그대로 남습니다(다시 굴리지 못함)
   };
   draw();
 }
-function outlineBegin(key) {
+function outlineBegin(key, gift) {
   OUTLINE.store = outlineNewStore(key);
   OUTLINE.phase = "gate";
   OUTLINE.choices = null;
+  OUTLINE.giftChoices = null;
   outlineSwapIn();
+  if (gift) outlineGainGift(gift);
   S.party.forEach(w => { if (w) S.hp[w] = maxHp(w); });
   outlineSyncBan();
   outlineSave();
@@ -24518,6 +24543,8 @@ function outlineBegin(key) {
   say("빈 보관함이 새로 만들어졌다. 동기화는 모두 0단계에서 시작한다.", "sys");
   const id = idByKey(S.equip[w]);
   if (id) sayGainCards([idCard(w, id)], "인격 획득");
+  const g = gift && giftById(gift);
+  if (g) sayGainCards([gainCard(g.name, g.name, stars(g.star) + " E.G.O 기프트", g.star)], "E.G.O 기프트 획득");
   divider();
   outlineGate();
 }
@@ -24646,6 +24673,7 @@ function outlinePick(i) {
 function outlineRunNode() {
   const K = OUTLINE_RULE.kinds[OUTLINE.node.kind];
   if (!K) { OUTLINE.node = null; return outlineGate(); }
+  if (K.event) return outlineEvent();
   if (K.rest) return outlineRest(OUTLINE.node.kind);
   return outlineFight(K);
 }
@@ -24742,6 +24770,412 @@ function outlineStepDone() {
   outlineGate();
 }
 
+/* ── 개요구축 — 이벤트 (사용자 지침 2026-12-08 · data/outline.js 의 places) ──
+ *  이벤트 칸에 들어서면 기록 칸을 비우고 배경을 그 장소로 바꿉니다. 장소 설명 한 줄 → 관련 인물 대사 한 줄 → 선택지.
+ *  떠나면(outlineEventExit) 배경을 도상 배경으로 돌리고 다음 선택으로 갑니다.
+ *  굴린 장소 · 뽑은 후보는 OUTLINE.node.ev 에 담아 이어하기에도 그대로입니다. 무엇이든 받으면 ev.taken 을 세워
+ *  이어해도 두 번 받지 못하게 합니다(그때는 바로 떠남). 전투는 ev.fight 가 서 있으면 그 전투부터 다시. */
+function outlineRollPlace() {
+  const R = OUTLINE_RULE, x = Math.random(), gs = Object.keys(R.placeGroups);
+  let acc = 0, grp = gs[0];
+  for (const g of gs) { acc += R.placeGroups[g]; if (x < acc) { grp = g; break; } }
+  const ids = Object.keys(R.places).filter(k => R.places[k].group === grp);
+  return ids[rnd(ids.length)];
+}
+function outlinePlace() { return OUTLINE_RULE.places[OUTLINE.node.ev.id]; }
+function outlineEvent() {
+  const node = OUTLINE.node;
+  if (!node.ev || !OUTLINE_RULE.places[node.ev.id]) { node.ev = { id: outlineRollPlace() }; outlineSave(); }
+  if (node.ev.taken) return outlineEventExit();
+  if (node.ev.fight) return outlineEventFight();
+  outlineEventEnter();
+  outlineEventMenu();
+}
+function outlineEventEnter() {
+  const P = outlinePlace();
+  clearLog();
+  dropSpeaker();
+  setBackdrop(P.bg, P.name);
+  S.waiting = true;
+  say("▶ " + P.name, "place");
+  say(P.text, "n");
+  speak(P.who, P.line, P.portrait);
+  render();
+}
+/* 떠날 때 — 무대를 도상 배경으로 */
+function outlineEventExit() {
+  $log.querySelectorAll(".olevent").forEach(el => el.parentNode.removeChild(el));
+  dropSpeaker();
+  setBackdrop(OUTLINE_RULE.bg, null);
+  S.waiting = false;
+  outlineStepDone();
+}
+/* 받은 것을 적는 자리 — 이어해도 두 번 받지 않게 */
+function outlineEventMark() {
+  OUTLINE.node.ev.taken = true;
+  outlineSave();
+  saveVault();
+}
+
+/* ── 후보 ── */
+/* 지금 편성(작성위원 · 지원 · 교육위원)의 이름이 걸리는 시너지의 말 — 발동하지 않았어도 이름이 걸리면 듭니다 */
+function outlineSynTags() {
+  const titles = synergyNames(S.party), tags = [];
+  (typeof SYNERGIES !== "undefined" ? SYNERGIES : []).forEach(sy => {
+    const t = [].concat(sy.tag);
+    if (titles.some(x => t.some(g => x.indexOf(g) >= 0))) t.forEach(g => { if (tags.indexOf(g) < 0) tags.push(g); });
+  });
+  return tags;
+}
+function outlineTagHit(title, name, tags) {
+  const t = tagTitle(title, name) || title || "";
+  return tags.some(g => t.indexOf(g) >= 0);
+}
+/* 말(tags)에 맞는 인격 — 숨은 인격 · 미완성은 빼고, 이미 가진 것도 뺍니다 */
+function outlineIdsByTags(tags) {
+  const out = [];
+  Object.keys(SINNERS).forEach(w => SINNERS[w].ids.forEach(id => {
+    if (id.todo || id.hidden) return;
+    const key = idKey(w, id);
+    if (!S.owned[key] && outlineTagHit(id.title, SINNERS[w].name, tags)) out.push(key);
+  }));
+  return out;
+}
+/* 서로 다른 사람 n 명으로 */
+function outlinePickPeople(keys, n) {
+  const pool = keys.slice(), out = [], used = {};
+  while (out.length < n && pool.length) {
+    const key = pool.splice(rnd(pool.length), 1)[0], w = parseKey(key).who;
+    if (used[w]) continue;
+    used[w] = true;
+    out.push(key);
+  }
+  return out;
+}
+/* 세울 수 있는 지원 작성위원 — 지금 서 있지 않고, 같은 사람이 편성 · 교육위원으로 서 있지 않은 사람 */
+function outlineSupCands(test) {
+  const standing = S.party.filter(Boolean);
+  return supportList().filter(sp => {
+    if (!test(sp)) return false;
+    const id = supportId(sp);
+    if (standing.indexOf(id) >= 0) return false;
+    if (standing.some(x => !isSupport(x) && samePerson(memberName(x), sp.name))) return false;
+    return !supportBlockedByAdvisor(sp);
+  }).map(supportId);
+}
+function outlinePartySinners() { return S.party.filter(w => w && SINNERS[w] && !isSupport(w) && !isAlly(w)); }
+function outlineSynSupCands() { const tags = outlineSynTags(); return tags.length ? outlineSupCands(sp => outlineTagHit(sp.title, sp.name, tags)) : []; }
+function outlineAdvCands(tags) {
+  const held = outlineAdvHeld();
+  return advisorList().filter(a => held.indexOf(advisorId(a)) < 0 && outlineTagHit(a.title, a.name, tags)).map(advisorId);
+}
+function outlineForceTags(f) {
+  if (!f) return [];
+  if (f.synergy) { const sy = (typeof SYNERGIES !== "undefined" ? SYNERGIES : []).find(x => x.name === f.synergy); return sy ? [].concat(sy.tag) : []; }
+  return f.ids || [];
+}
+
+/* ── 지원 작성위원 합류 — 바로 셋째 칸에. 이미 선 지원 작성위원은 물러나고(교체), 셋째 칸의 작성위원은 빈 칸으로 옮깁니다
+ *  (빈 칸이 없으면 대기로 — 편성 창에서 다시 세울 수 있습니다). 지닌 지원 작성위원은 여럿이어도 됩니다. */
+function outlineSupJoin(id) {
+  const sp = supportBy(id);
+  if (!sp) return null;
+  if (!S.supportsOwned) S.supportsOwned = {};
+  S.supportsOwned[id] = true;
+  const st = rail4State();
+  st.fallen = st.fallen.filter(k => k !== personKey(sp.name));
+  let out = null;
+  for (let i = 0; i < S.party.length; i++) if (isSupport(S.party[i])) { out = S.party[i]; S.party[i] = null; }
+  const slot = Math.max(0, supportSlot() - 1), cur = S.party[slot];
+  if (cur && !isAlly(cur)) {
+    const at = [0, 1, 2].find(i => i !== slot && (!S.party[i] || isAlly(S.party[i])));
+    if (at != null) S.party[at] = cur;
+  }
+  S.party[slot] = id;
+  S.hp[id] = maxHp(id);
+  outlineSyncBan();
+  rail4ClampHp();
+  return out;
+}
+function outlineSupJoinFx(id, after) {
+  const sp = supportBy(id), out = outlineSupJoin(id);
+  outlineEventMark();
+  const fin = () => {
+    sayGainCards([supportCard(sp)], "지원 작성위원 합류");
+    if (out) say(withJosa(memberName(out), "이") + " 물러나고 " + withJosa(sp.name, "이") + " 셋째 칸에 선다.", "sys");
+    after();
+  };
+  if (sp.star >= 3) return starFlash(3, sp.note || null, fin);
+  fin();
+}
+
+/* ── 선택지 ── */
+function outlineChoiceBlock(c) {
+  switch (c.act) {
+    case "synId":  return outlineSynTags().length ? (outlineIdsByTags(outlineSynTags()).length ? null : "얻을 인격이 없습니다") : "편성에 걸리는 시너지가 없습니다";
+    case "synSup": return outlineSynTags().length ? (outlineSynSupCands().length ? null : "합류할 지원 작성위원이 없습니다") : "편성에 걸리는 시너지가 없습니다";
+    case "sync":   return outlinePartySinners().some(w => syncLevel(w) < syncMax()) ? null : "동기화를 더 올릴 사람이 없습니다";
+    case "adv":    return !advisorById(c.adv) ? "함께할 교육위원이 없습니다" : outlineAdvHeld().indexOf(c.adv) >= 0 ? "이미 함께하고 있습니다" : null;
+    case "id": {
+      const id = SINNERS[c.who] && SINNERS[c.who].ids.find(i => i.title === c.title);
+      return !id ? "얻을 인격이 없습니다" : S.owned[idKey(c.who, id)] ? "이미 획득했습니다" : null;
+    }
+    case "supPick":
+    case "supRand": return outlineSupCands(sp => outlineTagHit(sp.title, sp.name, c.tags || []) || (c.names || []).indexOf(sp.name) >= 0).length ? null : "합류할 지원 작성위원이 없습니다";
+    case "trade":
+      if (!Object.keys(S.giftsOwned || {}).some(k => S.giftsOwned[k])) return "내놓을 E.G.O 기프트가 없습니다";
+      return outlineSupCands(sp => outlineTagHit(sp.title, sp.name, c.tags || [])).length ? null : "합류할 지원 작성위원이 없습니다";
+    case "fall":   return outlinePartySinners().filter(alive).length >= 2 ? null : "서 있는 사람이 둘 이상이어야 합니다";
+    case "advPick": return outlineAdvCands(c.tags || []).length ? null : "함께할 교육위원이 없습니다";
+    default: return null;
+  }
+}
+function outlineEventBox(html) {
+  $log.querySelectorAll(".olevent").forEach(el => el.parentNode.removeChild(el));
+  const box = document.createElement("div");
+  box.className = "packgate olreward olevent";
+  box.innerHTML = html;
+  $log.appendChild(box);
+  $log.scrollTop = $log.scrollHeight;
+  return box;
+}
+function outlineEventMenu() {
+  const P = outlinePlace();
+  S.waiting = true;
+  const box = outlineEventBox('<div class="olevchoices">' + P.choices.map((c, i) => {
+    const no = outlineChoiceBlock(c);
+    return '<div class="slot olevc' + (no ? ' ro' : '') + '"' + (no ? '' : ' data-evc="' + i + '"') + '>' +
+             '<div class="nm">' + (i + 1) + '. ' + c.label + '</div>' +
+             '<div class="sub">' + c.sub + '</div>' +
+             (no ? '<div class="sub olevno">' + no + '</div>' : '') + '</div>';
+  }).join('') + '</div>');
+  box.querySelectorAll("[data-evc]").forEach(el => { el.onclick = () => outlineEventAct(+el.dataset.evc); });
+  buttons(P.choices.map((c, i) => ({ label: c.label, key: String(i + 1), disabled: !!outlineChoiceBlock(c), fn: () => outlineEventAct(i) }))
+    .concat([{ label: "유리창", cls: "ghost", fn: () => toGlass() }]));
+}
+/* 고르는 창 — 카드 몇 장 + [돌아가기] */
+function outlineEventPickBox(head, cardsHTML, bind) {
+  const box = outlineEventBox('<div class="olrwhead">' + head + '</div><div class="grid three">' + cardsHTML + '</div>');
+  bind(box);
+  buttons([{ label: "돌아가기", cls: "ghost", fn: () => outlineEventMenu() }]);
+}
+const outlineIdCardHTML = (key, attr) => {
+  const k = parseKey(key), id = idByKey(key), s = SINNERS[k.who];
+  return '<div class="slot hasic idcard olrw" ' + attr + '>' +
+    (outlineSwapsId(key) ? '<div class="olicwrap">' + iconHTML(memberIconName(k.who)) + '<span class="olswap">교체</span></div>'
+                         : iconHTML(memberIconName(k.who))) +
+    '<div><div class="nm">' + s.name + '</div><div class="sub"><span class="star">' + stars(id.star) + '</span> ' + id.title + '</div></div></div>';
+};
+const outlineSupCardHTML = (sid, attr) => {
+  const sp = supportBy(sid);
+  return '<div class="slot hasic olrw" ' + attr + '>' + iconHTML(supportIconName(sp)) +
+    '<div><div class="nm"><span class="star">' + stars(sp.star) + '</span> ' + titleName(sp) + '</div><div class="sub">' + (sp.note || '') + '</div></div></div>';
+};
+const outlineAdvCardHTML = (aid, attr) => {
+  const a = advisorById(aid);
+  return '<div class="slot hasic olrw" ' + attr + '>' +
+    (outlineAdvSwapTarget(aid) ? '<div class="olicwrap">' + iconHTML(advisorIconName(a)) + '<span class="olswap">교체</span></div>' : iconHTML(advisorIconName(a))) +
+    '<div><div class="nm"><span class="star">' + stars(a.star) + '</span> ' + titleName(a) + '</div><div class="sub">' + a.desc + '</div></div></div>';
+};
+
+function outlineEventAct(i) {
+  if (!OUTLINE || !OUTLINE.node || !OUTLINE.node.ev) return;   // 떠난 뒤 늦게 눌린 칸
+  const P = outlinePlace(), c = P.choices[i], ev = OUTLINE.node.ev;
+  if (!c || outlineChoiceBlock(c) || ev.taken) return;
+  const exit = () => outlineEventExit();
+  const takeId = key => {
+    const k = parseKey(key), id = idByKey(key);
+    outlineGainId(k.who, id);
+    outlineEventMark();
+    if (id.star >= 3) return starFlash(3, bigWinLine({ id: id }), () => outlineTakeIdAfter(k, id, exit));
+    outlineTakeIdAfter(k, id, exit);
+  };
+  switch (c.act) {
+    case "leave":
+      return outlineNextOrParty(exit, "길로 나선다");
+    case "synId": {
+      if (!ev.ids || !ev.ids.length || ev.ids.some(k => S.owned[k])) { ev.ids = outlinePickPeople(outlineIdsByTags(outlineSynTags()), c.n || 3); outlineSave(); }
+      return outlineEventPickBox("얻을 인격", ev.ids.map(k => outlineIdCardHTML(k, 'data-evid="' + k + '"')).join(''),
+        box => box.querySelectorAll("[data-evid]").forEach(el => { el.onclick = () => takeId(el.dataset.evid); }));
+    }
+    case "id": {
+      const id = SINNERS[c.who].ids.find(x => x.title === c.title);
+      return takeId(idKey(c.who, id));
+    }
+    case "synSup": {
+      const l = outlineSynSupCands();
+      return outlineSupJoinFx(l[rnd(l.length)], exit);
+    }
+    case "supRand": {
+      const l = outlineSupCands(sp => outlineTagHit(sp.title, sp.name, c.tags || []));
+      return outlineSupJoinFx(l[rnd(l.length)], exit);
+    }
+    case "supPick": {
+      const l = outlineSupCands(sp => outlineTagHit(sp.title, sp.name, c.tags || []) || (c.names || []).indexOf(sp.name) >= 0);
+      return outlineEventPickBox("합류할 지원 작성위원", l.map(s => outlineSupCardHTML(s, 'data-evsup="' + s + '"')).join(''),
+        box => box.querySelectorAll("[data-evsup]").forEach(el => { el.onclick = () => outlineSupJoinFx(el.dataset.evsup, exit); }));
+    }
+    case "trade": {
+      const have = Object.keys(S.giftsOwned).filter(k => S.giftsOwned[k]);
+      const lost = have[rnd(have.length)];
+      delete S.giftsOwned[lost];
+      if (S.giftLv) delete S.giftLv[lost];
+      rail4ClampHp();
+      say("「" + lost + "」 을(를) 내놓았다.", "bad");
+      const l = outlineSupCands(sp => outlineTagHit(sp.title, sp.name, c.tags || []));
+      return outlineSupJoinFx(l[rnd(l.length)], exit);
+    }
+    case "sync": {
+      const who = outlinePartySinners().filter(w => syncLevel(w) < syncMax());
+      return outlineEventPickBox("동기화할 사람", who.map(w => {
+        const lv = syncLevel(w), to = Math.min(syncMax(), lv + (c.n || 1));
+        return '<div class="slot hasic olrw" data-evsync="' + w + '">' + iconHTML(memberIconName(w)) +
+          '<div><div class="nm">' + SINNERS[w].name + '</div><div class="sub">동기화 ' + lv + ' → ' + to + '단계</div></div></div>';
+      }).join(''), box => box.querySelectorAll("[data-evsync]").forEach(el => {
+        el.onclick = () => { outlineTakeSync(el.dataset.evsync, c.n || 1, exit, true); };
+      }));
+    }
+    case "adv":
+      return outlineTakeAdv(c.adv, exit, () => outlineEventMenu());
+    case "advPick": {
+      const l = outlineAdvCands(c.tags || []);
+      return outlineEventPickBox("함께할 교육위원", l.map(a => outlineAdvCardHTML(a, 'data-evadv="' + a + '"')).join(''),
+        box => box.querySelectorAll("[data-evadv]").forEach(el => { el.onclick = () => outlineTakeAdv(el.dataset.evadv, exit, () => outlineEventMenu()); }));
+    }
+    case "force": {
+      OUTLINE.force = outlineForceMerge(OUTLINE.force, c.force);
+      outlineEventMark();
+      say("다음 보상에 그 이름이 반드시 선다.", "gain");
+      return exit();
+    }
+    case "fall": {
+      const l = outlinePartySinners().filter(alive), w = l[rnd(l.length)];
+      S.hp[w] = 0;
+      rail4MarkFallen();
+      outlineSyncBan();
+      OUTLINE.force = outlineForceMerge(OUTLINE.force, c.force);
+      outlineEventMark();
+      say(withJosa(SINNERS[w].name, "이") + " 쓰러졌다 — 휴식 전까지는 다시 서지 못한다.", "bad");
+      say("다음 보상에 그 이름이 반드시 선다.", "gain");
+      return exit();
+    }
+    case "fight": {
+      const foes = (c.foes || []).filter(k => FOES[k]);
+      ev.fight = { src: foes[rnd(foes.length)], choice: i };
+      outlineSave();
+      return outlineEventFight();
+    }
+    case "fossil": {
+      if (!ev.fossils) {
+        const all = (typeof GIFTS !== "undefined" ? GIFTS : []).filter(g => g.fossil), out = [];
+        while (out.length < (c.n || 3) && all.length) out.push(all.splice(rnd(all.length), 1)[0].name);
+        ev.fossils = out;
+        outlineSave();
+      }
+      const mineFossil = Object.keys(S.giftsOwned || {}).filter(k => S.giftsOwned[k] && (giftById(k) || {}).fossil);
+      return outlineEventPickBox("가져갈 화석", ev.fossils.map(nm => {
+        const g = giftById(nm);
+        if (!g) return '';
+        const have = mineFossil.indexOf(g.name) >= 0, max = (g.up || []).length, lv = giftLv(g.name);
+        const full = have && lv >= max;
+        const tag = have ? (full ? '강화 최대' : '강화') : mineFossil.length ? '교체' : '';
+        return '<div class="slot hasic olrw' + (full ? ' ro owned' : '') + '"' + (full ? '' : ' data-evfos="' + g.name + '"') + '>' +
+          (tag ? '<div class="olicwrap">' + giftIconHTML(have ? giftView(g) : g) + '<span class="olswap">' + tag + '</span></div>' : giftIconHTML(g)) +
+          '<div><div class="nm"><span class="star">' + stars(g.star) + '</span> ' + (have ? giftLabel(giftView(g)) : g.name) + '</div>' +
+          '<div class="sub">' + (have ? giftView(g) : g).desc + '</div></div></div>';
+      }).join(''), box => box.querySelectorAll("[data-evfos]").forEach(el => { el.onclick = () => outlineTakeFossil(el.dataset.evfos, exit); }));
+    }
+  }
+}
+function outlineForceMerge(a, b) {
+  const out = Object.assign({}, a || {});
+  Object.keys(b || {}).forEach(k => {
+    if (Array.isArray(b[k])) out[k] = (out[k] || []).concat(b[k]);
+    else if (k === "synergy") out.ids = (out.ids || []).concat(outlineForceTags(b));
+    else out[k] = b[k];
+  });
+  return out;
+}
+/* 화석 — 같은 것이면 강화, 다른 화석을 지녔으면 그것과 교체, 없으면 얻음 */
+function outlineTakeFossil(name, done) {
+  const g = giftById(name);
+  if (!g) return;
+  if (!S.giftsOwned) S.giftsOwned = {};
+  if (!S.giftLv) S.giftLv = {};
+  if (S.giftsOwned[g.name]) {
+    if (giftLv(g.name) >= (g.up || []).length) return;
+    S.giftLv[g.name] = giftLv(g.name) + 1;
+    rail4ClampHp();
+    outlineEventMark();
+    const v = giftView(g);
+    return flashFx(giftLabel(v), v.flavor && v.flavor !== "TODO" ? v.flavor : null, done, "red", "giftUp");
+  }
+  const old = Object.keys(S.giftsOwned).filter(k => S.giftsOwned[k] && (giftById(k) || {}).fossil);
+  old.forEach(k => { delete S.giftsOwned[k]; delete S.giftLv[k]; });
+  S.giftsOwned[g.name] = true;
+  rail4ClampHp();
+  outlineEventMark();
+  starFlash(g.star, g.desc || null, () => {
+    sayGainCards([gainCard(g.name, g.name, stars(g.star) + " E.G.O 기프트", g.star)], "E.G.O 기프트 획득");
+    if (old.length) say("「" + old.join("」 · 「") + "」 을(를) 내려놓았다.", "sys");
+    done();
+  });
+}
+
+/* ── 이벤트 전투 — 정예 사다리. 이기면 ★★★ 기프트(가진 것은 강화) — 획득 줄 없이 연출로만(사용자 지침 2026-12-08) ── */
+function outlineEventFight() {
+  const ev = OUTLINE.node.ev, P = outlinePlace(), c = P.choices[ev.fight.choice] || {};
+  const id = "__outline_0";
+  setBackdrop(P.bg, P.name);
+  mirrorFoeCopy(id, ev.fight.src, OUTLINE_MIRROR, 1, 1, outlineStageRow(OUTLINE_RULE.steps)[c.ladder || "elite"]);
+  OUTLINE.lastParty = outlinePartySnap();
+  outlineSave();
+  const rail = { text: outlineStageName() + " · " + P.name };
+  MIRROR = { id: "outline", no: OUTLINE_RULE.name, title: "", subtitle: OUTLINE_RULE.sub,
+             scenes: [FOES[id].cineEntrance ? { t: "bossCine", foe: id, rail: rail } : { t: "battle", foe: id, rail: rail },
+                      { t: "outlineEventWin" }] };
+  SCENES = buildScenes(MIRROR);
+  S.sc = 0;
+  S.ended = false;
+  S.waiting = false;
+  preloadScenes(SCENES, 0);
+  $log.querySelectorAll(".olevent").forEach(el => el.parentNode.removeChild(el));
+  divider();
+  render();
+  next();
+}
+/* 기프트 n 종 — 안 가진 것은 얻고, 가진 것은 1단계 강화(다 오른 것은 뽑지 않습니다) */
+function outlineBonusGifts(star, n) {
+  const pool = outlineGiftPool().filter(g => g.star === star &&
+    (!(S.giftsOwned || {})[g.name] ? outlineGiftOk(g) : giftLv(g.name) < (g.up || []).length));
+  const out = [];
+  while (out.length < n && pool.length) {
+    const g = pool.splice(rnd(pool.length), 1)[0];
+    out.push({ name: g.name, up: !!(S.giftsOwned || {})[g.name] });
+  }
+  return out;
+}
+SCENE_EXT.outlineEventWin = function () {
+  if (!OUTLINE || !OUTLINE.node || !OUTLINE.node.ev) return outlineGate();
+  const ev = OUTLINE.node.ev, P = outlinePlace(), c = P.choices[ev.fight.choice] || {};
+  if (ev.taken) return outlineEventExit();
+  const got = outlineBonusGifts(c.gift || 3, c.n || 2);
+  got.forEach(x => {
+    if (x.up) { if (!S.giftLv) S.giftLv = {}; S.giftLv[x.name] = giftLv(x.name) + 1; }
+    else outlineGainGift(x.name);
+  });
+  rail4ClampHp();
+  outlineEventMark();
+  S.waiting = true;
+  const step = i => {
+    if (i >= got.length) return outlineEventExit();
+    const g = giftById(got[i].name), v = giftView(g);
+    if (got[i].up) return flashFx(giftLabel(v), v.flavor && v.flavor !== "TODO" ? v.flavor : null, () => step(i + 1), "red", "giftUp");
+    starFlash(g.star, g.desc || null, () => step(i + 1));
+  };
+  step(0);
+};
+
 /* ── 보상 화면 (사용자 지침 2026-12-07 · data/outline.js 의 reward) ──
  *  인격 · E.G.O 기프트 · 교육위원 가운데 분류를 먼저 고르고, 그 아래 선 세 장에서 하나를 받습니다(사용자 지침 2026-12-08).
  *  첫 화면은 분류 카드 세 장, 고르면 그 분류의 세 장으로 바뀌고 되돌릴 수 없습니다 — 기록 칸에 한 번에 들어가게
@@ -24780,7 +25214,10 @@ function outlineFillCombo(combo, pool, take) {
     take(l[rnd(l.length)]);
   });
 }
-function outlineDrawIds(tier) {
+/* 첫 장은 언제나 지금 편성에 선 작성위원 가운데 한 사람의 인격(사용자 지침 2026-12-08 — 다시 뽑아도 같음).
+ * 그 사람이 지닌 인격(숨은 인격 포함)도 나올 수 있습니다 — 그때는 «이미 획득» 카드에 동기화 칸이 섭니다.
+ * force(이벤트가 건 «반드시 선다») 가 있으면 그 말에 맞는 인격 한 장이 마지막 자리에 섭니다. */
+function outlineDrawIds(tier, force) {
   const R = OUTLINE_RULE.reward.id, used = {}, out = [];
   const pool = st => {
     const list = [];
@@ -24790,8 +25227,34 @@ function outlineDrawIds(tier) {
     });
     return list;
   };
-  outlineFillCombo(outlineStarCombo(R.pts, tier + R.base, x => pool(x).length > 0), pool,
-    key => { used[parseKey(key).who] = true; out.push(key); });
+  let combo = outlineStarCombo(R.pts, tier + R.base, x => pool(x).length > 0);
+  const stand = outlinePartySinners();
+  if (stand.length && combo.length) {
+    const w = stand[rnd(stand.length)];
+    const mine = SINNERS[w].ids.filter(id => !id.todo && (!id.hidden || S.owned[idKey(w, id)]));
+    const fit = mine.filter(id => combo.indexOf(id.star) >= 0);
+    const pick = (fit.length ? fit : mine)[rnd((fit.length ? fit : mine).length)];
+    if (pick) {
+      out.push(idKey(w, pick));
+      used[w] = true;
+      const at = combo.indexOf(pick.star);
+      combo = combo.slice();
+      combo.splice(at >= 0 ? at : 0, 1);
+    }
+  }
+  outlineFillCombo(combo, pool, key => { used[parseKey(key).who] = true; out.push(key); });
+  const tags = force && force.ids;
+  if (tags && tags.length && !out.some(k => { const x = parseKey(k), id = idByKey(k); return id && outlineTagHit(id.title, SINNERS[x.who].name, tags); })) {
+    const first = out[0] && parseKey(out[0]).who;
+    const cands = outlineIdsByTags(tags).filter(k => parseKey(k).who !== first);
+    if (cands.length) {
+      const k = cands[rnd(cands.length)], who = parseKey(k).who;
+      const same = out.findIndex(x => parseKey(x).who === who);
+      if (same > 0) out[same] = k;
+      else if (out.length >= OUTLINE_REWARD_N) out[out.length - 1] = k;
+      else out.push(k);
+    }
+  }
   return out;
 }
 function outlineGiftPool() {
@@ -24809,22 +25272,35 @@ function outlineDrawGifts(tier) {
   outlineFillCombo(outlineStarCombo(R.pts, tier + R.base, x => pool(x).length > 0), pool, g => out.push(g.name));
   return out;
 }
-function outlineDrawAdvs(tier) {
+function outlineDrawAdvs(tier, force) {
   const R = OUTLINE_RULE.reward.adv, out = [], names = {};
   const all = advisorList().filter(a => !a.hidden && R.pts[a.star] && !(S.advisorsOwned || {})[advisorId(a)]);
   const pool = st => all.filter(a => a.star === st && !names[a.name]);
   const take = a => { out.push(advisorId(a)); names[a.name] = true; };
   if (tier >= R.topFrom) {
     for (let i = 0; i < OUTLINE_REWARD_N; i++) { const l = pool(3); if (!l.length) break; take(l[rnd(l.length)]); }
-    return out;
+    return outlineForceAdv(out, force);
   }
   outlineFillCombo(outlineStarCombo(R.pts, tier + R.base, x => pool(x).length > 0), pool, take);
+  return outlineForceAdv(out, force);
+}
+/* 이벤트가 건 «반드시 선다» — 그 말에 맞는 교육위원 한 장을 마지막 자리에 */
+function outlineForceAdv(out, force) {
+  const tags = force && force.advs;
+  if (!tags || !tags.length || out.some(a => { const x = advisorById(a); return x && outlineTagHit(x.title, x.name, tags); })) return out;
+  const cands = outlineAdvCands(tags);
+  if (!cands.length) return out;
+  const k = cands[rnd(cands.length)], nm = advisorById(k).name;
+  const same = out.findIndex(a => advisorById(a).name === nm);
+  if (same >= 0) out[same] = k;
+  else if (out.length >= OUTLINE_REWARD_N) out[out.length - 1] = k;
+  else out.push(k);
   return out;
 }
 function outlineRewardDraw(rw, which) {
-  if (!which || which === "ids")   rw.ids   = outlineDrawIds(rw.tier);
+  if (!which || which === "ids")   rw.ids   = outlineDrawIds(rw.tier, rw.force);
   if (!which || which === "gifts") rw.gifts = outlineDrawGifts(rw.tier);
-  if (!which || which === "advs")  rw.advs  = outlineDrawAdvs(rw.tier);
+  if (!which || which === "advs")  rw.advs  = outlineDrawAdvs(rw.tier, rw.force);
 }
 /* 동기화 +1 을 세울 수 있는가 — 그 인격을 가졌거나, 그 사람의 ★★ 이상 인격이 하나라도 있으면 */
 function outlineCanSync(key) {
@@ -24844,7 +25320,11 @@ function outlineReward() {
     rw.compassGiven = true;
     OUTLINE.compass = (OUTLINE.compass || 0) + OUTLINE_RULE.reward.compass;
   }
-  if (!rw.ids) outlineRewardDraw(rw);
+  if (!rw.ids) {
+    /* 이벤트가 건 «다음 보상에 반드시 선다» 는 이 보상 화면이 가져갑니다 — 다시 뽑아도 섭니다 */
+    if (OUTLINE.force) { rw.force = OUTLINE.force; OUTLINE.force = null; }
+    outlineRewardDraw(rw);
+  }
   outlineSave();
   clearLog();          // 보상 화면은 빈 기록 칸에서 엽니다 — 앞 전투의 줄을 걷음(사용자 지침 2026-12-08)
   outlineDrawReward();
@@ -24913,7 +25393,7 @@ function outlineDrawReward() {
     if (!idByKey(key) || !SINNERS[k.who]) return;
     const lv = syncLevel(k.who), max = syncMax(), ok = outlineCanSync(key) && lv < max;
     h += ok
-      ? '<button class="olsync" data-sync="' + k.who + '">동기화 ' + lv + ' → ' + (lv + 1) + '단계</button>'
+      ? '<button class="olsync" data-sync="' + k.who + '">동기화 ' + lv + ' → ' + (lv + outlineSyncStep(lv)) + '단계</button>'
       : '<button class="olsync" disabled>' + (outlineCanSync(key) ? '동기화 ' + lv + '단계 (최대)' : '동기화') + '</button>';
   });
   h += '</div>';
@@ -24966,7 +25446,7 @@ function outlineDrawReward() {
     el.onclick = () => { if (rw.cat) return; rw.cat = el.dataset.cat; outlineSave(); outlineDrawReward(); };
   });
   box.querySelectorAll("[data-reroll]").forEach(el => { el.onclick = e => { e.stopPropagation(); outlineReroll(el.dataset.reroll); }; });
-  box.querySelectorAll("[data-sync]").forEach(el => { el.onclick = e => { e.stopPropagation(); outlineTakeSync(el.dataset.sync); }; });
+  box.querySelectorAll("[data-sync]").forEach(el => { el.onclick = e => { e.stopPropagation(); outlineTakeSync(el.dataset.sync, outlineSyncStep(syncLevel(el.dataset.sync))); }; });
   box.querySelectorAll("[data-rwid]").forEach(el => { el.onclick = () => outlineTakeId(el.dataset.rwid); });
   box.querySelectorAll("[data-rwgift]").forEach(el => { el.onclick = () => outlineTakeGift(el.dataset.rwgift); });
   box.querySelectorAll("[data-rwgup]").forEach(el => { el.onclick = () => outlineTakeGiftUp(el.dataset.rwgup); });
@@ -25016,10 +25496,11 @@ function outlineTakeId(key) {
   if (id.star >= 3) return starFlash(3, bigWinLine({ id: id }), () => outlineTakeIdAfter(k, id));
   outlineTakeIdAfter(k, id);
 }
-function outlineTakeIdAfter(k, id) {
+function outlineTakeIdAfter(k, id, done) {
+  done = done || outlineRewardDone;   // 이벤트도 함께 씁니다(그때는 이벤트를 떠나는 자리)
   sayGainCards([idCard(k.who, id)], "인격 획득");
   /* 이미 서 있는 사람이면 인격만 바뀌고 그 자리 그대로(사용자 지침 2026-12-08) */
-  if (S.party.indexOf(k.who) >= 0) return outlineRewardDone();
+  if (S.party.indexOf(k.who) >= 0) return done();
   /* 서 있지 않은 사람 — 빈 칸이 있으면 먼저 세워 두고, 편성 창을 띄워 어느 칸에 세울지 손보게 합니다 */
   const at = rail4EmptySlots()[0];
   if (at != null) {
@@ -25027,21 +25508,31 @@ function outlineTakeIdAfter(k, id) {
     S.party[at] = k.who;
   }
   saveVault();
-  openParty(() => outlineRewardDone());
+  openParty(() => done());
 }
-function outlineTakeSync(who) {
+/* n 단계 — 상한에 닿으면 닿는 만큼만(보상 7등급부터 2단계 · 이벤트 「훈련」 2단계 — 사용자 지침 2026-12-08).
+ * ev 가 서면 이벤트에서 부른 것 — 받은 것으로 적고 done 으로 떠납니다 */
+function outlineTakeSync(who, n, done, ev) {
   const lv = syncLevel(who);
   if (lv >= syncMax()) return;
-  outlineRewardClose();
+  const nl = Math.min(syncMax(), lv + Math.max(1, n || 1));
+  if (!ev) outlineRewardClose();
   const before = maxHp(who);
   if (!S.sync) S.sync = {};
-  S.sync[who] = lv + 1;
+  S.sync[who] = nl;
   S.hp[who] = Math.min(maxHp(who), curHp(who) + Math.max(0, maxHp(who) - before));
-  /* 보관함의 동기화와 같은 연출 — 고유 능력이 열리거나 강해지는 단계면 흰빛(uniqueSkillFlash) */
-  const s = SINNERS[who], nl = lv + 1, skill = UNIQUE_SKILLS[who];
-  const after = () => outlineRewardDone();   // 연출이 알리므로 기록 줄은 남기지 않습니다(사용자 지침 2026-12-08)
-  if (skill && UNIQUE_SKILL_TIERS.includes(nl)) uniqueSkillFlash(nl, s.quote, skill.name, after);
+  if (ev) outlineEventMark();
+  /* 보관함의 동기화와 같은 연출 — 고유 능력이 열리거나 강해지는 단계를 지나면 흰빛(uniqueSkillFlash) */
+  const s = SINNERS[who], skill = UNIQUE_SKILLS[who];
+  const after = () => (done || outlineRewardDone)();   // 연출이 알리므로 기록 줄은 남기지 않습니다(사용자 지침 2026-12-08)
+  const tier = skill && UNIQUE_SKILL_TIERS.filter(t => t > lv && t <= nl).pop();
+  if (tier) uniqueSkillFlash(tier, s.quote, skill.name, nl > tier ? () => syncFlash(nl, s.quote, after) : after);
   else syncFlash(nl, s.quote, after);
+}
+/* 보상 화면의 동기화 칸이 몇 단계를 올리는가 */
+function outlineSyncStep(lv) {
+  const rw = OUTLINE.reward || {}, from = OUTLINE_RULE.reward.sync2From;
+  return Math.max(1, Math.min(from && rw.tier >= from ? 2 : 1, syncMax() - lv));
 }
 function outlineTakeGift(name) {
   const g = giftById(name);
@@ -25067,17 +25558,19 @@ function outlineTakeGiftUp(name) {
 }
 /* 교육위원 — 얻고 나서 바로 세웁니다. 칸이 비었으면 거기, 같은 사람이 서 있으면 그 자리,
  * 칸이 다 찼으면 바꿀 자리를 묻습니다(보관만 해 두고 편성 창에서 세워도 됩니다) */
-function outlineTakeAdv(aid) {
+/* done · back 을 주면 이벤트에서 부른 것 — 받은 뒤 done, 바꿀 사람 고르기에서 [돌아가기] 는 back */
+function outlineTakeAdv(aid, done, back) {
   const a = advisorById(aid);
   if (!a || (S.advisorsOwned || {})[aid]) return;
   const t = outlineAdvSwapTarget(aid);
-  if (t === "pick") return outlineAdvPickOut(aid);
-  outlineTakeAdvGo(aid, t);
+  if (t === "pick") return outlineAdvPickOut(aid, done, back);
+  outlineTakeAdvGo(aid, t, done);
 }
 /* 두 칸이 다 찼을 때 — 누구와 바꿀지 고릅니다. [돌아가기] 로 보상 화면에 돌아갈 수 있습니다 */
-function outlineAdvPickOut(aid) {
+function outlineAdvPickOut(aid, done, back) {
   const a = advisorById(aid);
   outlineRewardClose();
+  $log.querySelectorAll(".olevent").forEach(el => el.parentNode.removeChild(el));
   const box = document.createElement("div");
   box.className = "packgate olreward";
   box.innerHTML = '<div class="olrwhead">' + withJosa(titleName(a), "와") + ' 바꿀 교육위원</div>' +
@@ -25089,18 +25582,19 @@ function outlineAdvPickOut(aid) {
     }).join('') + '</div>';
   $log.appendChild(box);
   $log.scrollTop = $log.scrollHeight;
-  box.querySelectorAll("[data-out]").forEach(el => { el.onclick = () => outlineTakeAdvGo(aid, el.dataset.out); });
-  buttons([{ label: "돌아가기", cls: "ghost", fn: () => outlineReward() }]);
+  box.querySelectorAll("[data-out]").forEach(el => { el.onclick = () => outlineTakeAdvGo(aid, el.dataset.out, done); });
+  buttons([{ label: "돌아가기", cls: "ghost", fn: () => { outlineRewardClose(); (back || outlineReward)(); } }]);
 }
-function outlineTakeAdvGo(aid, out) {
+function outlineTakeAdvGo(aid, out, done) {
   const a = advisorById(aid), o = out ? advisorById(out) : null;
   if (!outlineGainAdvisor(aid, out)) return;
   outlineRewardClose();
+  if (done) outlineEventMark();
   const after = () => {
     sayGainCards([advisorCard(a)], "보조 교육위원");
     if (o) say(withJosa(titleName(o), "이") + " 물러나고 " + withJosa(titleName(a), "이") + " 교육위원으로 선다.", "sys");
     else say(withJosa(titleName(a), "을") + " 교육위원으로 세웠다.", "sys");
-    outlineRewardDone();
+    (done || outlineRewardDone)();
   };
   if (a.star >= 3) return starFlash(3, titleName(a), after);   // 교육위원 배정과 같은 연출
   after();

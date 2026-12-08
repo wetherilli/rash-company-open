@@ -38,12 +38,12 @@ const OUTLINE_RULE = {
 
   /* 카드 종류 — odds 는 일반 칸에서 그 종류가 나올 몫(합 1).
    * reward 는 제1도상에서 이긴 뒤 보상 화면의 등급 — 도상마다 1씩 오릅니다(제2도상 전투 = 2등급), rest 는 휴식처럼 쓰러진 사람을 일으키고 편성을 손봄.
-   * 이벤트는 내용이 생길 때까지 휴식과 똑같이 섭니다(사용자 지침 2026-12-07). */
+   * 이벤트는 아래 places 의 장소 하나로 섭니다(사용자 지침 2026-12-08). */
   kinds: {
     battle: { name: "전투",      icon: "개요구축 - 전투",   odds: 0.4, fight: "battle", reward: 1 },
     elite:  { name: "정예 전투", icon: "개요구축 - 정예",   odds: 0.2, fight: "elite",  reward: 3 },
     rest:   { name: "휴식",      icon: "개요구축 - 휴식",   odds: 0.2, rest: true },
-    event:  { name: "이벤트",    icon: "개요구축 - 이벤트", odds: 0.2, rest: true },
+    event:  { name: "이벤트",    icon: "개요구축 - 이벤트", odds: 0.2, event: true },
     boss:   { name: "도상 보스", icon: "원고료",            fight: "boss", reward: 4 }
   },
 
@@ -117,7 +117,7 @@ const OUTLINE_RULE = {
    *  분류를 먼저 고르고, 그 분류의 카드 «세 장» 가운데 하나를 고릅니다(사용자 지침 2026-12-08 — 장 수는 언제나 셋).
    *  세 장의 성급 짝은 점수 합이 «등급 + base» 를 넘지 않는 것 가운데 가장 큰 것(engine.js outlineStarCombo).
    *  예) 인격 1등급 4점 → ★ · ★ · ★★ / 기프트 1등급 4점 → ★ · ★ · ★★ / 교육위원 1등급 6점 → ★★ · ★★ · ★★
-   *  id    인격 — 성급마다 점수(pts). 같은 사람은 한 장.
+   *  id    인격 — 성급마다 점수(pts). 같은 사람은 한 장. 첫 장은 언제나 지금 편성에 선 작성위원 한 사람의 인격(사용자 지침 2026-12-08).
    *        이 판에서 이미 가진 인격도 섞여 나오고 «이미 획득했습니다» 로 섭니다.
    *        이미 가졌거나 그 사람의 ★★ 이상 인격이 하나라도 있으면 카드 아래에 [동기화 +1] 이 섭니다.
    *  gift  E.G.O 기프트 — 등급 + base 점 «안에서». topFrom 등급부터는 ★★★ 세 장(topN 은 이제 쓰지 않습니다).
@@ -127,6 +127,7 @@ const OUTLINE_RULE = {
    *  compass  보상 화면마다 얻는 나침반 — 하나를 써서 한 줄을 다시 뽑습니다. */
   reward: {
     compass: 1,
+    sync2From: 7,   // 이 등급부터 인격 카드 아래 동기화 칸이 두 단계씩(상한에 닿으면 한 단계) — 사용자 지침 2026-12-08
     rerollCost: 1,
     id:   { pts: { 1: 1, 2: 2, 3: 4 }, base: 3 },
     gift: { pts: { 1: 1, 2: 2, 3: 3 }, base: 3, topFrom: 6, topN: 3 },
@@ -138,5 +139,104 @@ const OUTLINE_RULE = {
 
   /* 휴식 칸의 글 */
   restText: "가상 공간의 소음이 잦아든다. 쓰러졌던 사람들이 하나둘 다시 일어선다.",
-  eventText: "가상 공간의 한 구석이 깜빡인다. 아직 아무것도 그려지지 않은 자리다."
+  eventText: "가상 공간의 한 구석이 깜빡인다. 아직 아무것도 그려지지 않은 자리다.",
+
+  /* 시작 — 기본 편성 창에서 인격과 함께 이 성급의 E.G.O 기프트 셋 가운데 하나를 고릅니다(사용자 지침 2026-12-08) */
+  startGiftStar: 1,
+
+  /* 이벤트 장소 (사용자 지침 2026-12-08)
+   *  이벤트 칸에 들어서면 기록 칸을 비우고 배경을 그 장소로 바꿉니다. 나가면 도상 배경으로.
+   *  장소 설명 한 줄 → 관련 인물의 대사 한 줄 → 선택지.
+   *  group 마다 odds 로 먼저 굴리고(합 1), 그 group 안에서 고르게 하나를 굴립니다.
+   *  굴린 장소와 그 안에서 뽑은 후보는 OUTLINE.node.ev 에 담겨 이어하기에도 그대로입니다.
+   *  bg 는 가상 공간 그림이 생기기 전까지 본편 배경을 빌립니다(가안 — 바꾸려면 이 줄만).
+   *
+   *  선택지 act — 엔진은 engine.js 「개요구축 — 이벤트」 의 outlineEventAct 가 맡습니다.
+   *    synId       지금 편성(작성위원 · 지원 · 교육위원)의 이름이 걸리는 시너지에 속하는 인격 셋 가운데 하나를 고름
+   *    synSup      그 시너지에 속하는 지원 작성위원 하나가 합류
+   *    sync        편성에 선 작성위원 한 명을 골라 동기화 n 단계(상한까지)
+   *    adv         교육위원(advisorId — "제목|이름") 합류. 두 칸이 차 있으면 바꿀 사람을 고름
+   *    id          인격(who · title) 획득(또는 교체) — 숨은 인격도 됩니다
+   *    fight       foes 가운데 하나와 싸움. 수치는 ladder(steps 의 그 칸) 사다리. 이기면 ★gift 기프트 n 종(가진 것은 1단계 강화)
+   *    supPick     tags(제목에 든 말) · names(이름)에 맞는 지원 작성위원 가운데 골라 합류
+   *    supRand     tags 에 맞는 지원 작성위원 하나가 무작위로 합류
+   *    fall        편성에 선 작성위원 한 명이 무작위로 쓰러지고(휴식에서 일어남), 다음 보상에 force 가 반드시 섬
+   *    trade       무작위 E.G.O 기프트 하나를 잃고, tags 에 맞는 지원 작성위원이 합류
+   *    force       다음 보상 화면에 force 가 반드시 섬 — { ids: [말…] } · { advs: [말…] } · synergy: 시너지 이름이면 그 시너지의 말
+   *    advPick     tags 에 맞는 교육위원 가운데 하나를 고름
+   *    fossil      화석 기프트 셋 가운데 하나 — 같은 것이 있으면 강화, 다른 화석이 있으면 교체
+   *    leave       안부만 — 편성을 손보고 떠남
+   *  지원 작성위원은 합류하면 바로 셋째 칸에 섭니다. 이미 다른 지원 작성위원이 서 있으면 교체(둘 설 수 없음, 여러 명 지닐 수는 있음).
+   *  disabled 가 되는 때 — 받을 것이 없을 때(후보가 없거나 기프트가 없거나 · 서 있는 사람이 하나뿐인데 쓰러뜨려야 할 때). */
+  placeGroups: { merc: 0.7, special: 0.2, fossil: 0.1 },
+  places: {
+    merc: { group: "merc", name: "H사 용병 사무소", bg: "assets/scene/H사 거리.jpg",
+      text: "다양한 사람들이 모여있다. 필요한 사람을 만날 수도 있을지 모른다.",
+      who: "이형우", line: "제가 사람을 찾아볼게요.",
+      choices: [
+        { label: "필요한 사람을 적어서 낸다.", sub: "현재 시너지에 속하는 인격 하나를 선택해서 얻습니다.", act: "synId", n: 3 },
+        { label: "필요한 사람을 찾아본다.", sub: "현재 시너지에 속하는 지원 작성위원이 합류합니다.", act: "synSup" },
+        { label: "훈련을 도와줄 사람을 찾아본다.", sub: "편성에 서 있는 한 명을 선택하여 동기화 2단계 증가.", act: "sync", n: 2 }
+      ] },
+
+    pcorp: { group: "special", name: "P사 익룡무리 접선지역", bg: "assets/scene/P사 광장.jpg",
+      text: "P사의 익룡무리 전투원들이 장비를 점검하고 있다.",
+      who: "최", portrait: "assets/portrait/부장 최.png", line: "여기서 만나니 반갑군요.",
+      choices: [
+        { label: "P사의 지혜를 빌리고 싶다고 한다.", sub: "P사 익룡무리 부장 최가 교육위원으로 합류합니다.", act: "adv", adv: "P사 익룡무리 부장|최" },
+        { label: "P사의 지원을 받고 싶다고 한다.", sub: "숨겨진 ★★★ 이소정 「P사 익룡무리 타격대」 인격을 얻습니다(또는 교체).", act: "id", who: "lee_sojeong", title: "P사 익룡무리 타격대" },
+        { label: "안부만 전하고 떠난다.", sub: "편성을 손볼 수 있습니다.", act: "leave" }
+      ] },
+
+    fence: { group: "special", name: "무력화된 전기울타리", bg: "assets/scene/갈림길 망가진 전기울타리.jpg",
+      text: "커다란 공룡이 어둠 속에서 우리를 바라본다.",
+      who: "성시윤", line: "아무래도 이미, 사냥당하고 있는 것 같은데요?",
+      choices: [
+        { label: "맞선다.", sub: "정예 전투 — 이기면 무작위 ★★★ E.G.O 기프트 2종(가진 것은 1단계 강화).", act: "fight",
+          foes: ["arctic_trex", "giganotosaurus", "ju3pino", "jugong_trex", "rail4_quetzal"], ladder: "elite", gift: 3, n: 2 }
+      ] },
+
+    eugenics: { group: "special", name: "우생회 집회장소", bg: "assets/scene/P사 우생회.jpg",
+      text: "촛불이 여기저기 켜져있고, 우생회의 열성신도들이 <내안의물고기>를 읽고있다.",
+      who: "김준성", line: "네가 여길 찾아올 줄은 몰랐는데.",
+      choices: [
+        { label: "우생회의 도움을 받고싶다고 한다.", sub: "우생회 또는 김준성 지원 작성위원을 선택해서 합류합니다.", act: "supPick", tags: ["우생회"], names: ["김준성"] },
+        { label: "제1발톱의 이름을 빌리고 싶다고 한다.", sub: "제1발톱 지원 작성위원이 합류합니다.", act: "supRand", tags: ["제1발톱"] },
+        { label: "안부만 전하고 떠난다.", sub: "편성을 손볼 수 있습니다.", act: "leave" }
+      ] },
+
+    claw2: { group: "special", name: "제2발톱 회의장", bg: "assets/scene/갈림길 낙서가 가득한 회의실.jpg",
+      text: "엄숙한 분위기에 공기가 짓눌린다.",
+      who: "이창수", line: "여기서 뭣혀냐.",
+      choices: [
+        { label: "제2발톱의 도움을 받고싶다고 한다.", sub: "편성된 인격 중 한 명이 쓰러지고, 다음 보상에 제2발톱 인격 · 교육위원이 반드시 섭니다.", act: "fall",
+          force: { ids: ["제2발톱"], advs: ["제2발톱"] } },
+        { label: "상납할 물건이 있다고 한다.", sub: "무작위 E.G.O 기프트 하나를 잃고, 제2발톱 지원 작성위원이 합류합니다.", act: "trade", tags: ["제2발톱"] }
+      ] },
+
+    claw3: { group: "special", name: "제3발톱 수산시장", bg: "assets/scene/5장 바다 배경.jpg",
+      text: "비릿한 냄새가 난다. 벼룩파리가 날린다.",
+      who: "성시윤", line: "오고싶지 않은 곳이었는데.",
+      choices: [
+        { label: "의리를 보여준다.", sub: "다음 보상에 제3발톱 인격이 반드시 섭니다.", act: "force", force: { ids: ["제3발톱"] } },
+        { label: "제3발톱의 지휘를 받는다.", sub: "제3발톱 이름이 붙은 교육위원 하나를 선택해서 얻습니다.", act: "advPick", tags: ["제3발톱"] },
+        { label: "안부만 전하고 떠난다.", sub: "편성을 손볼 수 있습니다.", act: "leave" }
+      ] },
+
+    oldc: { group: "special", name: "구C사 비밀연구실", bg: "assets/scene/구C사 지하실.jpg",
+      text: "인큐베이터 안에서 무언가가 꿈틀거린다.",
+      who: "김두현", line: "이사님의 연구실이야. 건드리지 않는 게 좋겠는데.",
+      choices: [
+        { label: "연구자료를 뒤져본다.", sub: "다음 보상에 「섞인 것」 시너지에 해당하는 인격이 반드시 섭니다.", act: "force", force: { synergy: "섞인 것" } },
+        { label: "안부만 전하고 떠난다.", sub: "편성을 손볼 수 있습니다.", act: "leave" }
+      ] },
+
+    fossil: { group: "fossil", name: "화석처리실", bg: "assets/scene/갈림길 폐쇄된 실험실.jpg",
+      text: "교육위원들이 분주하게 화석을 처리하고 있다.",
+      who: "도규민", line: "화석 처리 진행 중인데, 필요한 것이 있다면 일단 들고가셔도 됩니다.",
+      choices: [
+        { label: "괜찮아보이는 것을 찾는다.", sub: "화석 E.G.O 기프트 셋 가운데 하나를 가져갑니다. 같은 것이 있으면 강화, 다른 화석이 있으면 교체.", act: "fossil", n: 3 },
+        { label: "안부만 전하고 떠난다.", sub: "편성을 손볼 수 있습니다.", act: "leave" }
+      ] }
+  }
 };
