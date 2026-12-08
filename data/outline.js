@@ -188,6 +188,8 @@ const OUTLINE_RULE = {
    *    fossil      화석 기프트 셋 가운데 하나 — 같은 것이 있으면 강화, 다른 화석이 있으면 교체
    *    leave       안부만 — 편성을 손보고 떠남
    *  지원 작성위원은 합류하면 바로 셋째 칸에 섭니다. 이미 다른 지원 작성위원이 서 있으면 교체(둘 설 수 없음, 여러 명 지닐 수는 있음).
+   *  fromStage   (장소) 이 도상부터 굴립니다 — 제1도상에 ★★★ 지원 작성위원 · 기가노토 같은 정예 전투가 서지 않게(사용자 지침 2026-12-09)
+   *  firstStar   (선택지) 제1도상에서는 이 성급까지의 인격 · 지원 작성위원만 섭니다(synId · synSup — 사용자 지침 2026-12-09)
    *  disabled 가 되는 때 — 받을 것이 없을 때(후보가 없거나 기프트가 없거나 · 서 있는 사람이 하나뿐인데 쓰러뜨려야 할 때). */
   placeGroups: { merc: 0.7, special: 0.2, fossil: 0.1 },
   places: {
@@ -195,8 +197,8 @@ const OUTLINE_RULE = {
       text: "다양한 사람들이 모여있다. 필요한 사람을 만날 수도 있을지 모른다.",
       who: "이형우", line: "제가 사람을 찾아볼게요.",
       choices: [
-        { label: "필요한 사람을 적어서 낸다.", sub: "현재 시너지에 속하는 인격 하나를 선택해서 얻습니다.", act: "synId", n: 3 },
-        { label: "필요한 사람을 찾아본다.", sub: "현재 시너지에 속하는 지원 작성위원이 합류합니다.", act: "synSup" },
+        { label: "필요한 사람을 적어서 낸다.", sub: "현재 시너지에 속하는 인격 하나를 선택해서 얻습니다.", act: "synId", n: 3, firstStar: 2 },
+        { label: "필요한 사람을 찾아본다.", sub: "현재 시너지에 속하는 지원 작성위원이 합류합니다.", act: "synSup", firstStar: 2 },
         { label: "훈련을 도와줄 사람을 찾아본다.", sub: "편성에 서 있는 한 명을 선택하여 동기화 2단계 증가.", act: "sync", n: 2 }
       ] },
 
@@ -209,7 +211,7 @@ const OUTLINE_RULE = {
         { label: "안부만 전하고 떠난다.", sub: "편성을 손볼 수 있습니다.", act: "leave" }
       ] },
 
-    fence: { group: "special", name: "무력화된 전기울타리", art: "개요구축 이벤트 - 무력화된 전기울타리", bg: "assets/scene/갈림길 망가진 전기울타리.jpg",
+    fence: { group: "special", fromStage: 2, name: "무력화된 전기울타리", art: "개요구축 이벤트 - 무력화된 전기울타리", bg: "assets/scene/갈림길 망가진 전기울타리.jpg",
       text: "커다란 공룡이 어둠 속에서 우리를 바라본다.",
       who: "성시윤", line: "아무래도 이미, 사냥당하고 있는 것 같은데요?",
       choices: [
@@ -217,7 +219,7 @@ const OUTLINE_RULE = {
           foes: ["arctic_trex", "giganotosaurus", "ju3pino", "jugong_trex", "rail4_quetzal"], ladder: "elite", gift: 3, n: 2 }
       ] },
 
-    eugenics: { group: "special", name: "우생회 집회장소", art: "개요구축 이벤트 - 우생회 집회장소", bg: "assets/scene/P사 우생회.jpg",
+    eugenics: { group: "special", fromStage: 2, name: "우생회 집회장소", art: "개요구축 이벤트 - 우생회 집회장소", bg: "assets/scene/P사 우생회.jpg",
       text: "촛불이 여기저기 켜져있고, 우생회의 열성신도들이 <내안의물고기>를 읽고있다.",
       who: "김준성", line: "네가 여길 찾아올 줄은 몰랐는데.",
       choices: [
@@ -226,7 +228,7 @@ const OUTLINE_RULE = {
         { label: "안부만 전하고 떠난다.", sub: "편성을 손볼 수 있습니다.", act: "leave" }
       ] },
 
-    claw2: { group: "special", name: "제2발톱 회의장", art: "개요구축 이벤트 - 제2발톱 회의장", bg: "assets/scene/갈림길 낙서가 가득한 회의실.jpg",
+    claw2: { group: "special", fromStage: 2, name: "제2발톱 회의장", art: "개요구축 이벤트 - 제2발톱 회의장", bg: "assets/scene/갈림길 낙서가 가득한 회의실.jpg",
       text: "엄숙한 분위기에 공기가 짓눌린다.",
       who: "이창수", line: "여기서 뭣혀냐.",
       choices: [

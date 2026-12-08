@@ -1465,9 +1465,7 @@
   .slot.cspath .csstat{color:var(--gold);margin-top:2px;}
   @media (max-width:640px){
     .grid.cstop{grid-template-columns:1fr;}
-    /* 「다음으로 추천」 의 장 소개 세 줄(pitch)은 휴대폰에서 걷습니다 — 칸이 길어져 아래 줄이 밀립니다(사용자 지침 2026-12-08) */
-    .csrec .slot .csum{display:none;}
-    .csrec > .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+    .csrec > .grid{gap:6px;}
     .csrec > .grid > .slot{padding:7px 7px 8px;}
     .csrec > .grid > .slot .pkline.small{height:52px;margin-bottom:6px;}
     .csrec > .grid > .slot .pkline.small span{font-size:12px;line-height:1.2;}
@@ -1818,6 +1816,8 @@
   .csrec > .grid > .slot{min-width:0;padding-left:9px;padding-right:9px;}
   .csrec .slot .csum span{display:block;color:var(--text-3);font-size:12px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;letter-spacing:-.02em;}
   .csrec .slot .csum span + span{margin-top:2px;}
+  /* 휴대폰에서는 추천 칸마다 한 줄을 다 씁니다(사용자 지침 2026-12-09) — 위 세 칸 규칙보다 뒤에 둬야 이깁니다 */
+  @media (max-width:640px){ .csrec > .grid{grid-template-columns:minmax(0,1fr);} }
 
   /* ── 거울·거울굴절철도 칸 ────────────────────────────────────
    *  갈래마다 적을 말이 제각각이라 줄글이 길어지던 자리입니다.
@@ -2515,27 +2515,27 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.4.0"></script>
-<script src="data/vault.js?v=3.4.0"></script>
-<script src="data/characters.js?v=3.4.0"></script>
-<script src="data/skills.js?v=3.4.0"></script>
-<script src="data/allies.js?v=3.4.0"></script>
-<script src="data/gifts.js?v=3.4.0"></script>
-<script src="data/pickup.js?v=3.4.0"></script>
-  <script src="data/hard.js?v=3.4.0"></script>
-<script src="data/achievements.js?v=3.4.0"></script>
-<script src="data/mail.js?v=3.4.0"></script>
-<script src="data/notice.js?v=3.4.0"></script>
-<script src="data/patch.js?v=3.4.0"></script>
-<script src="data/event.js?v=3.4.0"></script>
-<script src="data/reward.js?v=3.4.0"></script>
-<script src="data/tutorial.js?v=3.4.0"></script>
-<script src="data/foes.js?v=3.4.0"></script>
-<script src="data/story.js?v=3.4.0"></script>
-<script src="data/mirrorpacks.js?v=3.4.0"></script>
-<script src="data/outline.js?v=3.4.0"></script>
-<script src="data/bgm.js?v=3.4.0"></script>
-<script src="engine.js?v=3.4.0"></script>
+<script src="data/access.js?v=3.4.1"></script>
+<script src="data/vault.js?v=3.4.1"></script>
+<script src="data/characters.js?v=3.4.1"></script>
+<script src="data/skills.js?v=3.4.1"></script>
+<script src="data/allies.js?v=3.4.1"></script>
+<script src="data/gifts.js?v=3.4.1"></script>
+<script src="data/pickup.js?v=3.4.1"></script>
+  <script src="data/hard.js?v=3.4.1"></script>
+<script src="data/achievements.js?v=3.4.1"></script>
+<script src="data/mail.js?v=3.4.1"></script>
+<script src="data/notice.js?v=3.4.1"></script>
+<script src="data/patch.js?v=3.4.1"></script>
+<script src="data/event.js?v=3.4.1"></script>
+<script src="data/reward.js?v=3.4.1"></script>
+<script src="data/tutorial.js?v=3.4.1"></script>
+<script src="data/foes.js?v=3.4.1"></script>
+<script src="data/story.js?v=3.4.1"></script>
+<script src="data/mirrorpacks.js?v=3.4.1"></script>
+<script src="data/outline.js?v=3.4.1"></script>
+<script src="data/bgm.js?v=3.4.1"></script>
+<script src="engine.js?v=3.4.1"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {

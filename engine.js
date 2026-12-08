@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.4.0";
+const VERSION = "3.4.1";
 const VERSION_NAME = "개요구축";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -25116,7 +25116,11 @@ function outlineRollPlace() {
   const R = OUTLINE_RULE, x = Math.random(), gs = Object.keys(R.placeGroups);
   let acc = 0, grp = gs[0];
   for (const g of gs) { acc += R.placeGroups[g]; if (x < acc) { grp = g; break; } }
-  const ids = Object.keys(R.places).filter(k => R.places[k].group === grp);
+  /* fromStage — 그 도상 전에는 굴리지 않습니다(제1도상에 ★★★ 지원 작성위원이 서는 장소를 빼기 · 사용자 지침 2026-12-09) */
+  const stage = (OUTLINE && OUTLINE.stage) || 1;
+  const open = k => !R.places[k].fromStage || stage >= R.places[k].fromStage;
+  let ids = Object.keys(R.places).filter(k => R.places[k].group === grp && open(k));
+  if (!ids.length) ids = Object.keys(R.places).filter(open);
   return ids[rnd(ids.length)];
 }
 function outlinePlace() { return OUTLINE_RULE.places[OUTLINE.node.ev.id]; }
@@ -25201,7 +25205,11 @@ function outlineSupCands(test) {
   }).map(supportId);
 }
 function outlinePartySinners() { return S.party.filter(w => w && SINNERS[w] && !isSupport(w) && !isAlly(w)); }
-function outlineSynSupCands() { const tags = outlineSynTags(); return tags.length ? outlineSupCands(sp => outlineTagHit(sp.title, sp.name, tags)) : []; }
+/* c.firstStar — 제1도상에서는 그 성급까지만(용병 사무소의 인격 · 지원 작성위원 · 사용자 지침 2026-12-09) */
+function outlineStarOk(star, c) { return !(c && c.firstStar) || ((OUTLINE && OUTLINE.stage) || 1) > 1 || (star || 1) <= c.firstStar; }
+function outlineSupStarOk(sp, c) { return outlineStarOk(sp.star, c); }
+function outlineSynIdCands(c) { return outlineIdsByTags(outlineSynTags()).filter(k => outlineStarOk(idByKey(k) && idByKey(k).star, c)); }
+function outlineSynSupCands(c) { const tags = outlineSynTags(); return tags.length ? outlineSupCands(sp => outlineTagHit(sp.title, sp.name, tags) && outlineSupStarOk(sp, c)) : []; }
 function outlineAdvCands(tags) {
   const held = outlineAdvHeld();
   return advisorList().filter(a => held.indexOf(advisorId(a)) < 0 && outlineTagHit(a.title, a.name, tags)).map(advisorId);
@@ -25249,8 +25257,8 @@ function outlineSupJoinFx(id, after) {
 /* ── 선택지 ── */
 function outlineChoiceBlock(c) {
   switch (c.act) {
-    case "synId":  return outlineSynTags().length ? (outlineIdsByTags(outlineSynTags()).length ? null : "얻을 인격이 없습니다") : "편성에 걸리는 시너지가 없습니다";
-    case "synSup": return outlineSynTags().length ? (outlineSynSupCands().length ? null : "합류할 지원 작성위원이 없습니다") : "편성에 걸리는 시너지가 없습니다";
+    case "synId":  return outlineSynTags().length ? (outlineSynIdCands(c).length ? null : "얻을 인격이 없습니다") : "편성에 걸리는 시너지가 없습니다";
+    case "synSup": return outlineSynTags().length ? (outlineSynSupCands(c).length ? null : "합류할 지원 작성위원이 없습니다") : "편성에 걸리는 시너지가 없습니다";
     case "sync":   return outlinePartySinners().some(w => syncLevel(w) < syncMax()) ? null : "동기화를 더 올릴 사람이 없습니다";
     case "adv":    return !advisorById(c.adv) ? "함께할 교육위원이 없습니다" : outlineAdvHeld().indexOf(c.adv) >= 0 ? "이미 함께하고 있습니다" : null;
     case "id": {
@@ -25331,7 +25339,7 @@ function outlineEventAct(i) {
     case "leave":
       return outlineNextOrParty(exit, "길로 나선다");
     case "synId": {
-      if (!ev.ids || !ev.ids.length || ev.ids.some(k => S.owned[k])) { ev.ids = outlinePickPeople(outlineIdsByTags(outlineSynTags()), c.n || 3); outlineSave(); }
+      if (!ev.ids || !ev.ids.length || ev.ids.some(k => S.owned[k])) { ev.ids = outlinePickPeople(outlineSynIdCands(c), c.n || 3); outlineSave(); }
       return outlineEventPickBox("얻을 인격", ev.ids.map(k => outlineIdCardHTML(k, 'data-evid="' + k + '"')).join(''),
         box => box.querySelectorAll("[data-evid]").forEach(el => { el.onclick = () => takeId(el.dataset.evid); }));
     }
@@ -25340,7 +25348,7 @@ function outlineEventAct(i) {
       return takeId(idKey(c.who, id));
     }
     case "synSup": {
-      const l = outlineSynSupCands();
+      const l = outlineSynSupCands(c);
       return outlineSupJoinFx(l[rnd(l.length)], exit);
     }
     case "supRand": {
