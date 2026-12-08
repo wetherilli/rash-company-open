@@ -15,7 +15,7 @@
  *
  *  다른 주소(콘첸트라트 서버 · 글꼴)는 건드리지 않습니다.
  * ===================================================================== */
-const CACHE = "rash-company-v3.3.1";
+const CACHE = "rash-company-v3.4.0";
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -30,7 +30,11 @@ self.addEventListener("fetch", e => {
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
   /* 소리를 끊어 받는 요청(Range)은 캐시에 못 넣습니다 — 그대로 보냅니다 */
   if (req.headers.has("range")) return;
-  e.respondWith(fetch(req).then(res => {
+  /* 화면 · 스크립트 · 스타일은 브라우저 HTTP 캐시도 믿지 않고 서버에 «바뀌었나» 를 꼭 물어봅니다(no-cache).
+   * 안 그러면 ?v= 가 없는 개발 서버에서 새 engine.js 와 옛 data/*.js 가 섞여 뜹니다
+   * (2026-12-08 — 개요구축 설명 자리에 «undefined»). 그림 · 소리는 그대로 둡니다 */
+  const fresh = req.mode === "navigate" || /\.(js|css|html)$/.test(new URL(req.url).pathname);
+  e.respondWith((fresh ? fetch(req.url, { cache: "no-cache", credentials: "same-origin" }) : fetch(req)).then(res => {
     if (res.status === 200) {
       const copy = res.clone();
       caches.open(CACHE).then(c => c.put(req, copy));

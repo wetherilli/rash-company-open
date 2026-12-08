@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.3.1";
+const VERSION = "3.4.0";
 const VERSION_NAME = "개요구축";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -334,6 +334,11 @@ function vaultBody() {
     rankNote: S.rankNote || null,
     /* 지난주 랭킹 결과를 아직 못 보여 준 주 — 유리창에서 한 번 띄우고 지웁니다(rankPrizeCheck · glass) */
     rankShow: S.rankShow || "",
+    /* 개요구축 주간 랭킹 — 위의 영원 랭킹 세 칸과 같은 쓰임(olRankPrizeCheck · 사용자 지침 2026-12-08) */
+    olRankPrizeWeek: S.olRankPrizeWeek || "",
+    olRankNote: S.olRankNote || null,
+    olRankShow: S.olRankShow || "",
+    olReroll: S.olReroll || null,   // 개요구축 시작 셋 다시 뽑기 — { day, n } (outlineRerollLeft)
     /* 엔케팔린 캡슐 — 보관함에서 바로 쓰는 소모품. 개수 하나만 남깁니다. */
     enkCap:   enkCapCount(),
     /* 동기화 모듈 — 캡슐과 같은 결의 소모품. 개수 하나만 남깁니다. SYNC_MODULE 참고. */
@@ -364,6 +369,8 @@ function vaultBody() {
     /* 거울굴절철도 결과 카드 — 최근 세 판까지. 손댐 검사(vaultSig)에는 일부러
      * 안 넣습니다 — 업적처럼 지키려는 값이 아니라 그냥 지난 기록이라서요. */
     mirrorRecords: S.mirrorRecords || [],
+    /* 개요구축 결과 카드 — 최근 세 판(사용자 지침 2026-12-08). 손댐 검사 밖인 것도 거울 것과 같습니다 */
+    outlineRecords: S.outlineRecords || [],
     /* 본편 편성 자리(case "party")에서 남기는 중간 저장 — 패배했을 때
      * 돌아갈 자리로만 씁니다(defeat() 참고). 장을 새로 시작하거나 마치면
      * 지워지는 임시 데이터입니다(startChapter/chapterEnd 참고). */
@@ -425,6 +432,10 @@ function loadVault() {
     rankPrizeWeek: typeof v.rankPrizeWeek === "string" ? v.rankPrizeWeek : "",
     rankNote: v.rankNote || null,
     rankShow: typeof v.rankShow === "string" ? v.rankShow : "",
+    olRankPrizeWeek: typeof v.olRankPrizeWeek === "string" ? v.olRankPrizeWeek : "",
+    olRankNote: v.olRankNote || null,
+    olRankShow: typeof v.olRankShow === "string" ? v.olRankShow : "",
+    olReroll: (v.olReroll && typeof v.olReroll.day === "string") ? { day: v.olReroll.day, n: +v.olReroll.n || 0 } : null,
     pickupPts: v.pickupPts || {},     // 특정 배정 선택 획득 횟수 — newState 가 내려간 배정 몫을 상자로 돌려줍니다
     enkCap:   (+v.enkCap) || 0,
     syncModule: (+v.syncModule) || 0,
@@ -442,6 +453,7 @@ function loadVault() {
     reward:   v.reward || null,
     storySave: v.storySave || null,
     mirrorRecords: v.mirrorRecords || [],
+    outlineRecords: v.outlineRecords || [],
     font:     v.font || null,
     sfxVol:   v.sfxVol != null ? v.sfxVol : null,
     bgmVol:   v.bgmVol != null ? v.bgmVol : null,
@@ -846,6 +858,7 @@ function vaultMergeOnce(seed) {
   seed.pickupPts = pa;
   /* 랭킹 상품을 살펴본 주 — 늦은 쪽(옛 파일을 들여와 지난주 상품을 또 받지 않게) */
   if ((now.rankPrizeWeek || "") > (seed.rankPrizeWeek || "")) seed.rankPrizeWeek = now.rankPrizeWeek;
+  if ((now.olRankPrizeWeek || "") > (seed.olRankPrizeWeek || "")) seed.olRankPrizeWeek = now.olRankPrizeWeek;
   return seed;
 }
 
@@ -919,6 +932,7 @@ const KZ_API       = "https://konzentrat-next.dinozexal315.workers.dev/api";
 const KZ_TOKEN_KEY = "rash_company_kz_token";   // 콘첸트라트 로그인 토큰
 const KZ_USER_KEY  = "rash_company_kz_user";    // 연결한 이름 (보여 주기용)
 const KZ_AT_KEY    = "rash_company_kz_at";      // 마지막으로 구름과 맞춘 때 — 서버가 준 updatedAt 그대로
+const KZ_OL_RANK_KEY = "rash_company_kz_ol_rank";   // 아직 못 올린 개요구축 랭킹 결과 카드 — 가장 적은 턴 하나만
 const KZ_RANK_KEY  = "rash_company_kz_rank";    // 아직 못 올린 영원 랭킹 결과 카드(오프라인이었을 때) — 하나만 남깁니다
 
 const Cloud = {
@@ -994,7 +1008,8 @@ const Cloud = {
     if (gateOpen() && cloudLinkAchieve())
       this.push().catch(() => {});
     if (Store.get(KZ_RANK_KEY)) this.rankPut().catch(() => {});
-    if (gateOpen()) rankPrizeCheck().catch(() => {});
+    if (Store.get(KZ_OL_RANK_KEY)) this.olRankPut().catch(() => {});
+    if (gateOpen()) rankPrizeCheck().catch(() => {}).then(() => olRankPrizeCheck()).catch(() => {});
   },
 
   /* ── 영원 모드 주간 랭킹 (사용자 지침 2026-11-29) ──
@@ -1023,6 +1038,31 @@ const Cloud = {
     }
   },
   rankList(back) { return this.call("eternalRankList", { back: back || 0 }); },
+
+  /* ── 개요구축 주간 랭킹 (사용자 지침 2026-12-08) ──
+   *  마지막 도상까지 완주한 판의 결과 카드(outlineRecordBuild)를 올립니다. 서버(outlineRankPut)가 «그 주 본인 기록보다
+   *  적은 턴일 때만» 바꿉니다. 닿지 못하면 가장 적은 턴의 카드 하나만 남겨 두었다가 다음에 켤 때 보냅니다. */
+  async olRankPut(rec) {
+    if (rec) {
+      if (!rec.won || !(rec.turns > 0)) return null;
+      let old = null;
+      try { old = JSON.parse(Store.get(KZ_OL_RANK_KEY) || "null"); } catch (e) { old = null; }
+      if (!old || !(old.turns <= rec.turns)) Store.set(KZ_OL_RANK_KEY, JSON.stringify(rec));
+    }
+    if (!this.on()) return null;
+    let card = null;
+    try { card = JSON.parse(Store.get(KZ_OL_RANK_KEY) || "null"); } catch (e) { card = null; }
+    if (!card || !card.won || !(card.turns > 0)) { Store.del(KZ_OL_RANK_KEY); return null; }
+    try {
+      const r = await this.call("outlineRankPut", { turns: card.turns, card: JSON.stringify(card), ver: card.ver || VERSION });
+      Store.del(KZ_OL_RANK_KEY);
+      return r;
+    } catch (e) {
+      if (e && e.code !== "network" && e.code !== "busy" && e.code !== "auth") Store.del(KZ_OL_RANK_KEY);
+      throw e;
+    }
+  },
+  olRankList(back) { return this.call("outlineRankList", { back: back || 0 }); },
 
   disconnect() { Store.del(KZ_TOKEN_KEY); Store.del(KZ_USER_KEY); Store.del(KZ_AT_KEY); }
 };
@@ -1517,6 +1557,10 @@ function newState() {
     rankPrizeWeek: (v && typeof v.rankPrizeWeek === "string") ? v.rankPrizeWeek : "",
     rankShow: (v && typeof v.rankShow === "string") ? v.rankShow : "",
     rankNote: (v && v.rankNote && v.rankNote.week) ? v.rankNote : null,   // 지난주 랭킹 상품을 받았을 때 한 번 알릴 내용 (rankPrizeCheck)
+    olRankPrizeWeek: (v && typeof v.olRankPrizeWeek === "string") ? v.olRankPrizeWeek : "",   // 개요구축 주간 랭킹 — 위 셋과 같은 쓰임
+    olRankShow: (v && typeof v.olRankShow === "string") ? v.olRankShow : "",
+    olRankNote: (v && v.olRankNote && v.olRankNote.week) ? v.olRankNote : null,
+    olReroll: (v && v.olReroll && typeof v.olReroll.day === "string") ? { day: v.olReroll.day, n: +v.olReroll.n || 0 } : null,
     supportNote,            // 업적 ✓ 인데 없던 지원 작성위원을 채웠을 때 한 번 알릴 내용
     enkCap: (v && +v.enkCap) || 0,   // 엔케팔린 캡슐 — 보관함에 남는 소모품
     syncModule: (v && +v.syncModule) || 0,   // 동기화 모듈 — 보관함에 남는 소모품
@@ -1567,6 +1611,7 @@ function newState() {
      * partyStack, partyBan, battleForced }. */
     storySave: (v && v.storySave) || null,
     mirrorRecords: (v && v.mirrorRecords) || [],   // 거울굴절철도 결과 카드 — 최근 세 판
+    outlineRecords: outlineRecordsSeed(v),         // 개요구축 결과 카드 — 최근 세 판
     font: fontClean(v && v.font),                  // 화면 글꼴 — 못 알아보는 값은 처음 값으로
     sfxVol: (v && v.sfxVol != null) ? sfxVolClean(v.sfxVol) : null,   // 효과음 크기 — null 이면 기본값(sfxVol)
     bgmVol: (v && v.bgmVol != null) ? bgmVolClean(v.bgmVol) : null,   // 배경음 크기 — 같은 결(bgmVol)
@@ -1703,7 +1748,7 @@ function openPatch(back) {
  *  예전에는 유리창 기록칸에 글줄로만 찍혀 지나가 버렸습니다. 이제 상점 알림(openNotice) 다음에
  *  창 하나로 띄웁니다(glass). 띄울 때 지우고 곧바로 보관함에 적습니다 — 도장을 찍어 두어야
  *  다음 번에 또 깎이거나 또 돌려받지 않습니다. */
-function vaultChangeDue() { return !!(S && (S.verNote || S.eventNote || S.pickupNote || S.supportNote || S.rankNote)); }
+function vaultChangeDue() { return !!(S && (S.verNote || S.eventNote || S.pickupNote || S.supportNote || S.rankNote || S.olRankNote)); }
 function vaultChangeGroups() {
   const out = [];
   const n = S.verNote;
@@ -1744,11 +1789,17 @@ function vaultChangeGroups() {
     lines: ["지난주(" + rk.week.replace(/-/g, ".") + " 월요일부터) 영원 모드에서 <b>" + rk.floor + "층</b>까지 넘겨 <b>" + rk.rank + "등</b>을 했습니다."]
       .concat(rk.give.map(x => "<b>" + x + "</b>" + josa(x.replace(/<[^>]*>/g, ""), "을") + " 보관함에 넣어 드렸습니다."))
   });
+  const ok = S.olRankNote;
+  if (ok) out.push({
+    head: OUTLINE_RULE.name + " 주간 랭킹 " + ok.rank + "등",
+    lines: ["지난주(" + ok.week.replace(/-/g, ".") + " 월요일부터) " + OUTLINE_RULE.name + "을 <b>" + ok.turns + "턴</b>에 완주해 <b>" + ok.rank + "등</b>을 했습니다."]
+      .concat(ok.give.map(x => "<b>" + x + "</b>" + josa(x.replace(/<[^>]*>/g, ""), "을") + " 보관함에 넣어 드렸습니다."))
+  });
   return out;
 }
 function openVaultChange(then) {
   const groups = vaultChangeGroups();
-  S.verNote = null; S.eventNote = null; S.pickupNote = null; S.supportNote = null; S.rankNote = null;
+  S.verNote = null; S.eventNote = null; S.pickupNote = null; S.supportNote = null; S.rankNote = null; S.olRankNote = null;
   saveVault();
   $modal.classList.add("on");
   $sheet.innerHTML = '<h2>보 관 함 정 리</h2>' +
@@ -6655,8 +6706,14 @@ function uniqueSkillFlash(level, quote, skillName, after) {
  * 인격은 그 인격에 적힌 짧은 말(note)만 보여 줍니다 — 이름은 뒤에 결과로 나오니까요. */
 function bigWinLine(r) {
   if (!r) return null;
-  if (r.kind === "adv") return titleName(r.adv);
+  if (r.kind === "adv") return flavorLine(r.adv);
   return r.id.note || null;
+}
+/* 교육위원 · E.G.O 기프트의 ★★★ 이상 연출에 붙는 한 줄 — 플레이버 텍스트(사용자 지침 2026-12-08 — 효과 글이 뜨던 것을 고침).
+ * 비었거나 "TODO" 면 아무 줄도 없이 */
+function flavorLine(x) {
+  const f = x && x.flavor;
+  return (f && f !== "TODO") ? f : null;
 }
 
 /* 이번 묶음에서 처음 손에 넣은 ★★★ 을 «전부» 차례로 빛냅니다(사용자 지침 2026-12-04).
@@ -6669,7 +6726,8 @@ function starFlashAll(wins, lineOf, green, done) {
   const next = () => {
     if (i >= wins.length) { if (done) done(); return; }
     const w = wins[i++];
-    starFlash(3, lineOf(w), next, !!(green && green(w)));
+    const st = (w && (w.star || (w.id && w.id.star) || (w.adv && w.adv.star))) || 3;
+    starFlash(st, lineOf(w), next, !!(green && green(w)));
   };
   next();
 }
@@ -11835,7 +11893,8 @@ const TUTOR_SCREENS = {
    * 슬랩 안내는 파는 중인 슬랩이 있어야 짚을 데가 있습니다 — 없으면 현장 화면 위에 가운데로 뜹니다. */
   dig:      () => { if (digOpen()) { DIG_VIEW = "site";  openDig(() => glass()); } },
   digslab:  () => { if (digOpen()) { DIG_VIEW = "site";  openDig(() => glass()); } },
-  digshelf: () => { if (digOpen()) { DIG_VIEW = "shelf"; openDig(() => glass()); } }
+  digshelf: () => { if (digOpen()) { DIG_VIEW = "shelf"; openDig(() => glass()); } },
+  outline:  () => { if (outlineUnlocked()) openOutlinePrep(() => glass()); }
 };
 
 /* 아직 안 봤으면 한 번 보여 줍니다. 이미 봤으면 아무 일도 하지 않습니다. */
@@ -13532,7 +13591,7 @@ function openPickupSpark(p, back) {
       saveVault(); render();
       say("선택 획득 — " + line, "gain");
       /* 새로 얻었으면 특정 배정과 같은 초록빛 (교환소와 같은 결 — 성급을 가리지 않습니다) */
-      if (isNew) starFlash(t.star, (t.kind === "id" ? t.id.note : t.adv.note) || null, back, true);
+      if (isNew) starFlash(t.star, (t.kind === "id" ? t.id.note : flavorLine(t.adv)) || null, back, true);
       else back();
     };
   };
@@ -13569,7 +13628,7 @@ function pullGiftOnce(forceHigh) {
     S.giftsOwned[giftId(pick)] = true;
     if (!giftOnList().length) { S.giftOn = [giftId(pick)]; S.gift = giftId(pick); }
   } else S.money += dupRefund(pick.star);
-  return { star: pick.star, name: pick.name, desc: pick.desc, isNew };
+  return { star: pick.star, name: pick.name, desc: pick.desc, flavor: flavorLine(pick), isNew };
 }
 
 function pullAdvisorOnce() {
@@ -13587,7 +13646,7 @@ function pullAdvisorOnce() {
     S.advisorsOwned[key] = true;
     if (!advisorOnList().length) { S.advisorOn = [key]; S.advisor = key; }
   } else S.money += dupRefund(pick.star);
-  return { star: pick.star, name: titleName(pick), desc: pick.note || pick.desc, isNew,
+  return { star: pick.star, name: titleName(pick), desc: pick.note || pick.desc, flavor: flavorLine(pick), isNew,
            ic: advisorIconName(pick) };
 }
 
@@ -13670,7 +13729,7 @@ function openStockGacha(kind, done) {
       /* 중복은 축하할 일이 아니니 연출을 넣지 않습니다.
        * 이름은 알리지 않습니다 — 눌러 봐야 무엇을 얻었는지 알도록. */
       const wins = out.filter(r => r && r.isNew && r.star >= 3);   // 여럿이면 하나씩 차례로
-      if (wins.length) starFlashAll(wins, w => w.desc || null, null, () => { draw(out); pxNewBurst(); });
+      if (wins.length) starFlashAll(wins, w => w.flavor || null, null, () => { draw(out); pxNewBurst(); });
       else draw(out);
     };
 
@@ -14102,9 +14161,24 @@ function chapterPicks() {
   return out;
 }
 
-function openChapterSelect(back) {
+/* view — 없으면 운전석, 있으면 그 묶음의 화면(사용자 지침 2026-12-08).
+ *  운전석:  [이어하기 | 난이도] → 다음으로 추천(바로 들어감) → [본편(두 칸) | 그 밖의 이야기]
+ *           → [거울 던전 | 거울굴절철도 | 개요구축] — 아래 다섯은 저마다의 화면으로 가는 길입니다.
+ *           개요구축은 따로 화면을 두지 않고 지금의 돌입 준비 창으로 갑니다.
+ *  main · side · mirror · rail:  그 묶음의 칸을 모두 세운 화면. [운전석으로] 로 돌아옵니다. */
+const SEAT_VIEWS = { main: "본편", side: "그 밖의 이야기", mirror: "거울 던전", rail: "거울굴절철도" };
+/* 각 화면 제목 아래 한 줄 설명(사용자 지침 2026-12-08) */
+const SEAT_VIEW_NOTE = {
+  main:   "라슈 컴퍼니의 메인 여정을 따라가 보세요.",
+  side:   "본편 곁에서 벌어진 짧은 이야기들을 만나 보세요.",
+  mirror: "더 세져서 돌아온 것들과 겨뤄 보세요. 들어갈 때 " + ENK_RULE.name + "을 씁니다.",
+  rail:   "종점까지 내리 달리는 가장 긴 갈래에 오르세요. 들어갈 때 " + ENK_RULE.name + "을 씁니다."
+};
+function openChapterSelect(back, view) {
   $modal.classList.add("on");
-  let h = '<h2>운 전 석</h2>';   // 머리 안내 줄은 걷었습니다(사용자 지침 2026-12-08)
+  if (!SEAT_VIEWS[view]) view = null;
+  let h = '<h2>' + (view ? SEAT_VIEWS[view] : '운 전 석') + '</h2>' +
+          (view ? '<div class="csnote">' + SEAT_VIEW_NOTE[view] + '</div>' : '');   // 머리 안내 줄은 걷었습니다(사용자 지침 2026-12-08)
 
   /* 읽던 데가 있으면 맨 위에 — 무슨 장의 몇 번째 장면인지 보여 줍니다
    * (사용자 지침 2026-09-03, saveSpotText 참고) */
@@ -14137,8 +14211,8 @@ function openChapterSelect(back) {
   /* 개요구축 판이 진행 중이면 이야기 이어하기를 잠급니다 — 판을 마치거나 포기해야 열립니다(사용자 지침 2026-12-08) */
   const olRun = !OUTLINE_LIVE ? outlineLoad() : OUTLINE;
   const 개요중 = !!(olRun && olRun.phase && olRun.phase !== "pick");
-  /* 이어하기 · 난이도 · 개요구축 — 한 줄에 셋(사용자 지침 2026-12-08 — 개요구축을 아래 무리에서 이 줄로 뺐습니다) */
-  h += '<div class="grid">' +
+  /* 이어하기 · 난이도 — 두 칸이 한 줄을 다 채웁니다(사용자 지침 2026-12-08). 운전석에서만 */
+  if (!view) h += '<div class="grid cstop">' +
            (개요중 ? '<div class="slot resumelock">' +
                          '<div class="lock">' + iconMini("자물쇠") + '이어하기</div>' +
                          '<div class="sub">개요구축을 마치거나 포기하면 열립니다.</div>' +
@@ -14156,7 +14230,6 @@ function openChapterSelect(back) {
                          '<div class="sub">마친 자리입니다 — 이어 갈 곳이 없습니다.</div>' +
                        '</div>' : '') +
            hardSlot +
-           outlineRowSlotHTML() +
          '</div>';
 
   /* 접히는 무리 하나. 눌러서 펴고 접습니다 — 펴 둔 자리는 CS_OPEN 이 기억합니다.
@@ -14184,6 +14257,8 @@ function openChapterSelect(back) {
     return { cls: " hardon" + (hardCleared(id) ? " harddone" : ""), open: open,
              sub: hardRule().name + ' — ' + (hardCleared(id) ? '클리어' : '진행 가능') };
   };
+  const needTag = (needs, miss) => !needs.length ? '' :
+    '<span class="csneed' + (miss.length ? ' miss' : '') + '">' + nameList(needs) + ' 편성 필요</span>';
   const chapSlot = (c, i, rich) => {
     const done  = S.cleared && S.cleared[c.id];
     let   open  = chapterUnlocked(i);
@@ -14195,19 +14270,16 @@ function openChapterSelect(back) {
              (open ? ' data-i="' + i + '"' : '') + '>' +
              slotStrip(open ? chapterBanner(c) : null) +
              '<div class="' + (open ? 'nm' : 'lock') + '">' + c.no + (c.title ? '　' + c.title : '') + '</div>' +
-             '<div class="sub">' + (hs ? hs.sub
-                                       : (open ? (done ? '클리어' : '진행 가능') : '잠김')) + '</div>' +
+             /* 상태(왼쪽) · 편성 필요(오른쪽)를 한 줄에 — 빠진 사람이 있으면 붉은 글씨만으로 알립니다(사용자 지침 2026-12-08) */
+             '<div class="sub csstatrow"><span>' + (hs ? hs.sub
+                                       : (open ? (done ? '클리어' : '진행 가능') : '잠김')) + '</span>' +
+               needTag(needs, miss) + '</div>' +
              (rich && chapPitch(c).length
                ? '<div class="csum">' +
                    chapPitch(c).map(x => '<span>' + x + '</span>').join('') +
                  '</div>'
                : '') +
              (c.note ? '<div class="sub">' + c.note + '</div>' : '') +
-             (needs.length
-               ? '<div class="sub"' + (miss.length ? ' style="color:var(--red)"' : '') + '>' +
-                   nameList(needs) + ' 편성 필요' +
-                   (miss.length ? '　— 지금은 빠져 있습니다' : '　— 확인됨') + '</div>'
-               : '') +
            '</div>';
   };
 
@@ -14231,16 +14303,12 @@ function openChapterSelect(back) {
              (open ? ' data-group="' + gid + '"' : '') + '>' +
              slotStrip(open ? m.banner : null) +
              '<div class="' + (open ? 'nm' : 'lock') + '">' + m.no + (m.title ? '　' + m.title : '') + '</div>' +
-             '<div class="sub">' + (hs ? hs.sub
+             '<div class="sub csstatrow"><span>' + (hs ? hs.sub
                                        : (open ? (done ? '클리어' : '진행 가능　·　' + n + ' / ' + parts.length + ' 부분')
-                                               : '잠김')) + '</div>' +
+                                               : '잠김')) + '</span>' +
+               (open ? needTag(needs, miss) : '') + '</div>' +
              (rich && chapPitch(m).length
                ? '<div class="csum">' + chapPitch(m).map(x => '<span>' + x + '</span>').join('') + '</div>'
-               : '') +
-             (open && needs.length
-               ? '<div class="sub"' + (miss.length ? ' style="color:var(--red)"' : '') + '>' +
-                   nameList(needs) + ' 편성 필요' +
-                   (miss.length ? '　— 지금은 빠져 있습니다' : '　— 확인됨') + '</div>'
                : '') +
            '</div>';
   };
@@ -14312,7 +14380,7 @@ function openChapterSelect(back) {
   if (!rec.length && 어비스 && mirrorUnlocked(어비스))
     rec = [slot(어비스, 'data-mirror="' + 어비스.key + '"')];
 
-  h += '<div class="csrec">' +
+  if (!view) h += '<div class="csrec">' +
          '<div class="csrechead">다음으로 추천</div>' +
          (rec.length
            ? '<div class="grid">' + rec.join('') + '</div>'
@@ -14329,41 +14397,95 @@ function openChapterSelect(back) {
    *  감춘 것이 있으면 그 수를 한 줄로 적어 둡니다 — 아무 말 없이 줄이 끊기면
    *  «여기가 끝인가» 로 읽힙니다. */
   const 한도 = chapterPeek();
-  const 보임 = c => chapterNo(c) <= 한도;
+  /* 열린 장은 한도 밖이어도 보입니다 — 「다음으로 추천」 에 서는 장이 제 화면에는 없던 것(2026-12-08) */
+  const 보임 = c => chapterNo(c) <= 한도 || chapterUnlocked(CHAPTERS.indexOf(c));
   const 감춘수 = list => list.filter(c => !보임(c)).length;
   /* 감춘 장이 있으면 목록 아래에 한 줄 — 「앞 장을 마칠 때마다 하나씩 열립니다」 만 남깁니다
    * (사용자 지침 2026-11-06 — 앞의 「아직 여섯 장이 더 있습니다 —」 는 걷음). 남은 수(n)는 이제 화면에 안 적습니다. */
   const 더있음 = n => n ? '<div class="csmore">앞 장을 마칠 때마다 하나씩 열립니다</div>' : '';
 
-  h += sec("main", "본편", "라슈 컴퍼니의 메인 여정을 따라가 보세요",
-           '<div class="grid">' +
-             CHAPTERS.map((c, i) => (isSide(c) || !보임(c)) ? "" : mainSlot(c, i)).join('') +
-           '</div>' + 더있음(감춘수(mainChapters())));
+  if (!view) {
+    /* ── 길 칸 — 누르면 그 묶음의 화면으로(사용자 지침 2026-12-08) ──
+     *  띠에는 그 묶음에서 «열려 있는» 것 가운데 가장 앞선 것의 그림을 겁니다. 하나도 안 열렸으면 잠긴 칸 */
+    const pathCard = (attr, title, note, banner, stat, lockText) =>
+      '<div class="slot cspath' + (lockText ? '' : ' on') + '"' + (lockText ? '' : ' ' + attr) + '>' +
+        slotStrip(lockText ? null : banner, title) +
+        (lockText ? '<div class="lock">' + lockText + '</div>'
+                  : '<div class="sub">' + note + '</div>' + (stat ? '<div class="sub csstat">' + stat + '</div>' : '')) +
+      '</div>';
+    const bannerOf = c => c.part ? groupMeta(c.part).banner : chapterBanner(c);
+    /* 띠 그림(사용자 지침 2026-12-08) — ① 지금 진행 중인 이야기(이어하기 기록이 그 묶음의 장에 서 있으면 그 장)
+     *  ② 없으면 열린 것 가운데 가장 최근(장 번호가 가장 큰) 이야기의 배경 */
+    const spotChap = (() => {
+      try {
+        const spot = JSON.parse(readSave() || "null");
+        if (!spot || spot.mirror || saveSpotDone(spot)) return null;
+        return CHAPTERS[spot.ch] || null;
+      } catch (e) { return null; }
+    })();
+    const latestOpen = side => {
+      let at = null;
+      CHAPTERS.forEach((c, i) => {
+        if (isSide(c) !== side || !chapterUnlocked(i) || !보임(c)) return;
+        if (!at || chapterNo(c) >= chapterNo(at)) at = c;
+      });
+      return at;
+    };
+    const storyPic = side => {
+      const c = (spotChap && isSide(spotChap) === side) ? spotChap : latestOpen(side);
+      return c ? bannerOf(c) : null;
+    };
+    const mainPic = storyPic(false) || bannerOf(CHAPTERS.find(c => !isSide(c)));
+    const sideOpen = latestOpen(true);
+    const sidePic = storyPic(true);
+    /* 줄마다 제목 줄을 달고 금을 그어 나눕니다 — 스토리 · 고난이도 컨텐츠(사용자 지침 2026-12-08) */
+    h += '<div class="cshead"><b>스토리</b><span>본편과 그 곁의 이야기</span></div>';
+    h += '<div class="grid csstory">' +
+           pathCard('data-view="main"', "본편", "라슈 컴퍼니의 메인 여정을 따라가 보세요", mainPic,
+                    '', null) +   // 클리어 수 줄은 걷음(사용자 지침 2026-12-08)
+           pathCard('data-view="side"', "외전",   // 띠 이름은 두 글자로(사용자 지침 2026-12-08). 들어간 화면 제목은 「그 밖의 이야기」 그대로
+                    "짧은 이야기", sidePic,
+                    '',
+                    sideOpen ? null : "본편 진행 후") +
+         '</div>';
+    /* 갈래 셋 — 거울 던전 · 거울굴절철도 · 개요구축 */
+    const modeCard = (key, title, note, list) => {
+      const open = list.filter(r => mirrorUnlocked(r));
+      const top = open[open.length - 1];
+      return pathCard('data-view="' + key + '"', title, note, top ? mirrorBG(top) : null,
+                      top ? '열림 ' + open.length + ' / ' + list.length : '',
+                      top ? null : (list[0] ? mirrorNeedShort(list[0]) : "잠김"));
+    };
+    const olGoing = 개요중;
+    const olOpen = outlineUnlocked() || olGoing;
+    const olNeed = (CHAPTERS.find(c => c.id === OUTLINE_RULE.needChapter) || {}).no || OUTLINE_RULE.needChapter;
+    const olPic = outlineArtSrc(outlineStageArt(olGoing ? olRun.stage : 1)) || OUTLINE_RULE.bg;
+    h += '<div class="cshead"><b>고난이도 컨텐츠</b></div>';
+    h += '<div class="grid csmodes">' +
+           modeCard("mirror", "거울 던전", "더 세져서 돌아온 것들과 겨뤄 보세요", mirrorOnly) +
+           (railOnly.length ? modeCard("rail", "거울굴절철도", "종점까지 내리 달리는 가장 긴 갈래", railOnly) : '') +
+           pathCard('data-outline="1"', outlineTitleHTML(), "빈 보관함으로 시작하는 가상 전투 공간", olPic,
+                    olGoing ? outlineStageName(olRun.stage) + ' · ' + (olRun.step + 1) + '번째' : '',   // 한 줄에 들어가게 짧게(2026-12-08)
+                    olOpen ? null : olNeed + " 클리어 후") +
+         '</div>';
+  } else if (view === "main") {
+    h += '<div class="grid">' +
+           CHAPTERS.map((c, i) => (isSide(c) || !보임(c)) ? "" : mainSlot(c, i)).join('') +
+         '</div>' + 더있음(감춘수(mainChapters()));
+  } else if (view === "side") {
+    h += '<div class="grid">' +
+           CHAPTERS.map((c, i) => (isSide(c) && 보임(c)) ? chapSlot(c, i) : "").join('') +
+         '</div>' + 더있음(감춘수(sideList));
+  } else if (view === "mirror") {
+    h += '<div class="grid">' + mirrorOnly.map(r => slot(r, 'data-mirror="' + r.key + '"', r.wide)).join('') + '</div>';
+  } else if (view === "rail") {
+    h += '<div class="grid">' + railOnly.map(r => slot(r, 'data-mirror="' + r.key + '"')).join('') + '</div>';
+  }
 
-  /* 곁가지 이야기 — 본편 아래에 따로 섭니다 */
-  if (sideList.length && sideList.some(보임))
-    h += sec("side", "그밖의 이야기", "본편 곁에서 벌어진 짧은 이야기들을 만나 보세요",
-             '<div class="grid">' +
-               CHAPTERS.map((c, i) => (isSide(c) && 보임(c)) ? chapSlot(c, i) : "").join('') +
-             '</div>' + 더있음(감춘수(sideList)));
+  if (!view || view === "mirror" || view === "rail") h += '<div style="margin:14px 0 0">' + enkBarHTML() + '</div>';
 
-  h += sec("mirror", "거울 던전", "더 세져서 돌아온 것들과 겨뤄 보세요",
-           '<div class="grid">' +
-             mirrorOnly.map(r => slot(r, 'data-mirror="' + r.key + '"', r.wide)).join('') +
-           '</div>');
-
-  /* 거울굴절철도 — 거울 아래 제 줄에 섭니다. 호선이 늘면 이 줄이 그대로 늘어납니다. */
-  if (railOnly.length)
-    h += sec("rail", "거울굴절철도", "종점까지 내리 달리는 가장 긴 갈래에 오르세요",
-             '<div class="grid">' +
-               railOnly.map(r => slot(r, 'data-mirror="' + r.key + '"')).join('') +
-             '</div>');
-
-  /* 개요구축 — 거울과 다른 갈래(사용자 지침 2026-12-07). 전용 보관함으로 하는 로그라이크 */
-
-  h += '<div style="margin:14px 0 0">' + enkBarHTML() + '</div>';
-
-  h += '<div class="modalfoot"><button id="csclose" class="ghost">닫기</button></div>';
+  h += '<div class="modalfoot">' + (view ? '<button id="csseat" class="ghost">운전석으로</button>' : '') +
+       '<button id="csclose" class="ghost">닫기</button></div>';
   $sheet.innerHTML = h;
 
   /* 무리 이름을 누르면 접혔다 펴집니다. 편 자리는 CS_OPEN 이 기억하므로,
@@ -14387,13 +14509,18 @@ function openChapterSelect(back) {
   if (hb) hb.onclick = () => {
     S.hard = !S.hard;
     saveVault();
-    openChapterSelect(back);          // 카드 꼴이 통째로 달라지므로 다시 그립니다
+    openChapterSelect(back, view);    // 카드 꼴이 통째로 달라지므로 다시 그립니다
   };
   const rs = $sheet.querySelector(".slot[data-resume]");
   if (rs) rs.onclick = () => { closeModal(); if (!load()) { glass(); say("기록이 손상되었다.", "todo"); } };
   $sheet.querySelectorAll(".slot[data-mirror]").forEach(el => {
-    el.onclick = () => { openMirrorGate(el.dataset.mirror, () => openChapterSelect(back)); };
+    el.onclick = () => { openMirrorGate(el.dataset.mirror, () => openChapterSelect(back, view)); };
   });
+  $sheet.querySelectorAll(".slot[data-view]").forEach(el => {
+    el.onclick = () => openChapterSelect(back, el.dataset.view);
+  });
+  const seat = document.getElementById("csseat");
+  if (seat) seat.onclick = () => openChapterSelect(back);
   $sheet.querySelectorAll(".slot[data-outline]").forEach(el => {
     el.onclick = () => openOutlinePrep(() => openChapterSelect(back));
   });
@@ -15387,6 +15514,14 @@ function mirrorFacts(rule) {
 }
 
 /* 아직 안 열린 갈래의 잠금 문구 — 화면과 startMirror 가 같은 말을 하도록 한 군데서 짓습니다 */
+/* 운전석 길 칸의 잠김 한 줄 — 칸이 좁아 「본편 4장을 마치면 열립니다」 가 두 줄로 접혔습니다(사용자 지침 2026-12-08).
+ * 장 하나 · 장 수로 여는 것만 줄이고, 나머지는 mirrorNeedText 그대로 */
+function mirrorNeedShort(rule) {
+  const r = rule || MIRROR_RULE;
+  if (!r.deep && r.needChapter) return mirrorNeedText(r).replace(/^본편 (.+)을 마치면 열립니다$/, "$1 클리어 후");
+  if (!r.deep && !r.needMirrorDone && r.needCleared) return r.needCleared + "장 클리어 후";
+  return mirrorNeedText(r);
+}
 function mirrorNeedText(rule) {
   const r = rule || MIRROR_RULE;
   if (r.deep) {
@@ -17185,7 +17320,7 @@ function openEternalRank(back, weekBack) {
   const head = (t, sub) => '<h3>영원 모드 주간 랭킹</h3>' +
     (sub && sub.length ? '<div class="bulletbox bright">' + sub.map(x => '<p>' + x + '</p>').join('') + '</div>' : '') + t;
   if (!Cloud.on()) {
-    $sheet.innerHTML = head('<div class="mgnote">콘첸트라트에 연결하면 랭킹을 보고, 영원 모드를 마친 판이 저절로 오릅니다. ' +
+    $sheet.innerHTML = head('<div class="mgnote rknote"><span>콘첸트라트에 연결하면 랭킹에 오릅니다.</span>' +
                             '<b>[기록] → [콘첸트라트 연결]</b></div>', rankPrizeLines()) +
       '<div class="modalfoot"><button id="rkback" class="ghost">돌아가기</button></div>';
     document.getElementById("rkback").onclick = () => { if (back) back(); else { closeModal(); render(); } };
@@ -17848,6 +17983,24 @@ function openRecord(back) {
         ).join('') +
         '</div>'
       : '') +
+    /* 개요구축 결과 카드 — 최근 세 판(사용자 지침 2026-12-08) */
+    ((S.outlineRecords || []).length
+      ? '<h3 style="margin:18px 0 4px">' + OUTLINE_RULE.name + ' 결과 카드</h3>' +
+        '<div class="hint">완주했든 멈췄든 최근 세 판까지 남습니다. 「보기」로 캡처용 화면을 다시 열거나, 「복사」로 글로 붙여 넣으세요.</div>' +
+        '<div class="grid one">' +
+        S.outlineRecords.map((r, i) =>
+          '<div class="slot" style="cursor:default">' +
+            '<div class="nm">' + outlineRecordHead(r) + '</div>' +
+            '<div class="sub">' + r.turns + '턴　·　' + outlineStageName(r.stage) + ' · ' + r.step + '번째 선택' +
+              '　·　' + mirrorRecordDateText(r.at) + '</div>' +
+            '<div style="margin-top:8px;display:flex;gap:8px">' +
+              '<button id="olrecview' + i + '" class="ghost">결과 카드 보기</button>' +
+              '<button id="olreccp' + i + '" class="ghost">복사</button>' +
+            '</div>' +
+          '</div>'
+        ).join('') +
+        '</div>'
+      : '') +
     '<h3 style="margin:18px 0 4px">콘첸트라트</h3>' +
     (Cloud.on()
       ? '<div class="hint"><b>' + Cloud.user() + '</b> 으로 연결돼 있습니다 · 마지막으로 맞춘 때 ' + cloudAtText() + '<br>' +
@@ -17893,6 +18046,12 @@ function openRecord(back) {
     if (cp) cp.onclick = () => copyText(mirrorRecordText(r), null, cp);
     const vw = document.getElementById("recview" + i);
     if (vw) vw.onclick = () => openMirrorResult(r);
+  });
+  (S.outlineRecords || []).forEach((r, i) => {
+    const cp = document.getElementById("olreccp" + i);
+    if (cp) cp.onclick = () => copyText(outlineRecordText(r), null, cp);
+    const vw = document.getElementById("olrecview" + i);
+    if (vw) vw.onclick = () => openOutlineResult(r, () => openRecord(back));
   });
 
   const kzon = document.getElementById("kzon");
@@ -20849,6 +21008,14 @@ function glass() {
     render();
     buttons([{ label: "…", cls: "primary", disabled: true }]);
     return openEternalRank(() => { closeModal(); glass(); }, 1);
+  }
+  /* 지난주 개요구축 랭킹 결과 — 영원 것 다음에 (사용자 지침 2026-12-08) */
+  if (!INSTALL_ASKING && S.olRankShow) {
+    S.olRankShow = "";
+    saveVault();
+    render();
+    buttons([{ label: "…", cls: "primary", disabled: true }]);
+    return openOutlineRank(() => { closeModal(); glass(); }, 1);
   }
   /* 오늘 출석을 아직 안 받았으면 출석 창을 띄웁니다 — 알림이 있으면 알림을 닫은 뒤에 */
   if (!INSTALL_ASKING && rewardAutoDue()) {
@@ -24427,40 +24594,109 @@ function openOutlinePrep(back) {
   const run = outlineLoad();
   const going = run && run.phase && run.phase !== "pick";
   const R = OUTLINE_RULE;
+  /* 진행 중인 판이 없으면 이 창에서 바로 시작 인격 · 기프트를 고릅니다(사용자 지침 2026-12-08).
+   * 굴린 셋은 판(phase "pick")에 적혀 고정 — 창을 닫았다 열어도 같은 셋입니다 */
+  const pr = going ? null : outlinePickRunEnsure(run);
+  let chosen = null, gift = null;
   $sheet.innerHTML =
     '<h2>' + outlineTitleHTML() + '</h2>' +
-    slotStrip(R.bg, R.sub) +
-    '<div class="hintbox olprep" style="margin-top:12px"><ul class="hintlist">' +
-      '<li><b>전용 보관함</b> — 판마다 빈 보관함을 새로 만듭니다. 동기화는 모두 0단계, 지원 작성위원은 없습니다. ' +
-        '판에서 얻은 것은 이 판 안에서만 씁니다.</li>' +
-      '<li><b>시작</b> — 무작위 ' + stars(R.startStar) + ' 작성위원 인격 ' + R.startPick + '개 가운데 하나, ' +
-        stars(R.startGiftStar || 1) + ' E.G.O 기프트 3개 가운데 하나를 얻고 시작합니다.</li>' +
-      '<li><b>길</b> — 카드 셋 가운데 하나를 고르며 나아갑니다. 전투 · 정예 전투 · 휴식 · 이벤트, ' +
-        '그리고 선택지 다섯을 마친 뒤부터는 도상 보스가 섭니다. ' + R.bossMust + '번째 선택에서는 반드시 보스와 싸웁니다.</li>' +
-      '<li><b>첨삭이 통하지 않습니다.</b> 쓰러진 사람은 휴식에서만 일어납니다. 세울 사람이 없으면 그 판은 끝납니다.</li>' +
-      '<li><b>E.G.O 기프트</b>는 편성하지 않습니다 — 가진 것이 모두 듭니다. 화석 기프트와 ★★★★ 기프트는 하나씩만 가질 수 있습니다.</li>' +
-      '<li>' + outlineStageName(1) + '부터 ' + outlineStageName(R.stages) + '까지, 도상 보스를 넘길 때마다 편성을 한 번 손볼 수 있습니다.</li>' +
-    '</ul></div>' +
-    (going ? '<div class="hint">진행 중인 판이 있습니다 — ' + outlineStageName(run.stage) + ' · ' + (run.step + 1) + '번째 선택.</div>' : '') +
+    /* 띠 — 개요구축 도상 그림(진행 중이면 그 도상, 아니면 제1도상). 그림이 없으면 빌린 배경(2026-12-08) */
+    slotStrip(outlineArtSrc(outlineStageArt(going ? run.stage : 1)) || R.bg, R.sub) +
+    /* 개략 설명(사용자 지침 2026-12-08 — 글은 사용자). 규칙 하나하나는 튜토리얼 «개요구축» 으로 옮겼습니다 */
+    (R.about ? '<div class="olabout">' + R.about +
+      /* 어떻게 굴러가나 — 세 줄(사용자 지침 2026-12-08). 자세한 규칙은 튜토리얼 «개요구축» */
+      '<ul class="olflow">' + [
+        ["작성위원회 명부", '빈 보관함에서 ' + iconMini("인격 선택권") + '인격 하나와 ' + iconMini("E.G.O 기프트 선택권") + 'E.G.O 기프트 하나를 골라 시작합니다.'],
+        ["개요구축 - 나침반", '' + ["개요구축 - 전투", "개요구축 - 정예", "개요구축 - 휴식", "개요구축 - 이벤트"].map(iconMini).join('') +
+           ' 카드 셋 가운데 하나를 고르며 내려가고, 도상 보스를 넘기면 다음 도상으로 갑니다.'],
+        ["황금교본", outlineStageName(R.stages) + '까지 내려가면 완주합니다. 쓰러진 사람은 ' + iconMini("개요구축 - 휴식") + '휴식에서만 일어납니다.']
+      ].map(x => '<li>' + iconMini(x[0]) + '<span>' + x[1] + '</span></li>').join('') + '</ul>' +
+    '</div>' : '') +   // 글이 없거나 옛 data 파일이 남아 있으면 칸째 뺍니다
+    (going ? outlinePrepSummaryHTML(run) : outlinePrepPickHTML(pr)) +
+    /* 주간 랭킹(사용자 지침 2026-12-08) — 영원 모드 칸과 같은 꼴 */
+    '<div style="height:12px"></div>' +
+    /* 주간 랭킹 칸 — 두 줄로 짧게(사용자 지침 2026-12-08). 자세한 것(상품 · 결과 카드)은 눌러 들어간 화면이 말합니다 */
+    '<div class="grid one" data-tut="ol-rank"><div class="slot hasic olrankslot" id="olrank">' + iconHTML("보상") + '<div>' +
+      '<div class="nm">주간 랭킹</div>' +
+      '<div class="sub">' + outlineStageName(R.stages) + '까지 <b>가장 적은 턴</b>으로 완주</div>' +
+      '<div class="sub">월요일 0시에 새로 셉니다</div>' +
+      (Cloud.on() ? '' : '<div class="sub olrkneed">' + iconMini("자물쇠") + '[기록] → [콘첸트라트 연결] 후 참여</div>') +
+    '</div></div></div>' +
     '<div class="modalfoot">' +
       (going ? '<button id="olgo" class="primary">이어하기</button><button id="olquit" class="ghost">포기하기</button>'
-             : '<button id="olgo" class="primary">돌입</button>') +
+             : '<button id="olgo" disabled>돌입</button>') +
       '<button id="olback" class="ghost">돌아가기</button>' +
     '</div>';
-  document.getElementById("olgo").onclick = () => { going ? outlineResume() : outlineStart(); };
+  const goBtn = document.getElementById("olgo");
+  const ready = () => !!chosen && (!!gift || !(pr && pr.giftChoices && pr.giftChoices.length));
+  goBtn.onclick = () => {
+    if (going) return outlineResume();
+    if (!ready()) return;
+    OUTLINE = outlineLoad() || pr;
+    outlineBegin(chosen, gift);
+  };
+  /* 고르면 그 자리에서 표시만 바꿉니다(창 전체를 다시 그리면 스크롤이 튑니다) */
+  const mark = (attr, val) => $sheet.querySelectorAll("[" + attr + "]").forEach(el =>
+    el.classList.toggle("sel", el.getAttribute(attr) === val));
+  const syncGo = () => { const ok = ready(); goBtn.disabled = !ok; goBtn.classList.toggle("primary", ok); };
+  $sheet.querySelectorAll("[data-olpick]").forEach(el => { el.onclick = () => { chosen = el.dataset.olpick; mark("data-olpick", chosen); syncGo(); }; });
+  $sheet.querySelectorAll("[data-olgift]").forEach(el => { el.onclick = () => { gift = el.dataset.olgift; mark("data-olgift", gift); syncGo(); }; });
+  const reroll = document.getElementById("olreroll");
+  if (reroll) reroll.onclick = () => {
+    if (going || outlineRerollLeft() <= 0) return;
+    const day = enkDayKey(Date.now());
+    S.olReroll = { day: day, n: ((S.olReroll && S.olReroll.day === day) ? S.olReroll.n || 0 : 0) + 1 };
+    saveVault();
+    outlinePickRunEnsure(null);          // 새 셋을 굴려 판에 적습니다
+    const y = $modal.scrollTop;
+    openOutlinePrep(back);
+    $modal.scrollTop = y;                // 고르던 자리 그대로
+  };
   const quit = document.getElementById("olquit");
   if (quit) quit.onclick = () => {
-    $sheet.querySelector(".modalfoot").innerHTML =
-      '<span class="hint" style="margin-right:auto">이 판을 버립니다. 되돌릴 수 없습니다.</span>' +
+    /* 경고 글은 단추 줄 «바로 아래» 에 제 줄로 — 단추 옆에 끼우면 좁은 화면에서 글이 몇 줄로 접혔습니다(사용자 보고 2026-12-08) */
+    const foot = $sheet.querySelector(".modalfoot");
+    foot.insertAdjacentHTML("afterend",
+      '<div class="hint olquitwarn">이 판을 버립니다. 되돌릴 수 없습니다.</div>');
+    foot.innerHTML =
       '<button id="olquit2" class="primary">포기하기</button><button id="olkeep" class="ghost">돌아가기</button>';
     document.getElementById("olquit2").onclick = () => { outlineClear(); openOutlinePrep(back); };
     document.getElementById("olkeep").onclick = () => openOutlinePrep(back);
   };
   document.getElementById("olback").onclick = () => { if (back) back(); else closeModal(); };
+  document.getElementById("olrank").onclick = () => openOutlineRank(() => openOutlinePrep(back));
+  tutorOnce("outline");    /* 개요구축 준비 창에 처음 들어왔을 때 한 번 */
 }
 
+/* ── 튜토리얼 «개요구축» (사용자 지침 2026-12-08 — 준비 창의 규칙 칸을 이리로 옮김) ──
+ *  data/tutorial.js 가 아니라 여기 두는 것은 OUTLINE_RULE 의 수(성급 · 보스 차례)를 글에 쓰기 때문입니다 */
+TUTORIALS.push({
+  id:    "outline",
+  name:  OUTLINE_RULE.name,
+  where: OUTLINE_RULE.name + " 준비 창에 처음 들어왔을 때",
+  steps: [
+    { text: "여기가 «" + OUTLINE_RULE.name + "» 입니다. 판마다 빈 «전용 보관함» 을 새로 만듭니다 — " +
+            "동기화는 모두 0단계, 지원 작성위원은 없고, 판에서 얻은 것은 그 판 안에서만 씁니다." },
+    { at: { sel: "[data-tut='ol-pick']" },
+      text: "무작위 " + stars(OUTLINE_RULE.startStar) + " 인격 " + OUTLINE_RULE.startPick + "개 가운데 하나, " +
+            stars(OUTLINE_RULE.startGiftStar || 1) + " E.G.O 기프트 3개 가운데 하나를 골라 시작합니다. 굴린 셋은 바뀌지 않습니다." },
+    { text: "길 — 카드 셋 가운데 하나를 고르며 나아갑니다. 전투 · 정예 전투 · 휴식 · 이벤트가 섞여 섭니다. " +
+            OUTLINE_RULE.bossFrom + "번째 선택부터 도상 보스가 끼고, " + OUTLINE_RULE.bossMust + "번째 선택에서는 반드시 보스와 싸웁니다." },
+    { text: "첨삭이 통하지 않습니다. 쓰러진 사람은 휴식에서만 일어나고, 세울 사람이 없으면 그 판은 끝납니다." },
+    { text: "E.G.O 기프트는 편성하지 않습니다 — 가진 것이 모두 듭니다. 화석 기프트와 ★★★★ 기프트는 하나씩만 가질 수 있습니다. " +
+            "도상 보스를 넘길 때마다 편성을 한 번 손볼 수 있습니다." },
+    { at: { sel: "[data-tut='ol-rank']" },
+      text: "제" + OUTLINE_RULE.stages + "도상까지 가장 적은 턴으로 완주한 판이 주간 랭킹에 오릅니다. 월요일 0시에 새로 셉니다." }
+  ]
+});
+
 /* ── 시작 — 빈 보관함 준비 → 기본 편성(2성 셋 중 하나) ── */
-function outlineStart() {
+/* 고를 판 — 시작 인격 셋 · 기프트 셋을 굴려 적어 둡니다. 이미 고를 판이 있으면 그것을 그대로 */
+function outlinePickRunEnsure(run) {
+  if (run && run.phase === "pick" && run.choices && run.choices.length) {
+    if (!run.giftChoices) { run.giftChoices = outlineStartGifts(); try { Store.set(OUTLINE_KEY, JSON.stringify(run)); } catch (e) {} }
+    return run;
+  }
   const R = OUTLINE_RULE;
   const whos = Object.keys(SINNERS).filter(w => SINNERS[w].ids.some(i => i.star === R.startStar && !i.todo));
   const picks = [];
@@ -24469,10 +24705,76 @@ function outlineStart() {
     const ids = SINNERS[w].ids.filter(i => i.star === R.startStar && !i.todo);
     picks.push(idKey(w, ids[rnd(ids.length)]));
   }
-  OUTLINE = { ver: 1, at: Date.now(), phase: "pick", choices: picks, giftChoices: outlineStartGifts(), stage: 1, step: 0,
-              gate: null, node: null, reward: null, store: null, path: [], lastParty: null };
-  outlineSave();
+  const pr = { ver: 1, at: Date.now(), phase: "pick", choices: picks, giftChoices: outlineStartGifts(), stage: 1, step: 0,
+               gate: null, node: null, reward: null, store: null, path: [], lastParty: null };
+  try { Store.set(OUTLINE_KEY, JSON.stringify(pr)); } catch (e) {}
+  return pr;
+}
+function outlineStart() {
+  OUTLINE = outlinePickRunEnsure(outlineLoad());
   openOutlineStarter();
+}
+/* 돌입 준비 창 — 고르기 칸(인격 셋 · 기프트 셋) */
+function outlinePrepPickHTML(pr) {
+  if (!pr) return '';
+  let h = '<div class="mghead">' + iconMini("인격 선택권") + '함께 시작할 작성위원</div><div class="grid three olpickgrid" data-tut="ol-pick">';
+  pr.choices.forEach(key => {
+    const k = parseKey(key), id = idByKey(key), sn = SINNERS[k.who];
+    if (!id || !sn) return;
+    const st = Object.assign({}, STAR_BASE[id.star] || {}, id);
+    h += '<div class="slot hasic idcard" data-olpick="' + key + '">' +
+           iconHTML(memberIconName(k.who)) + '<div>' +
+           '<div class="nm">' + sn.name + '</div>' +
+           '<div class="sub"><span class="star">' + stars(id.star) + '</span> ' + id.title + '</div>' +
+           '<div class="sub">공 ' + st.atk + '　방 ' + st.def + '　체 ' + st.hp + '</div>' +
+         '</div>' + atkTypeIconHTML(id.atkType || sn.atkType || null) + '</div>';
+  });
+  h += '</div>';
+  if (pr.giftChoices && pr.giftChoices.length) {
+    h += '<div class="mghead">' + iconMini("E.G.O 기프트 선택권") + '가져갈 E.G.O 기프트</div><div class="grid three olpickgrid">';
+    pr.giftChoices.forEach(nm => {
+      const g = giftById(nm);
+      if (!g) return;
+      h += '<div class="slot hasic" data-olgift="' + g.name + '">' + giftIconHTML(g) + '<div>' +
+             '<div class="nm"><span class="star">' + stars(g.star) + '</span> ' + g.name + '</div>' +
+             '<div class="sub">' + g.desc + '</div></div></div>';
+    });
+    h += '</div>';
+  }
+  const left = outlineRerollLeft(), per = OUTLINE_RULE.rerollPerDay || 0;
+  return h + '<div class="olpickfoot"><span class="hint">둘을 고르면 돌입할 수 있습니다.</span>' +
+    (per ? '<button id="olreroll" class="ghost"' + (left > 0 ? '' : ' disabled') + ' title="오늘 ' + left + '번 남음">' +
+             iconMini("개요구축 - 나침반") + '다시 선택</button>' : '') +
+  '</div>';
+}
+/* 오늘 남은 [다시 뽑기] — 날이 바뀌면 다시 가득 */
+function outlineRerollLeft() {
+  const per = OUTLINE_RULE.rerollPerDay || 0;
+  const r = S.olReroll;
+  return (r && r.day === enkDayKey(Date.now())) ? Math.max(0, per - (r.n || 0)) : per;
+}
+/* 돌입 준비 창 — 진행 중인 판 요약. 컴퓨터에서는 한 줄에 박스 셋, 휴대폰에서는 박스 하나(CSS .olsum) */
+function outlinePrepSummaryHTML(run) {
+  const st = (OUTLINE_LIVE ? S : run.store) || {};
+  const party = (st.party || []).filter(Boolean);
+  const fallen = ((st.rail4 && st.rail4.fallen) || []);
+  const gifts = Object.keys(st.giftsOwned || {}).filter(k => st.giftsOwned[k]).map(giftById).filter(Boolean);
+  const idsN = Object.keys(st.owned || {}).filter(k => st.owned[k] && idByKey(k)).length;
+  const box = (ic, head, body) => '<div class="olsumbox">' +
+    '<div class="olsumhead">' + iconMini(ic) + '<b>' + head + '</b></div>' + body + '</div>';
+  return '<div class="mghead">진행 중인 판</div><div class="olsum">' +
+    box("개요구축 - 나침반", "진행",
+      '<div class="olsumbig">' + outlineStageName(run.stage) + ' · ' + (run.step + 1) + '번째 선택</div>' +
+      '<div class="sub">' + (st.mirrorRunTurns || 0) + '턴째' + (fallen.length ? ' · 쓰러짐 ' + fallen.length + '명' : '') + '</div>') +
+    box("작성위원회 명부", "편성",
+      '<div class="olsumicons">' + (party.length ? party.map(w =>
+        '<span class="olsumwho' + (fallen.indexOf(w) >= 0 ? ' down' : '') + '">' + iconMini(memberIconName(w)) +
+          ((SINNERS[w] && SINNERS[w].name) || w) + '</span>').join('') : '<span class="sub">비어 있음</span>') + '</div>' +
+      '<div class="sub">모은 인격 ' + idsN + '개</div>') +
+    box("E.G.O 기프트 선택권", "기프트 " + gifts.length,
+      '<div class="olsumicons">' + (gifts.length ? gifts.map(g =>
+        '<span title="' + g.name + '">' + iconMini(g.name) + '</span>').join('') : '<span class="sub">없음</span>') + '</div>') +
+  '</div>';
 }
 /* 시작 기프트 — 이 성급의 E.G.O 기프트 셋(사용자 지침 2026-12-08). 굴린 셋은 고정 */
 function outlineStartGifts() {
@@ -24566,6 +24868,40 @@ function outlineResume() {
   if (OUTLINE.phase === "stageParty") return outlineStageParty();
   outlineGate();
 }
+/* 배경 — 개요구축용 그림(art 이름 → assets/scene/<이름>.jpg)이 있으면 그것, 없으면 빌린 배경(사용자 지침 2026-12-08).
+ *  그림 파일이 생겼는지는 불러 봐서 압니다. 처음 한 번은 빌린 배경을 먼저 깔고, 그림이 닿으면 그 자리에서 바꿉니다
+ *  (setBackdrop 을 다시 부르면 초상 · 적 그림이 걷히니 CUR_BG 만 바꾸고 renderStage). 한 번 알아낸 것은 OUTLINE_ART 에.
+ *  names 는 앞의 것부터 — 휴식은 [휴식 그림, 도상 그림] 처럼. */
+const OUTLINE_ART = {};        // src → true(있음) · false(없음) · "wait"(불러 보는 중)
+let OUTLINE_ART_WANT = null;   // 마지막으로 부탁한 배경 — 늦게 닿은 그림이 다른 장면을 덮지 않게
+function outlineArtSrc(name) { return name ? "assets/scene/" + name + ".jpg" : null; }
+function outlineBackdrop(names, fallback, placeName) {
+  const want = { srcs: (names || []).map(outlineArtSrc).filter(Boolean), fallback: fallback };
+  const best = w => w.srcs.find(s => OUTLINE_ART[s] === true) || w.fallback;
+  OUTLINE_ART_WANT = want;
+  setBackdrop(best(want), placeName);
+  want.srcs.forEach(src => {
+    if (OUTLINE_ART[src] !== undefined) return;
+    OUTLINE_ART[src] = "wait";
+    const im = new Image();
+    im.onload = () => {
+      OUTLINE_ART[src] = true;
+      const w = OUTLINE_ART_WANT;   // 지금 깔려 있어야 할 배경 — 그 사이 장면이 바뀌었으면 그쪽 기준으로
+      if (!w || !outlineOn() || CUR_BG !== w.fallback && w.srcs.indexOf(CUR_BG) < 0) return;
+      const b = best(w);
+      if (b !== CUR_BG) { CUR_BG = b; renderStage(); }
+    };
+    im.onerror = () => { OUTLINE_ART[src] = false; };
+    im.src = src;
+  });
+}
+function outlineStageArt(stage) {
+  const list = OUTLINE_RULE.stageArt || [];
+  return list.length ? list[Math.min((stage || (OUTLINE && OUTLINE.stage) || 1), list.length) - 1] : null;
+}
+function outlineStageBackdrop(placeName) { outlineBackdrop([outlineStageArt()], OUTLINE_RULE.bg, placeName); }
+function outlinePlaceBackdrop(P) { outlineBackdrop([P.art], P.bg, P.name); }
+
 /* 무대 — 판을 여는 자리마다 */
 function outlineScreen() {
   MIRROR = { id: "outline", no: OUTLINE_RULE.name, title: "", subtitle: OUTLINE_RULE.sub, scenes: [] };
@@ -24579,7 +24915,7 @@ function outlineScreen() {
   clearLog();
   $log.classList.remove("recalling");
   showCard(null);
-  setBackdrop(OUTLINE_RULE.bg, OUTLINE_RULE.name);
+  outlineStageBackdrop(OUTLINE_RULE.name);
   render();
 }
 
@@ -24619,7 +24955,7 @@ function outlineGate() {
   OUTLINE.node = null;
   outlineSave();
   saveVault();
-  setBackdrop(OUTLINE_RULE.bg, null);
+  outlineStageBackdrop(null);
   CUR_WX = null;
   S.waiting = true;
   divider();
@@ -24743,6 +25079,7 @@ function outlineRest(kind) {
     if (at != null) S.party[at] = w;
   });
   Object.keys(SINNERS).forEach(w => { if (outlineHas(w)) S.hp[w] = maxHp(w); });
+  outlineBackdrop([OUTLINE_RULE.restArt, outlineStageArt()], OUTLINE_RULE.bg, null);   // 휴식 그림 → 없으면 도상 배경(길로 나서면 outlineGate 가 도상 배경으로)
   divider();
   say("▶ " + OUTLINE_RULE.kinds[kind].name, "place");
   say(kind === "event" ? OUTLINE_RULE.eventText : OUTLINE_RULE.restText, "n");
@@ -24795,7 +25132,7 @@ function outlineEventEnter() {
   const P = outlinePlace();
   clearLog();
   dropSpeaker();
-  setBackdrop(P.bg, P.name);
+  outlinePlaceBackdrop(P);
   S.waiting = true;
   say("▶ " + P.name, "place");
   say(P.text, "n");
@@ -24806,7 +25143,7 @@ function outlineEventEnter() {
 function outlineEventExit() {
   $log.querySelectorAll(".olevent").forEach(el => el.parentNode.removeChild(el));
   dropSpeaker();
-  setBackdrop(OUTLINE_RULE.bg, null);
+  outlineStageBackdrop(null);
   S.waiting = false;
   outlineStepDone();
 }
@@ -25115,7 +25452,7 @@ function outlineTakeFossil(name, done) {
   S.giftsOwned[g.name] = true;
   rail4ClampHp();
   outlineEventMark();
-  starFlash(g.star, g.desc || null, () => {
+  starFlash(g.star, flavorLine(g), () => {
     sayGainCards([gainCard(g.name, g.name, stars(g.star) + " E.G.O 기프트", g.star)], "E.G.O 기프트 획득");
     if (old.length) say("「" + old.join("」 · 「") + "」 을(를) 내려놓았다.", "sys");
     done();
@@ -25126,7 +25463,7 @@ function outlineTakeFossil(name, done) {
 function outlineEventFight() {
   const ev = OUTLINE.node.ev, P = outlinePlace(), c = P.choices[ev.fight.choice] || {};
   const id = "__outline_0";
-  setBackdrop(P.bg, P.name);
+  outlinePlaceBackdrop(P);
   mirrorFoeCopy(id, ev.fight.src, OUTLINE_MIRROR, 1, 1, outlineStageRow(OUTLINE_RULE.steps)[c.ladder || "elite"]);
   OUTLINE.lastParty = outlinePartySnap();
   outlineSave();
@@ -25171,7 +25508,7 @@ SCENE_EXT.outlineEventWin = function () {
     if (i >= got.length) return outlineEventExit();
     const g = giftById(got[i].name), v = giftView(g);
     if (got[i].up) return flashFx(giftLabel(v), v.flavor && v.flavor !== "TODO" ? v.flavor : null, () => step(i + 1), "red", "giftUp");
-    starFlash(g.star, g.desc || null, () => step(i + 1));
+    starFlash(g.star, flavorLine(g), () => step(i + 1));
   };
   step(0);
 };
@@ -25314,7 +25651,7 @@ function outlineReward() {
   SCENES = [];
   S.sc = 0;
   S.waiting = true;
-  setBackdrop(OUTLINE_RULE.bg, null);
+  outlineStageBackdrop(null);
   /* 나침반 — 보상 화면마다 하나(이어하기로 다시 열어도 한 번만) */
   if (!rw.compassGiven) {
     rw.compassGiven = true;
@@ -25542,7 +25879,7 @@ function outlineTakeGift(name) {
     sayGainCards([gainCard(g.name, g.name, stars(g.star) + " E.G.O 기프트", g.star)], "E.G.O 기프트 획득");
     outlineRewardDone();
   };
-  if (g.star >= 3) return starFlash(3, g.desc || null, after);   // 기프트 배정과 같은 연출
+  if (g.star >= 3) return starFlash(g.star, flavorLine(g), after);   // 기프트 배정과 같은 연출
   after();
 }
 function outlineTakeGiftUp(name) {
@@ -25596,7 +25933,7 @@ function outlineTakeAdvGo(aid, out, done) {
     else say(withJosa(titleName(a), "을") + " 교육위원으로 세웠다.", "sys");
     (done || outlineRewardDone)();
   };
-  if (a.star >= 3) return starFlash(3, titleName(a), after);   // 교육위원 배정과 같은 연출
+  if (a.star >= 3) return starFlash(a.star, flavorLine(a), after);   // 교육위원 배정과 같은 연출
   after();
 }
 function outlineRewardDone() {
@@ -25660,7 +25997,10 @@ function outlineEnd(won) {
   outlineSwapOut();
   outlineClear();
   try { Store.set(OUTLINE_LAST_KEY, JSON.stringify(rec)); } catch (e) {}
+  pushOutlineRecord(rec);   // 진짜 보관함 쪽에 — 최근 세 판(기록 창 · 내보내기 파일)
   saveVault();
+  /* 완주한 판은 주간 랭킹에도(사용자 지침 2026-12-08) — 연결이 없거나 닿지 않으면 남겨 두었다가 다음에 */
+  if (rec.won) Cloud.olRankPut(rec).catch(() => {});
   S.waiting = true;
   divider();
   say(won ? OUTLINE_RULE.name + " — " + outlineStageName(rec.stage) + "까지 모두 넘겼다." :
@@ -25668,7 +26008,8 @@ function outlineEnd(won) {
   render();
   buttons([{ label: "결과 카드", cls: "primary", key: "p", fn: () => openOutlineResult(rec) }]);
 }
-function openOutlineResult(rec, back) {
+/* who — 랭킹에서 연 남의 카드면 그 사람 이름(이미 이스케이프된 글). back 이 있으면 [돌아가기] */
+function openOutlineResult(rec, back, who) {
   $modal.classList.add("on");
   const empty = '<div class="slot ro"><div class="lock">비어 있음</div></div>';
   const cell = (ic, nm, sub, star) => '<div class="slot ro' + (ic ? ' hasic' : '') + '">' +
@@ -25692,6 +26033,7 @@ function openOutlineResult(rec, back) {
   }
   $sheet.innerHTML =
     '<div class="mrcard">' +
+      (who ? '<div class="nm" style="font-size:17px;margin-bottom:6px">' + who + '</div>' : '') +
       '<div class="mrclear">' + OUTLINE_RULE.name + (rec.won ? ' 완주' : ' — ' + outlineStageName(rec.stage) + '에서 멈춤') + '</div>' +
       '<div class="mrstats"><b class="mrturn">' + rec.turns + '턴</b>' +
         '<span class="mrcyc">' + outlineStageName(rec.stage) + ' · ' + rec.step + '번째 선택</span>' +
@@ -25708,6 +26050,142 @@ function openOutlineResult(rec, back) {
     '<div class="modalfoot" style="justify-content:flex-end">' +
       '<button id="olExit" class="primary">' + (back ? '돌아가기' : '유리창으로 나가기') + '</button></div>';
   document.getElementById("olExit").onclick = () => { if (back) return back(); closeModal(); glass(); };
+}
+
+/* ── 개요구축 결과 카드 — 보관함에 최근 세 판 (사용자 지침 2026-12-08) ──
+ *  거울 던전의 mirrorRecords 와 같은 쓰임 — [기록] 창에서 다시 보고 복사하며, 내보내기 파일(vault.js)에도 담깁니다.
+ *  예전 판에서 남은 «마지막 판» 하나(OUTLINE_LAST_KEY)가 있으면 처음 한 번 그것으로 채웁니다. */
+function outlineRecordsSeed(v) {
+  if (v && Array.isArray(v.outlineRecords)) return v.outlineRecords.slice(0, 3);
+  try { const r = JSON.parse(Store.get(OUTLINE_LAST_KEY) || "null"); return r && r.at ? [r] : []; } catch (e) { return []; }
+}
+function pushOutlineRecord(rec) {
+  if (!S.outlineRecords) S.outlineRecords = [];
+  S.outlineRecords.unshift(rec);
+  S.outlineRecords = S.outlineRecords.slice(0, 3);
+}
+function outlineRecordHead(r) {
+  return OUTLINE_RULE.name + (r.won ? " 완주" : " — " + outlineStageName(r.stage) + "에서 멈춤");
+}
+/* 복사용 글 — 결과 카드를 글로 */
+function outlineRecordText(r) {
+  const party = (r.party || []).filter(Boolean).map(w => w.name + (w.title ? " 「" + w.title + "」" : "")).join(" · ") || "없음";
+  return [
+    "[라슈 컴퍼니] " + outlineRecordHead(r) + " — " + r.turns + "턴",
+    outlineStageName(r.stage) + " · " + r.step + "번째 선택 · 쓰러진 사람 " + (r.fallen || 0) + "명",
+    "편성: " + party,
+    "모은 인격 " + (r.ids || []).length + "종 · E.G.O 기프트 " + (r.gifts || []).length + "개",
+    "E.G.O 기프트: " + ((r.gifts || []).map(g => g.name).join(" · ") || "없음"),
+    "교육위원: " + ((r.advisors || []).map(a => titleName(a)).join(" · ") || "없음"),
+    "시너지: " + ((r.synergies || []).join(" · ") || "없음"),
+    "v" + r.ver + " · " + mirrorRecordDateText(r.at)
+  ].join("\n");
+}
+
+/* ── 개요구축 주간 랭킹 (사용자 지침 2026-12-08) ─────────────
+ *  마지막 도상까지 완주한 판을 «적은 턴» 순으로. 콘첸트라트(outlineRankPut · outlineRankList)에 오르고,
+ *  줄을 누르면 그 사람의 결과 카드(openOutlineResult)가 뜹니다. 상품은 OUTLINE_RULE.prize — 영원 것(rankPrizeCheck)과 같은 결. */
+async function olRankPrizeCheck() {
+  if (!Cloud.on() || !S || vaultLocked() || !OUTLINE_RULE.prize) return;
+  const r = await Cloud.olRankList(1);
+  const week = r && r.week;
+  if (!week || !(week > (S.olRankPrizeWeek || ""))) return;
+  const me = (r.rows || []).find(x => x.me);
+  const prize = me && OUTLINE_RULE.prize[(+me.rank || 0) - 1];
+  S.olRankPrizeWeek = week;
+  if ((r.rows || []).length) S.olRankShow = week;
+  if (prize) {
+    const got = giveApply(prize);
+    S.olRankNote = { week, rank: +me.rank, turns: +me.turns || 0, give: got.slice() };
+  }
+  if (me && +me.rank >= 1 && +me.rank <= 3) checkAchievements(null, "rankTop3");
+  saveVault();
+  Cloud.push().catch(() => {});
+  if ((prize || S.olRankShow) && AT_GLASS && !$modal.classList.contains("on") && !S.battle) glass();
+}
+function olRankPrizeLines() {
+  const P = OUTLINE_RULE.prize || [];
+  if (!P.length) return [];
+  return ['<b>주간 상품</b> — 지난주 <b>1~' + P.length + '등</b>에게<br>새 주에 처음 켤 때 <b>보관함 정리</b> 창으로 한 번 드립니다.']
+    .concat(P.map((g, i) => '<span class="rkpz"><b>' + (i + 1) + '등</b><span>' +
+      Object.keys(g).map(k => mailGiveText({ give: { [k]: g[k] } })).join('<br>') + '</span></span>'));
+}
+/* 남이 올린 개요구축 결과 카드 — 아는 칸만 골라 글자를 모두 이스케이프해 다시 짓습니다(rankCardClean 과 같은 결) */
+function outlineCardClean(raw) {
+  let c = null;
+  try { c = typeof raw === "string" ? JSON.parse(raw) : raw; } catch (e) { c = null; }
+  if (!c || typeof c !== "object") return null;
+  const E = rankEsc, N = v => (isFinite(+v) ? Math.max(0, Math.floor(+v)) : 0);
+  const arr = (a, n) => (Array.isArray(a) ? a.slice(0, n) : []);
+  const obj = x => x && typeof x === "object";
+  return {
+    at: N(c.at), ver: E(c.ver).slice(0, 20), won: !!c.won,
+    stage: Math.min(N(c.stage) || 1, 99), step: N(c.step), stages: N(c.stages), turns: N(c.turns), fallen: N(c.fallen),
+    party: arr(c.party, 3).map(p => obj(p) ? { name: E(p.name), title: E(p.title), star: N(p.star) || null, sync: N(p.sync), ic: E(p.ic) } : null),
+    ids: arr(c.ids, 80).filter(obj).map(x => ({ name: E(x.name), title: E(x.title), star: N(x.star), ic: E(x.ic) })),
+    gifts: arr(c.gifts, 60).filter(obj).map(g => ({ name: E(g.name), star: N(g.star) || null })),
+    advisors: arr(c.advisors, 3).filter(obj).map(a => ({ name: E(a.name), title: E(a.title), star: N(a.star) || null })),
+    synergies: arr(c.synergies, 12).map(E),
+    path: arr(c.path, 200).filter(obj).map(p => ({ stage: N(p.stage), kind: E(p.kind) }))
+  };
+}
+function openOutlineRank(back, weekBack) {
+  weekBack = weekBack || 0;
+  $modal.classList.add("on");
+  const title = OUTLINE_RULE.name + ' 주간 랭킹';
+  const foot = '<div class="modalfoot">' +
+      '<button id="rkback" class="ghost">돌아가기</button>' +
+      '<button id="rkweek" class="ghost">' + (weekBack ? '이번 주' : '지난주') + '</button>' +
+    '</div>';
+  const goBack = () => { if (back) back(); else { closeModal(); render(); } };
+  const wire = () => {
+    document.getElementById("rkback").onclick = goBack;
+    document.getElementById("rkweek").onclick = () => openOutlineRank(back, weekBack ? 0 : 1);
+  };
+  const head = (t, sub) => '<h3>' + title + '</h3>' +
+    (sub && sub.length ? '<div class="bulletbox bright">' + sub.map(x => '<p>' + x + '</p>').join('') + '</div>' : '') + t;
+  if (!Cloud.on()) {
+    $sheet.innerHTML = head('<div class="mgnote rknote"><span>콘첸트라트에 연결하면 랭킹에 오릅니다.</span>' +
+                            '<b>[기록] → [콘첸트라트 연결]</b></div>', olRankPrizeLines()) +
+      '<div class="modalfoot"><button id="rkback" class="ghost">돌아가기</button></div>';
+    document.getElementById("rkback").onclick = goBack;
+    return;
+  }
+  $sheet.innerHTML = head('<div class="mgnote">불러오는 중…</div>') + foot;
+  wire();
+  Cloud.olRankList(weekBack).then(r => {
+    if (!$modal.classList.contains("on") || !document.getElementById("rkweek")) return;
+    const rows = (r && r.rows) || [];
+    const wk = String((r && r.week) || "").replace(/[^0-9-]/g, "");
+    const sub = [
+      '<b>' + (weekBack ? '지난주' : '이번 주') + '</b>' + (wk ? '　(' + wk.replace(/-/g, ".") + ' 월요일부터)' : ''),
+      outlineStageName(OUTLINE_RULE.stages) + '까지 <b>완주한 판</b>을 <b>적은 턴</b> 순서로 셉니다.',
+      '같은 턴이면 <b>먼저 올린 사람</b>이 앞입니다.'
+    ].concat(olRankPrizeLines());
+    const cards = rows.map(x => outlineCardClean(x.card));
+    const list = rows.length
+      ? '<div class="grid one">' + rows.map((x, i) =>
+          '<div class="slot' + (x.me ? ' sel' : '') + (cards[i] ? '' : ' ro') + '" data-rk="' + i + '">' +
+            '<div class="nm">' + (+x.rank || i + 1) + '위　<b>' + (+x.turns || 0) + '턴</b>　' + rankEsc(x.name) +
+              (x.me ? ' (나)' : '') +
+              '<span class="sub" style="font-weight:normal">　' + (x.at ? mirrorRecordDateText(Date.parse(x.at)) : '') + '</span></div>' +
+            (cards[i] && cards[i].party.some(Boolean)
+              ? '<div class="rkparty">' + cards[i].party.filter(Boolean).map(w =>
+                  '<span class="rkm">' + (w.ic ? '<img src="' + iconSrc(w.ic) + '" alt="" onerror="this.style.display=\'none\'">' : '') + w.name + '</span>').join('') + '</div>'
+              : '') +
+          '</div>').join('') + '</div>'
+      : '<div class="mgnote">' + (weekBack ? '지난주에는' : '이번 주에는') + ' 아직 오른 사람이 없습니다.</div>';
+    $sheet.innerHTML = head(list, sub) + foot;
+    wire();
+    $sheet.querySelectorAll(".slot[data-rk]").forEach(el => {
+      const c = cards[+el.dataset.rk];
+      if (c) el.onclick = () => openOutlineResult(c, () => openOutlineRank(back, weekBack), rankEsc(rows[+el.dataset.rk].name));
+    });
+  }).catch(e => {
+    if (!document.getElementById("rkweek")) return;
+    $sheet.innerHTML = head('<div class="mgnote red">랭킹을 불러오지 못했습니다 — ' + rankEsc((e && e.message) || "") + '</div>') + foot;
+    wire();
+  });
 }
 
 

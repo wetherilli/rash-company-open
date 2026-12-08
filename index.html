@@ -1393,6 +1393,49 @@
   .partnote p,.hintbox p,.hintbox .hintlist li{text-wrap:balance;}
   /* 개요구축 돌입 준비 — 긴 줄이 반으로 쪼개지지 않게 끝까지 채우고, 단어 안에서는 끊지 않습니다 */
   .hintbox.olprep .hintlist li{text-wrap:pretty;word-break:keep-all;}
+  /* 개요구축 준비 창 규칙 — 아이콘 한 칸 + 머리 · 설명 (2026-12-08) */
+  .olabout{margin-top:12px;padding:10px 13px;border:1px solid var(--line);border-left:3px solid var(--gold);background:var(--panel);color:var(--text-2);font-size:13px;line-height:1.65;word-break:keep-all;}
+  .olabout b{color:var(--gold);}
+  .olflow{margin:8px 0 0;padding:8px 0 0;list-style:none;border-top:1px dashed var(--line);color:var(--text-2);font-size:12.5px;line-height:1.6;}
+  .olflow li{display:flex;gap:8px;align-items:flex-start;}
+  .olflow li > .icmini{flex:none;width:22px;height:22px;margin:0;}
+  .olflow li span .icmini{width:16px;height:16px;margin:0 2px 0 1px;vertical-align:-3px;}
+  .olflow li + li{margin-top:2px;}
+  .olrules{margin-top:12px;padding:8px 12px;border:1px solid var(--line);background:var(--panel);display:grid;gap:6px;}
+  .olrule{display:flex;gap:9px;align-items:center;}
+  .olrule > .icmini{flex:none;width:22px;height:22px;margin:0;}
+  .olrule b{display:block;color:var(--gold);font-size:13px;margin-bottom:1px;}
+  .olrule span{display:block;color:var(--text-2);font-size:12.5px;line-height:1.5;word-break:keep-all;}
+  .olrule span .icmini{width:16px;height:16px;margin:0 1px;vertical-align:-3px;}
+  .olrankslot .sub b{color:var(--text);}
+  .olrkneed{color:var(--dim);}
+  /* 돌입 준비 창 — 진행 중인 판 요약: 컴퓨터는 한 줄에 박스 셋, 휴대폰은 박스 하나(2026-12-08) */
+  .olsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+  .olsumbox{border:1px solid var(--line);background:var(--panel);padding:9px 11px;min-width:0;}
+  .olsumhead{display:flex;align-items:center;gap:6px;margin-bottom:5px;}
+  .olsumhead .icmini{width:20px;height:20px;margin:0;}
+  .olsumhead b{color:var(--gold);font-size:13px;}
+  .olsumbig{color:var(--text);font-weight:700;font-size:14px;}
+  .olsumicons{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;}
+  .olsumicons .icmini{width:22px;height:22px;margin:0;}
+  .olsumwho{display:inline-flex;align-items:center;gap:3px;font-size:12px;color:var(--text-2);}
+  .olsumwho.down{opacity:.45;text-decoration:line-through;}
+  .olsumbox > .sub{margin-top:4px;}
+  .mghead .icmini{width:18px;height:18px;margin:0 5px 0 0;vertical-align:-3px;}
+  .olpickfoot{display:flex;align-items:center;gap:8px;margin-top:8px;}
+  .olpickfoot .hint{margin:0 auto 0 0;}
+  .olpickfoot button{flex:none;white-space:nowrap;}
+  .olpickfoot button .icmini{width:16px;height:16px;margin:0 4px 0 0;vertical-align:-3px;}
+  @media (max-width:640px){
+    .olsum{grid-template-columns:1fr;gap:0;border:1px solid var(--line);background:var(--panel);}
+    .olsumbox{border:0;background:none;padding:8px 10px;}
+    .olsumbox + .olsumbox{border-top:1px dashed var(--line);}
+    .olsumbox{display:grid;grid-template-columns:72px minmax(0,1fr);column-gap:8px;align-items:center;}
+    .olsumhead{margin:0;grid-row:span 2;}
+  }
+  .olrules + .hint{margin-top:10px;}
+  .olrkneed .icmini{width:14px;height:14px;margin:0 3px 0 0;vertical-align:-2px;}
+  @media (max-width:640px){ .olrules{padding:7px 10px;} }
   .hintbox .hintlist{margin:0;color:inherit;font-size:inherit;line-height:inherit;}
   .hintbox .hintlist b{color:var(--text);}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;}
@@ -1402,6 +1445,44 @@
    * 줄마다 하나씩 내려가 스크롤이 길어지던 것을 한 줄로 모으는 몫입니다.
    * 좁은 화면(640px 아래)에서는 아래 미디어 규칙이 다시 한 줄씩으로 되돌립니다. */
   .grid.three{grid-template-columns:repeat(3,1fr);}
+  /* 운전석(engine.js openChapterSelect) — [이어하기 | 난이도] · [본편 두 칸 | 그 밖의 이야기] · [거울 던전 | 거울굴절철도 | 개요구축]
+   * (사용자 지침 2026-12-08). 좁은 화면에서도 무리는 나란히 섭니다 */
+  .grid.cstop{grid-template-columns:repeat(2,minmax(0,1fr));}
+  /* 장 칸 상태 줄 — 클리어 · 진행 가능(왼쪽)과 편성 필요(오른쪽). 빠진 사람이 있으면 붉게 */
+  .sub.csstatrow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;}
+  .csneed{margin-left:auto;text-align:right;color:#7fa86a;}   /* 편성 확인됨 — 초록(사용자 지침 2026-12-08) */
+  .csneed.miss{color:var(--red);}
+  .grid.csstory{grid-template-columns:minmax(0,2fr) minmax(0,1fr);}
+  .grid.csmodes{grid-template-columns:repeat(3,minmax(0,1fr));}
+  /* 줄 제목 — 위에 금을 긋고 이름 · 한 줄 설명 */
+  .cshead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:18px 0 8px;padding-top:12px;border-top:1px solid var(--line-2);}
+  .cshead b{color:var(--gold);font-size:14px;letter-spacing:.06em;}
+  .cshead span{color:var(--dim);font-size:12px;}
+  .csnote{color:var(--text-3);font-size:13px;line-height:1.55;margin:-4px 0 12px;}
+  .grid.csstory > *,.grid.csmodes > *{min-width:0;}
+  .slot.cspath[data-view],.slot.cspath[data-outline]{cursor:pointer;}
+  .slot.cspath .pkline.small{height:88px;}
+  .slot.cspath .csstat{color:var(--gold);margin-top:2px;}
+  @media (max-width:640px){
+    .grid.cstop{grid-template-columns:1fr;}
+    /* 「다음으로 추천」 의 장 소개 세 줄(pitch)은 휴대폰에서 걷습니다 — 칸이 길어져 아래 줄이 밀립니다(사용자 지침 2026-12-08) */
+    .csrec .slot .csum{display:none;}
+    .csrec > .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+    .csrec > .grid > .slot{padding:7px 7px 8px;}
+    .csrec > .grid > .slot .pkline.small{height:52px;margin-bottom:6px;}
+    .csrec > .grid > .slot .pkline.small span{font-size:12px;line-height:1.2;}
+    .csrec > .grid > .slot .nm,.csrec > .grid > .slot .lock{font-size:12px;line-height:1.35;word-break:keep-all;}
+    .csrec > .grid > .slot .sub{font-size:11px;line-height:1.4;}
+    /* 좁은 칸의 거울 카드는 이름 · 입장만 — 눈금과 보상 줄은 들어가서 보는 화면이 말합니다 */
+    .csrec .mslot .msub,.csrec .mslot .mstats,.csrec .mslot .mrew{display:none;}
+    .grid.csstory,.grid.csmodes{gap:6px;}
+    .slot.cspath{padding:7px 7px 8px;}
+    .slot.cspath .pkline.small{height:58px;margin-bottom:6px;}
+    .slot.cspath .pkline.small span{font-size:14px;line-height:1.2;}
+    .slot.cspath .sub{font-size:11px;line-height:1.4;word-break:keep-all;}
+    .grid.csmodes .slot.cspath > .sub:not(.csstat){display:none;}
+    .slot.cspath > .lock,.slot.cspath > .csstat{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  }
   /* 우편 칸의 마지막 줄 — 남은 날과 「눌러서 받기」를 오른쪽에 붙입니다 */
   .slot .mailfoot{text-align:right;margin-top:4px;}
   /* 방금 받은 결과 / 못 받은 까닭 — 창 위에 붙습니다 */
@@ -1732,7 +1813,10 @@
   .csrec .csnone{color:var(--muted);font-size:12.5px;line-height:1.7;}
   /* 추천 자리의 이야기 칸에만 붙는 소개 세 줄 (data/story.js 의 pitch) */
   .csrec .slot .csum{margin-top:6px;}
-  .csrec .slot .csum span{display:block;color:var(--text-3);font-size:12px;line-height:1.55;}
+  /* 추천 칸 — 늘 세 칸으로 나눠 한 컨텐츠가 한 칸씩(사용자 지침 2026-12-08 — 두 칸 · 한 줄을 차지하지 않게) */
+  .csrec > .grid{grid-template-columns:repeat(3,minmax(0,1fr));}
+  .csrec > .grid > .slot{min-width:0;padding-left:9px;padding-right:9px;}
+  .csrec .slot .csum span{display:block;color:var(--text-3);font-size:12px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;letter-spacing:-.02em;}
   .csrec .slot .csum span + span{margin-top:2px;}
 
   /* ── 거울·거울굴절철도 칸 ────────────────────────────────────
@@ -1851,6 +1935,10 @@
   .mgnote.gold b{color:var(--gold);}
   .mgnote.red{border-color:#5e2a28;background:#1c1214;color:#d9705f;font-weight:700;}
   .mgnote .icmini{flex:none;}
+  /* 랭킹 연결 안내 — 글은 왼쪽, [기록] → [콘첸트라트 연결] 은 오른쪽(접히면 다음 줄 오른쪽) (2026-12-08) */
+  .mgnote.rknote > b{margin-left:auto;white-space:nowrap;}
+  /* 개요구축 포기 확인 — 단추 줄 아래 한 줄, 오른쪽 */
+  .olquitwarn{flex:1 1 100%;margin:6px 0 0;text-align:right;color:var(--red);white-space:nowrap;}
   /* 가호 — 켜고 끄는 카드 셋 (2026-10-28). 켠 카드는 .slot.sel 의 금빛 테두리 */
   .mgboonsub{margin:-2px 0 8px;font-size:12px;color:var(--muted);line-height:1.5;}
   .mgboons{margin-bottom:8px;}
@@ -2349,6 +2437,7 @@
   :root[data-tone="light"] .enkwrap .enknm{ color:#3f6a8a; }
   :root[data-tone="light"] button.mailon{ color:var(--gold); }
   :root[data-tone="light"] #log .good{ color:#3f7a2c; }
+  :root[data-tone="light"] .csneed:not(.miss){ color:#3f7a2c; }
   :root[data-tone="light"] #log .crit{ color:#8a6000; }
   :root[data-tone="light"] #log .recall{ color:#6a5a9a; }
   :root[data-tone="light"] #log.recalling{ background:#ece8f4; }
@@ -2426,27 +2515,27 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.3.1"></script>
-<script src="data/vault.js?v=3.3.1"></script>
-<script src="data/characters.js?v=3.3.1"></script>
-<script src="data/skills.js?v=3.3.1"></script>
-<script src="data/allies.js?v=3.3.1"></script>
-<script src="data/gifts.js?v=3.3.1"></script>
-<script src="data/pickup.js?v=3.3.1"></script>
-  <script src="data/hard.js?v=3.3.1"></script>
-<script src="data/achievements.js?v=3.3.1"></script>
-<script src="data/mail.js?v=3.3.1"></script>
-<script src="data/notice.js?v=3.3.1"></script>
-<script src="data/patch.js?v=3.3.1"></script>
-<script src="data/event.js?v=3.3.1"></script>
-<script src="data/reward.js?v=3.3.1"></script>
-<script src="data/tutorial.js?v=3.3.1"></script>
-<script src="data/foes.js?v=3.3.1"></script>
-<script src="data/story.js?v=3.3.1"></script>
-<script src="data/mirrorpacks.js?v=3.3.1"></script>
-<script src="data/outline.js?v=3.3.1"></script>
-<script src="data/bgm.js?v=3.3.1"></script>
-<script src="engine.js?v=3.3.1"></script>
+<script src="data/access.js?v=3.4.0"></script>
+<script src="data/vault.js?v=3.4.0"></script>
+<script src="data/characters.js?v=3.4.0"></script>
+<script src="data/skills.js?v=3.4.0"></script>
+<script src="data/allies.js?v=3.4.0"></script>
+<script src="data/gifts.js?v=3.4.0"></script>
+<script src="data/pickup.js?v=3.4.0"></script>
+  <script src="data/hard.js?v=3.4.0"></script>
+<script src="data/achievements.js?v=3.4.0"></script>
+<script src="data/mail.js?v=3.4.0"></script>
+<script src="data/notice.js?v=3.4.0"></script>
+<script src="data/patch.js?v=3.4.0"></script>
+<script src="data/event.js?v=3.4.0"></script>
+<script src="data/reward.js?v=3.4.0"></script>
+<script src="data/tutorial.js?v=3.4.0"></script>
+<script src="data/foes.js?v=3.4.0"></script>
+<script src="data/story.js?v=3.4.0"></script>
+<script src="data/mirrorpacks.js?v=3.4.0"></script>
+<script src="data/outline.js?v=3.4.0"></script>
+<script src="data/bgm.js?v=3.4.0"></script>
+<script src="engine.js?v=3.4.0"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {

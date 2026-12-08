@@ -26,8 +26,29 @@ const OUTLINE_RULE = {
    * 다 지으면 false 로 — engine.js 의 outlineTitleHTML */
   beta: true,
   sub: "",   /* 부제는 두지 않습니다 — 비우면 운전석 칸 · 돌입 준비 띠 · 기록 첫 줄에서 빠집니다(사용자 지침 2026-12-08) */
+  /* 돌입 준비 창 맨 위의 개략 설명(사용자 지침 2026-12-08 — 글은 사용자). HTML 로 들어갑니다 */
+  /* 돌입 준비 창의 [다시 뽑기] — 시작 인격 셋 · 기프트 셋을 통째로 다시 굴립니다. 하루(기기 날짜)에 이만큼(사용자 지침 2026-12-08) */
+  rerollPerDay: 3,
+  about: "황금교본에 의해 뒤틀려버린 연느가 만들어낸 자아심도를, 라슈 컴퍼니의 작성위원들이 황금교본의 힘을 빌려 따라 내려가는 " +
+         "<b>&lt;덱 빌딩 로그라이크&gt;</b> 갈래입니다.",
   /* 배경 — 가상 전투 공간 그림이 생기기 전까지 빌려 씁니다 */
   bg: "assets/scene/갈림길 틈이 보이는 공간.jpg",
+  /* 도상마다 바뀌는 배경(사용자 지침 2026-12-08 — 깊어질수록 달라지게, 제10도상까지 미리).
+   *  이름만 적습니다 — 그림은 assets/scene/<이름>.jpg. 파일이 아직 없으면 위의 bg 를 그대로 씁니다
+   *  (engine.js 의 outlineBackdrop 이 불러 보고 없으면 넘어감). 그림을 넣기만 하면 걸립니다.
+   *  도상이 이 줄보다 많아지면 마지막 것을 씁니다. 프롬프트는 아티팩트 «개요구축 배경 프롬프트». */
+  stageArt: ["개요구축 제1도상", "개요구축 제2도상", "개요구축 제3도상", "개요구축 제4도상", "개요구축 제5도상",
+             "개요구축 제6도상", "개요구축 제7도상", "개요구축 제8도상", "개요구축 제9도상", "개요구축 제10도상"],
+  restArt: "개요구축 휴식",   // 휴식 칸 — 없으면 그 도상 배경
+
+  /* 주간 랭킹(사용자 지침 2026-12-08) — 마지막 도상까지 완주한 판만, 적은 턴 순(같으면 먼저 올린 사람).
+   *  콘첸트라트(outlineRankPut · outlineRankList)에 오르고, 지난주 1·2·3등에게 상품을 그 주가 지난 뒤 처음 켤 때 한 번.
+   *  적는 법은 data/mail.js 의 give 와 같습니다. 액수는 사용자가 정합니다 — 영원 모드(ETERNAL_RULE.prize)와 같게(사용자 2026-12-08) */
+  prize: [
+    { fragBoxSelect: 30, advisorTicket: 1 },
+    { fragBoxSelect: 20, giftTicket: 1 },
+    { fragBoxRandom: 20 }
+  ],
 
   /* 열리는 때 — 이 장을 마치면(사용자 지침 2026-12-07). 적 구성(pools)은 이야기 진행과 상관없이 섭니다 */
   needChapter: "ch3",
@@ -149,7 +170,7 @@ const OUTLINE_RULE = {
    *  장소 설명 한 줄 → 관련 인물의 대사 한 줄 → 선택지.
    *  group 마다 odds 로 먼저 굴리고(합 1), 그 group 안에서 고르게 하나를 굴립니다.
    *  굴린 장소와 그 안에서 뽑은 후보는 OUTLINE.node.ev 에 담겨 이어하기에도 그대로입니다.
-   *  bg 는 가상 공간 그림이 생기기 전까지 본편 배경을 빌립니다(가안 — 바꾸려면 이 줄만).
+   *  art 는 개요구축용 그림 이름(assets/scene/<art>.jpg) — 파일이 아직 없으면 bg(본편 배경)를 빌립니다.
    *
    *  선택지 act — 엔진은 engine.js 「개요구축 — 이벤트」 의 outlineEventAct 가 맡습니다.
    *    synId       지금 편성(작성위원 · 지원 · 교육위원)의 이름이 걸리는 시너지에 속하는 인격 셋 가운데 하나를 고름
@@ -170,7 +191,7 @@ const OUTLINE_RULE = {
    *  disabled 가 되는 때 — 받을 것이 없을 때(후보가 없거나 기프트가 없거나 · 서 있는 사람이 하나뿐인데 쓰러뜨려야 할 때). */
   placeGroups: { merc: 0.7, special: 0.2, fossil: 0.1 },
   places: {
-    merc: { group: "merc", name: "H사 용병 사무소", bg: "assets/scene/H사 거리.jpg",
+    merc: { group: "merc", name: "H사 용병 사무소", art: "개요구축 이벤트 - H사 용병 사무소", bg: "assets/scene/H사 거리.jpg",
       text: "다양한 사람들이 모여있다. 필요한 사람을 만날 수도 있을지 모른다.",
       who: "이형우", line: "제가 사람을 찾아볼게요.",
       choices: [
@@ -179,7 +200,7 @@ const OUTLINE_RULE = {
         { label: "훈련을 도와줄 사람을 찾아본다.", sub: "편성에 서 있는 한 명을 선택하여 동기화 2단계 증가.", act: "sync", n: 2 }
       ] },
 
-    pcorp: { group: "special", name: "P사 익룡무리 접선지역", bg: "assets/scene/P사 광장.jpg",
+    pcorp: { group: "special", name: "P사 익룡무리 접선지역", art: "개요구축 이벤트 - P사 익룡무리 접선지역", bg: "assets/scene/P사 광장.jpg",
       text: "P사의 익룡무리 전투원들이 장비를 점검하고 있다.",
       who: "최", portrait: "assets/portrait/부장 최.png", line: "여기서 만나니 반갑군요.",
       choices: [
@@ -188,7 +209,7 @@ const OUTLINE_RULE = {
         { label: "안부만 전하고 떠난다.", sub: "편성을 손볼 수 있습니다.", act: "leave" }
       ] },
 
-    fence: { group: "special", name: "무력화된 전기울타리", bg: "assets/scene/갈림길 망가진 전기울타리.jpg",
+    fence: { group: "special", name: "무력화된 전기울타리", art: "개요구축 이벤트 - 무력화된 전기울타리", bg: "assets/scene/갈림길 망가진 전기울타리.jpg",
       text: "커다란 공룡이 어둠 속에서 우리를 바라본다.",
       who: "성시윤", line: "아무래도 이미, 사냥당하고 있는 것 같은데요?",
       choices: [
@@ -196,7 +217,7 @@ const OUTLINE_RULE = {
           foes: ["arctic_trex", "giganotosaurus", "ju3pino", "jugong_trex", "rail4_quetzal"], ladder: "elite", gift: 3, n: 2 }
       ] },
 
-    eugenics: { group: "special", name: "우생회 집회장소", bg: "assets/scene/P사 우생회.jpg",
+    eugenics: { group: "special", name: "우생회 집회장소", art: "개요구축 이벤트 - 우생회 집회장소", bg: "assets/scene/P사 우생회.jpg",
       text: "촛불이 여기저기 켜져있고, 우생회의 열성신도들이 <내안의물고기>를 읽고있다.",
       who: "김준성", line: "네가 여길 찾아올 줄은 몰랐는데.",
       choices: [
@@ -205,7 +226,7 @@ const OUTLINE_RULE = {
         { label: "안부만 전하고 떠난다.", sub: "편성을 손볼 수 있습니다.", act: "leave" }
       ] },
 
-    claw2: { group: "special", name: "제2발톱 회의장", bg: "assets/scene/갈림길 낙서가 가득한 회의실.jpg",
+    claw2: { group: "special", name: "제2발톱 회의장", art: "개요구축 이벤트 - 제2발톱 회의장", bg: "assets/scene/갈림길 낙서가 가득한 회의실.jpg",
       text: "엄숙한 분위기에 공기가 짓눌린다.",
       who: "이창수", line: "여기서 뭣혀냐.",
       choices: [
@@ -214,7 +235,7 @@ const OUTLINE_RULE = {
         { label: "상납할 물건이 있다고 한다.", sub: "무작위 E.G.O 기프트 하나를 잃고, 제2발톱 지원 작성위원이 합류합니다.", act: "trade", tags: ["제2발톱"] }
       ] },
 
-    claw3: { group: "special", name: "제3발톱 수산시장", bg: "assets/scene/5장 바다 배경.jpg",
+    claw3: { group: "special", name: "제3발톱 수산시장", art: "개요구축 이벤트 - 제3발톱 수산시장", bg: "assets/scene/5장 바다 배경.jpg",
       text: "비릿한 냄새가 난다. 벼룩파리가 날린다.",
       who: "성시윤", line: "오고싶지 않은 곳이었는데.",
       choices: [
@@ -223,7 +244,7 @@ const OUTLINE_RULE = {
         { label: "안부만 전하고 떠난다.", sub: "편성을 손볼 수 있습니다.", act: "leave" }
       ] },
 
-    oldc: { group: "special", name: "구C사 비밀연구실", bg: "assets/scene/구C사 지하실.jpg",
+    oldc: { group: "special", name: "구C사 비밀연구실", art: "개요구축 이벤트 - 구C사 비밀연구실", bg: "assets/scene/구C사 지하실.jpg",
       text: "인큐베이터 안에서 무언가가 꿈틀거린다.",
       who: "김두현", line: "이사님의 연구실이야. 건드리지 않는 게 좋겠는데.",
       choices: [
@@ -231,7 +252,7 @@ const OUTLINE_RULE = {
         { label: "안부만 전하고 떠난다.", sub: "편성을 손볼 수 있습니다.", act: "leave" }
       ] },
 
-    fossil: { group: "fossil", name: "화석처리실", bg: "assets/scene/갈림길 폐쇄된 실험실.jpg",
+    fossil: { group: "fossil", name: "화석처리실", art: "개요구축 이벤트 - 화석처리실", bg: "assets/scene/갈림길 폐쇄된 실험실.jpg",
       text: "교육위원들이 분주하게 화석을 처리하고 있다.",
       who: "도규민", line: "화석 처리 진행 중인데, 필요한 것이 있다면 일단 들고가셔도 됩니다.",
       choices: [
