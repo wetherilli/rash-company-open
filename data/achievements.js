@@ -72,6 +72,10 @@
  *                                   교육위원·기프트·인격 하나를 직접 골라 받습니다
  * ===================================================================== */
 
+/* 개요구축 업적의 보상 — 모두 같습니다(사용자 지침 2026-12-10). event 는 그때 서 있는 이벤트의 재화로 들어옵니다 */
+const OL_ACH_GIVE   = { money: 200, event: 100 };
+const OL_ACH_REWARD = "원고료 200 · 이벤트 재화 100";
+
 const ACHIEVEMENTS = [
   {
     name: "바다도마뱀의 구출",
@@ -417,5 +421,87 @@ const ACHIEVEMENTS = [
     reward: "E.G.O 기프트 선택권 1개",
     when: { clear: "rankTop3" },
     give: { giftTicket: 1 }
+  },
+
+  /* ── 개요구축 업적 (사용자 지침 2026-12-10) ──────────────────────────
+   *  [업적 - 개요구축] 창에 따로 섭니다 — 위 업적 창 · 달성도와 섞이지 않습니다
+   *  (where 에 "outline" 을 적은 업적은 모두 그쪽으로 — engine.js achieveIsOutline).
+   *  clear: "outline:clear" — 개요구축 제5도상까지 완주한 순간(outlineEnd). 그때의 편성으로 봅니다.
+   *  synergy 를 배열로 적으면 그중 하나만 발동해도 됩니다.
+   *  noDown: true   — 이번 판에 한 번도 쓰러진 사람이 없어야 합니다(OUTLINE.downs — 이 판 이전에 시작한 판은 치지 않음).
+   *  turnsMax: n    — 완주까지 n 턴 이내.
+   *  noReroll: true — 이번 판에 보상 [다시 뽑기](나침반)를 한 번도 쓰지 않았어야 합니다(OUTLINE.rerolls). */
+  {
+    name: "섞인 채로",
+    desc: "「섞인 것」 시너지를 발동한 상태로 제5도상 클리어",
+    reward: OL_ACH_REWARD,
+    when: Object.assign({ where: "outline", clear: "outline:clear", synergy: "섞인 것" }),
+    give: OL_ACH_GIVE
+  },
+  {
+    name: "축제의 날",
+    desc: "「공룡의 날」 시너지를 발동한 상태로 제5도상 클리어",
+    reward: OL_ACH_REWARD,
+    when: Object.assign({ where: "outline", clear: "outline:clear", synergy: "공룡의 날" }),
+    give: OL_ACH_GIVE
+  },
+  {
+    name: "숨겨진 길",
+    desc: "「우생회」 또는 「제1발톱」 시너지를 발동한 상태로 제5도상 클리어",
+    reward: OL_ACH_REWARD,
+    when: Object.assign({ where: "outline", clear: "outline:clear", synergy: ["우생회","제1발톱"] }),
+    give: OL_ACH_GIVE
+  },
+  {
+    name: "다시 극지로",
+    desc: "「아라온호」 시너지를 발동한 상태로 제5도상 클리어",
+    reward: OL_ACH_REWARD,
+    when: Object.assign({ where: "outline", clear: "outline:clear", synergy: "아라온호" }),
+    give: OL_ACH_GIVE
+  },
+  {
+    name: "신해수남고의 추억",
+    desc: "신해수랜드 시너지(「퍼레이드의 열기」)를 발동한 상태로 제5도상 클리어",
+    reward: OL_ACH_REWARD,
+    when: Object.assign({ where: "outline", clear: "outline:clear", synergy: "퍼레이드의 열기" }),
+    give: OL_ACH_GIVE
+  },
+  {
+    name: "저택의 기억",
+    desc: "「모나크」 시너지를 발동한 상태로 제5도상 클리어",
+    reward: OL_ACH_REWARD,
+    when: Object.assign({ where: "outline", clear: "outline:clear", synergy: "모나크" }),
+    give: OL_ACH_GIVE
+  },
+  {
+    name: "폐장시간이랍니다",
+    desc: "「제4발톱」 시너지를 발동한 상태로 제5도상 클리어",
+    reward: OL_ACH_REWARD,
+    when: Object.assign({ where: "outline", clear: "outline:clear", synergy: "제4발톱" }),
+    give: OL_ACH_GIVE
+  },
+  {
+    name: "고작 이정도로?",
+    desc: "누구도 쓰러지지 않고 제5도상 클리어",
+    reward: OL_ACH_REWARD,
+    when: Object.assign({ where: "outline", clear: "outline:clear" }, { noDown: true }),
+    give: OL_ACH_GIVE,
+    cat: "기타"
+  },
+  {
+    name: "쾌속주행",
+    desc: "100턴 이내에 개요구축 클리어",
+    reward: OL_ACH_REWARD,
+    when: Object.assign({ where: "outline", clear: "outline:clear" }, { turnsMax: 100 }),
+    give: OL_ACH_GIVE,
+    cat: "기타"
+  },
+  {
+    name: "주는대로",
+    desc: "보상을 새로고친 적 없이 제5도상 클리어",
+    reward: OL_ACH_REWARD,
+    when: Object.assign({ where: "outline", clear: "outline:clear" }, { noReroll: true }),
+    give: OL_ACH_GIVE,
+    cat: "기타"
   }
 ];

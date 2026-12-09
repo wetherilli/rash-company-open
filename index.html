@@ -739,6 +739,11 @@
   }
 
   .pcard .nm{color:var(--text);font-weight:700;}
+  /* 주 화면 카드의 고유 능력 네모 — 오른쪽 아래, 공격 유형 아이콘(.atkic right:6px · 18px) 바로 왼쪽.
+   * 이름 줄은 꼬리표(차례 · 노려짐 · 스택)가 서는 자리라 잘못 눌려서 옮겼습니다(사용자 지침 2026-12-09) */
+  .pcard > .abildot{display:none;}
+  .pcard .id:has(> .abildot){position:relative;padding-right:18px;}
+  .pcard .id > .abildot{right:2px;}
   .pcard .id{color:var(--muted);font-size:12.5px;margin:1px 0 5px;}
   .pcard .st{color:var(--dim);font-size:12.5px;}
   .pcard .cmd{color:var(--gold);font-size:11.5px;}
@@ -1554,6 +1559,8 @@
   .achtabs button.on .n{color:var(--gold);}
   /* 클리어 · 미해결 — 분류가 아니라 달성 여부로 거르는 손잡이. 클리어는 초록, 미해결은 붉게, 분류 탭과 한 칸 띄웁니다 */
   .achtabs .st.done{margin-left:8px;color:#7fa86a;border-color:#4f6a42;}
+  /* 넓은 화면에서는 클리어 · 미해결을 줄 오른쪽 끝으로(사용자 지침 2026-12-10) */
+  @media (min-width:641px){ .achtabs .st.done{margin-left:auto;} }
   .achtabs .st.open{color:#c9776a;border-color:#6e3f37;}
   .achtabs .st .n{color:inherit;opacity:.75;}
   .achtabs .st.done.on{background:rgba(127,168,106,.14);border-color:#7fa86a;color:#9cc487;}
@@ -1990,6 +1997,10 @@
   .mgmore .mgbody em{font-style:normal;color:var(--gold);font-weight:700;}
   .mgmore .mgbody p::before{content:"·";position:absolute;left:2px;color:var(--dim);}
   .mghead{margin:16px 0 6px;color:var(--text);font-weight:700;}
+  /* 개요구축 준비 창 — 「함께 시작할 작성위원」 줄 오른쪽 끝의 [업적] (사용자 지침 2026-12-10) */
+  .mghead.olpickhead{display:flex;align-items:center;gap:8px;}
+  .mghead.olpickhead > button{margin-left:auto;padding:4px 10px;font-size:12.5px;font-weight:400;}
+  .mghead.olpickhead > button .n{margin-left:5px;color:var(--dim);font-size:11.5px;font-variant-numeric:tabular-nums;}
   /* 운전석 목록 — 감춰 둔 장이 있다고 알리는 한 줄 (chapterPeek) */
   .csmore{margin-top:7px;padding:6px 10px;color:var(--dim);font-size:11.5px;
           border:1px dashed var(--line-2);border-radius:3px;text-align:center;}
@@ -2221,6 +2232,7 @@
     .pcard .id{display:none;}                   /* 장착한 인격 이름 */
     .pcard .ostat{display:none;}                /* 공·방 수치 */
     .pcard > .atkic{width:15px;height:15px;right:5px;bottom:5px;}
+    .pcard > .abildot{display:block;top:auto;right:24px;bottom:6px;margin:0;}
     .pcard .pctags .skfull{display:none;}       /* 꼬리표 → 짧은 글자로(차례 ▶ · 노려짐 ! · 공격 공 · 방어 방 · 교정 교 · 독촉 독 · 격노 💢 …) */
     .pcard .pctags .skshort{display:inline;}
     /* 꼬리표는 글줄에서 빼서 카드 오른쪽 위 구석에 겹칩니다 — 몇 개가 붙어도 카드 높이가 변하지 않게(v2.28.9).
@@ -2517,27 +2529,27 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.4.3"></script>
-<script src="data/vault.js?v=3.4.3"></script>
-<script src="data/characters.js?v=3.4.3"></script>
-<script src="data/skills.js?v=3.4.3"></script>
-<script src="data/allies.js?v=3.4.3"></script>
-<script src="data/gifts.js?v=3.4.3"></script>
-<script src="data/pickup.js?v=3.4.3"></script>
-  <script src="data/hard.js?v=3.4.3"></script>
-<script src="data/achievements.js?v=3.4.3"></script>
-<script src="data/mail.js?v=3.4.3"></script>
-<script src="data/notice.js?v=3.4.3"></script>
-<script src="data/patch.js?v=3.4.3"></script>
-<script src="data/event.js?v=3.4.3"></script>
-<script src="data/reward.js?v=3.4.3"></script>
-<script src="data/tutorial.js?v=3.4.3"></script>
-<script src="data/foes.js?v=3.4.3"></script>
-<script src="data/story.js?v=3.4.3"></script>
-<script src="data/mirrorpacks.js?v=3.4.3"></script>
-<script src="data/outline.js?v=3.4.3"></script>
-<script src="data/bgm.js?v=3.4.3"></script>
-<script src="engine.js?v=3.4.3"></script>
+<script src="data/access.js?v=3.4.4"></script>
+<script src="data/vault.js?v=3.4.4"></script>
+<script src="data/characters.js?v=3.4.4"></script>
+<script src="data/skills.js?v=3.4.4"></script>
+<script src="data/allies.js?v=3.4.4"></script>
+<script src="data/gifts.js?v=3.4.4"></script>
+<script src="data/pickup.js?v=3.4.4"></script>
+  <script src="data/hard.js?v=3.4.4"></script>
+<script src="data/achievements.js?v=3.4.4"></script>
+<script src="data/mail.js?v=3.4.4"></script>
+<script src="data/notice.js?v=3.4.4"></script>
+<script src="data/patch.js?v=3.4.4"></script>
+<script src="data/event.js?v=3.4.4"></script>
+<script src="data/reward.js?v=3.4.4"></script>
+<script src="data/tutorial.js?v=3.4.4"></script>
+<script src="data/foes.js?v=3.4.4"></script>
+<script src="data/story.js?v=3.4.4"></script>
+<script src="data/mirrorpacks.js?v=3.4.4"></script>
+<script src="data/outline.js?v=3.4.4"></script>
+<script src="data/bgm.js?v=3.4.4"></script>
+<script src="engine.js?v=3.4.4"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {

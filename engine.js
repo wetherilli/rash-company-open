@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.4.3";
+const VERSION = "3.4.4";
 const VERSION_NAME = "개요구축";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -1540,6 +1540,18 @@ function newState() {
     }
   }
 
+  /* 빠진 인격 — 보관함에 남아 있으면 지우고 그 사람 파편으로 돌려줍니다(RETIRED_IDS, 사용자 지침 2026-12-10).
+   * 판 갈림의 파편 절반 깎기보다 «뒤에» 얹습니다. 열쇠를 지운 채 저장되므로 한 번만 돌려받습니다. */
+  let retiredNote = null;
+  RETIRED_IDS.forEach(r => {
+    const k = r.who + "|" + r.star + "|" + r.title;
+    if (!owned[k]) return;
+    delete owned[k];
+    const n = dupRefund(r.star);
+    frags[r.who] = (frags[r.who] || 0) + n;
+    (retiredNote = retiredNote || []).push({ who: r.who, star: r.star, title: r.title, n });
+  });
+
   return {
     ch: 0, sc: 0,
     party,
@@ -1554,6 +1566,7 @@ function newState() {
     fragBox,
     pickupPts,              // 특정 배정 선택 획득 횟수 { 배정 name: 횟수 }
     pickupNote,             // 내려간 배정의 횟수를 상자로 돌려줬을 때 한 번 알릴 내용
+    retiredNote,            // 빠진 인격을 파편으로 돌려줬을 때 한 번 알릴 내용
     rankPrizeWeek: (v && typeof v.rankPrizeWeek === "string") ? v.rankPrizeWeek : "",
     rankShow: (v && typeof v.rankShow === "string") ? v.rankShow : "",
     rankNote: (v && v.rankNote && v.rankNote.week) ? v.rankNote : null,   // 지난주 랭킹 상품을 받았을 때 한 번 알릴 내용 (rankPrizeCheck)
@@ -1748,7 +1761,7 @@ function openPatch(back) {
  *  예전에는 유리창 기록칸에 글줄로만 찍혀 지나가 버렸습니다. 이제 상점 알림(openNotice) 다음에
  *  창 하나로 띄웁니다(glass). 띄울 때 지우고 곧바로 보관함에 적습니다 — 도장을 찍어 두어야
  *  다음 번에 또 깎이거나 또 돌려받지 않습니다. */
-function vaultChangeDue() { return !!(S && (S.verNote || S.eventNote || S.pickupNote || S.supportNote || S.rankNote || S.olRankNote)); }
+function vaultChangeDue() { return !!(S && (S.verNote || S.eventNote || S.pickupNote || S.retiredNote || S.supportNote || S.rankNote || S.olRankNote)); }
 function vaultChangeGroups() {
   const out = [];
   const n = S.verNote;
@@ -1777,6 +1790,12 @@ function vaultChangeGroups() {
     lines: pk.map(x => "「" + x.name + "」에 쌓인 배정 횟수 " + x.n + "회를 " +
                        iconMini("인격 파편 상자 (무작위)") + "인격 파편 상자(무작위) " + x.n + "개로 돌려드렸습니다.")
   });
+  const rt = S.retiredNote;
+  if (rt) out.push({
+    head: "빠진 인격",
+    lines: rt.map(x => memberName(x.who) + "의 " + stars(x.star) + " 「" + x.title + "」" + josa(x.title, "이") +
+                       " 빠졌습니다. 가지고 계셨으므로 " + iconMini("인격 파편") + memberName(x.who) + " 인격 파편 " + x.n + "개로 돌려드렸습니다.")
+  });
   const sn = S.supportNote;
   if (sn) out.push({
     head: "받지 못한 지원 작성위원",
@@ -1799,7 +1818,7 @@ function vaultChangeGroups() {
 }
 function openVaultChange(then) {
   const groups = vaultChangeGroups();
-  S.verNote = null; S.eventNote = null; S.pickupNote = null; S.supportNote = null; S.rankNote = null; S.olRankNote = null;
+  S.verNote = null; S.eventNote = null; S.pickupNote = null; S.retiredNote = null; S.supportNote = null; S.rankNote = null; S.olRankNote = null;
   saveVault();
   $modal.classList.add("on");
   $sheet.innerHTML = '<h2>보 관 함 정 리</h2>' +
@@ -3349,6 +3368,11 @@ function managerSkillCost(id, fb) {
 }
 
 /* 중복으로 나왔을 때 돌려줄 원고료 — 성급을 넣으면 됩니다 */
+/* 빠진 인격 (사용자 지침 2026-12-10) — data/characters.js 에서 지운 인격을 여기에 적어 두면,
+ * 보관함에 가진 사람은 «보관함 정리» 창에서 그 사람 파편(★별 중복 환급과 같은 양)으로 돌려받습니다(newState). */
+const RETIRED_IDS = [
+  { who: "yu_ain", star: 2, title: "제5발톱 제자" }
+];
 function dupRefund(star) {
   const t = RULE.dupRefund;
   if (typeof t === "number") return t;          // 옛 방식(하나로 정해 둔 값)도 받아 줍니다
@@ -3569,24 +3593,46 @@ function lastStory() {
 }
 /* 지금 서 있는 이벤트. 맨 마지막 장 몫을 안 적어 두었으면 «이벤트 없음»(null) 입니다 —
  * 그때는 상점에 교환소 손잡이가 아예 나오지 않습니다. */
+/* ── 시간 예약 (사용자 지침 2026-12-09) ─────────────────────────
+ *  이벤트 · 상점 알림 · 특정 배정에 start(그리고 배정은 end)를 적어 두면, 미리 배포해 두어도
+ *  그 시각이 되어야 섭니다. 우편 · 이벤트 마감과 같은 «기기 시계» 를 봅니다.
+ *  글 꼴: "2026-12-12"(그날 0시) 또는 "2026-12-12 18:00". 못 읽으면 NaN — 그 칸은 없는 것으로 봅니다.
+ *  유리창에 들어올 때마다(glass → newState) 보관함을 다시 맞추므로, 창을 열어 둔 채 시각을 넘겨도
+ *  유리창으로 돌아오는 순간 이벤트 재화 초기화 · 배정 종료 몫 돌려주기 · 새 알림이 걸립니다. */
+function schedMs(t) {
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?$/.exec(String(t || "").trim());
+  if (!m) return NaN;
+  return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)).getTime();
+}
+function schedStarted(x) { return !x || !x.start || Date.now() >= schedMs(x.start); }
+function schedEnded(x)   { return !!(x && x.end) && Date.now() >= schedMs(x.end); }
 function curEvent() {
   /* **now: true** — 맨 마지막 장이 아닌 이야기의 이벤트를 세우는 자리입니다.
    * 복각이 그렇습니다(1장을 고쳐 쓴 v2.29.0) — 장을 맨 뒤에 붙이는 것이 아니라
    * 이미 있는 장을 갈아 끼우므로, lastStory() 로는 영영 못 잡힙니다. 기간이
    * 살아 있는 동안만 이깁니다 — 끝나면 아래 「맨 마지막 장 몫」으로 되돌아갑니다.
    * (둘 이상 now 를 달면 먼저 적힌 것이 섭니다 — 재화는 한 번에 하나입니다) */
-  const 지금 = eventList().find(e => e && e.now && eventLive(e));
+  const 지금 = eventList().find(e => e && e.now && schedStarted(e) && eventLive(e));
   if (지금) return 지금;
+  /* **start** — 시간 예약 이벤트(사용자 지침 2026-12-09). 그 시각이 지나면 «맨 마지막 장 몫» 과 겨뤄
+   * 더 늦게 시작한 쪽이 섭니다(장 몫은 from 을 시작으로 봅니다). 기간이 끝나도 다음 것이 설 때까지
+   * 그대로 서 있습니다 — 끝났다고 옛 이벤트로 되돌아가면 재화가 또 0으로 갈리니까요. */
   const c = lastStory();
-  if (!c) return null;
-  return eventList().find(e => e && e.chapter === c.title) || null;
+  const 장몫 = c ? eventList().find(e => e && !e.start && e.chapter === c.title) || null : null;
+  const startOf = e => e.start ? schedMs(e.start) : (schedMs(e.from) || -Infinity);
+  let best = 장몫;
+  eventList().forEach(e => {
+    if (!e || !e.start || e.now || !schedStarted(e)) return;
+    if (!best || startOf(e) > startOf(best)) best = e;
+  });
+  return best;
 }
 function curEventId()   { const e = curEvent(); return e ? e.id : null; }
 /* 기간 — 우편함과 «같은 방식» 입니다. from 을 안 적었으면 기한이 없습니다.
  * 기간이 지나면 상점의 교환소 손잡이가 사라집니다. 모아 둔 재화는 그대로 남고,
  * 다음 이야기가 나올 때 비로소 0으로 갈립니다. */
 function eventUntil(e) {
-  const p = String((e && e.from) || "").split("-").map(Number);
+  const p = String((e && (e.from || e.start)) || "").split(" ")[0].split("-").map(Number);
   if (p.length !== 3 || p.some(isNaN)) return Infinity;
   const days = (e && typeof e.days === "number") ? e.days : eventRule().days;
   return new Date(p[0], p[1] - 1, p[2]).getTime() + days * 24 * 60 * 60 * 1000;
@@ -6597,7 +6643,8 @@ function renderParty() {
                  : allyIc ? iconMini(allyIc) : "";
     div.innerHTML =
       '<div class="nm">' + icHTML + nameHTML + '<span class="pctags">' + mark + '</span></div>' +
-      '<div class="id">' + idHTML + '</div>' +
+      /* 고유 능력 네모 — 데스크톱은 인격 줄 오른쪽 끝(사용자 지침 2026-12-09). 휴대폰은 이 줄이 숨으므로 아래 카드 구석 것이 섭니다 */
+      '<div class="id">' + idHTML + (ally ? '' : abilityDotHTML(who)) + '</div>' +
       /* 조력자는 수치를 감춥니다 — 실제로는 그대로 쓰이지만 화면에는 ??? 로.
        * 얼마나 센지 모르는 편이 «와 준 사람» 답습니다. 다만 showStats 를 단 조력자
        * (8장 아멜리아 — 지켜야 하는 사람)는 수치를 그대로 보입니다(사용자 지침 2026-10-25). */
@@ -6612,6 +6659,9 @@ function renderParty() {
     if (ready) div.insertAdjacentHTML("beforeend", '<i class="pxmark" data-pxm="' + (cmd === "guard" ? "guard" : "attack") + '"></i>');
     /* 공격 유형(관통 · 참격 · 타격) — 카드 오른쪽 아래 구석에 작게(사용자 지침 2026-11-13, v2.28.11). 조력자처럼 유형이 없으면 빈 글 */
     div.insertAdjacentHTML("beforeend", atkTypeIconHTML(atkTypeOf(who)));
+    /* 고유 능력 네모 — 휴대폰 몫(인격 줄이 숨음). 이름 줄은 꼬리표(차례 · 노려짐 · 스택)가 서는 자리라
+     * 잘못 눌리므로, 오른쪽 아래 공격 유형 아이콘 바로 왼쪽에 둡니다. 데스크톱에서는 CSS 가 감춥니다 */
+    if (!ally) div.insertAdjacentHTML("beforeend", abilityDotHTML(who));
     /* 흐트러진 사람 — 카드를 살짝 회색조로 덮고 그 위에 「흐트러짐」(사용자 지침 2026-11-15).
      * 카드는 자주 다시 그려지므로, 튀어 오르는 연출은 흐트러진 처음 한 번만(g.fx) */
     if (stgd) {
@@ -9735,9 +9785,15 @@ function achieveMatches(a, foeName, cleared) {
     if (!S.party.some(m => m && memberTitle(m).indexOf(w.titleHas) >= 0)) return false;
   }
   /* 그 시너지가 지금 «발동 중» 이어야 합니다 (이름으로 찾습니다) */
+  /* 배열이면 그중 하나만 발동해도 됩니다(「숨겨진 길」 — 우생회 또는 제1발톱) */
   if (w.synergy) {
-    if (!activeSynergies().some(x => x.name === w.synergy)) return false;
+    const want = [].concat(w.synergy);
+    if (!activeSynergies().some(x => want.indexOf(x.name) >= 0)) return false;
   }
+  /* 개요구축 — 이번 판에 쓰러진 사람이 없었다(OUTLINE.downs 를 세기 시작한 판만) · 몇 턴 안에 완주 */
+  if (w.noDown && !(OUTLINE_LIVE && OUTLINE && OUTLINE.downs === 0)) return false;
+  if (w.noReroll && !(OUTLINE_LIVE && OUTLINE && OUTLINE.rerolls === 0)) return false;
+  if (w.turnsMax && !((S.mirrorRunTurns || 0) > 0 && S.mirrorRunTurns <= w.turnsMax)) return false;
   return true;
 }
 
@@ -12176,7 +12232,7 @@ const SYNERGY_GROUPS = [
     ] },
   { id: "lsync", name: "L사 및 LST", names: ["신생 L사", "LST 시절", "비포팀", "에프터팀"] },
   /* 발톱들 — 제1 ~ 제5발톱 (사용자 지침 2026-10-16, 전에는 «기타» 에 섞여 있었습니다) */
-  { id: "claws", name: "발톱들", names: ["제1발톱", "제2발톱", "제3발톱", "제4발톱", "제5발톱"] },
+  { id: "claws", name: "발톱들", names: ["제1발톱", "제2발톱", "제3발톱", "제4발톱"] },
   { id: "event", name: "이벤트", names: ["공룡의 날", "영덕의 요리사"] },
   { id: "etc",   name: "기타", names: null }   // 위 어디에도 안 걸리면 여기로
 ];
@@ -12876,9 +12932,22 @@ const SHOP_TRADES = [
  *  그 판에 한해 안 뜹니다. 판이 올라가면 다시 뜹니다 — 패치 노트와 같은 방식입니다.
  */
 const NOTICE_SEEN_KEY = "rash_company_notice_seen";
-function noticeData()  { return (typeof SHOP_NOTICE !== "undefined" && SHOP_NOTICE) ? SHOP_NOTICE : null; }
-function noticeHidden() { return Store.get(NOTICE_SEEN_KEY) === VERSION; }
-function noticeHide()   { Store.set(NOTICE_SEEN_KEY, VERSION); }
+/* 알림이 여럿이면(SHOP_NOTICES) start 가 지난 것 가운데 가장 늦게 시작한 것 하나가 섭니다(시간 예약 — 사용자 지침 2026-12-09).
+ * «본 것» 은 판 번호에 알림 id 를 붙여 적습니다 — 같은 판 안에서 시각이 되어 알림이 바뀌어도 새로 뜹니다. */
+function noticeData() {
+  const list = (typeof SHOP_NOTICES !== "undefined" && Array.isArray(SHOP_NOTICES)) ? SHOP_NOTICES
+             : (typeof SHOP_NOTICE !== "undefined" && SHOP_NOTICE) ? [SHOP_NOTICE] : [];
+  let best = null;
+  list.forEach(n => {
+    if (!n || !schedStarted(n)) return;
+    const t = n.start ? schedMs(n.start) : -Infinity;
+    if (!best || t >= (best.start ? schedMs(best.start) : -Infinity)) best = n;
+  });
+  return best;
+}
+function noticeSeenTag() { const n = noticeData(); return VERSION + (n && n.id ? "|" + n.id : ""); }
+function noticeHidden() { return Store.get(NOTICE_SEEN_KEY) === noticeSeenTag(); }
+function noticeHide()   { Store.set(NOTICE_SEEN_KEY, noticeSeenTag()); }
 function noticeDue() {
   const n = noticeData();
   if (!n || noticeHidden()) return false;
@@ -13363,7 +13432,8 @@ function pickupList() {
   let all = [];
   if (typeof PICKUPS !== "undefined" && Array.isArray(PICKUPS)) all = PICKUPS;
   else if (typeof PICKUP !== "undefined" && PICKUP) all = [PICKUP];   // 옛 방식도 받아 줍니다
-  return all.filter(p => p && p.on).slice(0, pickupMax());
+  /* start · end — 시간 예약(사용자 지침 2026-12-09). 시작 전이거나 끝난 배정은 서지 않습니다 */
+  return all.filter(p => p && p.on && schedStarted(p) && !schedEnded(p)).slice(0, pickupMax());
 }
 function pickupOn() { return pickupList().length > 0; }
 
@@ -18769,6 +18839,12 @@ const ACH_CATS = [
   { key: "etc",     name: "기타" }
 ];
 let ACH_TAB = "all";   // "all" · ACH_CATS 의 key · "done" · "open"
+/* 개요구축 업적 — where 에 "outline" 을 적은 것. [업적 - 개요구축] 창에 따로 서고, 위 업적 창 · 달성도에서는 빠집니다
+ * (사용자 지침 2026-12-10). 분류는 시너지 · 기타 둘, 거르개 이름은 해결 · 미해결 */
+function achieveIsOutline(a) { return [].concat((a.when && a.when.where) || []).indexOf("outline") >= 0; }
+const ACH_CATS_OL = [ { key: "synergy", name: "시너지" }, { key: "etc", name: "기타" } ];
+let ACH_TAB_OL = "all";
+function achTabMain(v) { if (v !== undefined) ACH_TAB = v; return ACH_TAB; }   // openAchieve 안에서는 ACH_TAB 이 그 창의 몫으로 가려지므로
 function achieveCat(a) {
   if (a.cat) {
     const hit = ACH_CATS.find(c => c.key === a.cat || c.name === a.cat);
@@ -18790,16 +18866,19 @@ function achieveTabHas(tab, a) {
   return achieveCat(a) === tab;
 }
 
-function openAchieve(back) {
+function openAchieve(back, mode) {
   $modal.classList.add("on");
-  const all = achieveList();
+  const ol = mode === "outline";
+  const CATS = ol ? ACH_CATS_OL : ACH_CATS;
+  let ACH_TAB = ol ? ACH_TAB_OL : achTabMain();
+  const all = achieveList().filter(a => achieveIsOutline(a) === ol);
   const done = all.filter(achieved).length;
   if (ACH_TAB !== "all" && ACH_TAB !== "done" && ACH_TAB !== "open" &&
-      !ACH_CATS.some(c => c.key === ACH_TAB)) ACH_TAB = "all";
+      !CATS.some(c => c.key === ACH_TAB)) ACH_TAB = "all";
 
   /* 달성도는 맨 위 게이지로 — 보상 창의 주간 과제와 같은 모양(.rwgauge) (사용자 지침 2026-10-16) */
   /* 「조건을 채우면 그 자리에서 보상이 들어옵니다」 안내 줄은 걷었습니다(사용자 지침 2026-11-05) */
-  let h = '<h2>업 적</h2>' +
+  let h = (ol ? '<h2>업 적 - ' + OUTLINE_RULE.name.split("").join(" ") + '</h2>' : '<h2>업 적</h2>') +
           '<div class="achgauge"><span class="rwgauge' + (all.length && done >= all.length ? ' full' : '') + '">' +
             '<i style="width:' + (all.length ? Math.round(done / all.length * 100) : 0) + '%"></i></span>' +
             /* 개수 대신 달성도 % (사용자 지침 2026-11-05). 버림 — 다 채우기 전에는 100% 가 안 뜨게.
@@ -18816,11 +18895,11 @@ function openAchieve(back) {
       '<span class="n">' + n + '</span></button>';
   if (all.length) {
     h += '<div class="achtabs">' + tab("all", "전체", done + '/' + all.length);
-    ACH_CATS.forEach(c => {
+    CATS.forEach(c => {
       const mine = all.filter(a => achieveCat(a) === c.key);
       if (mine.length) h += tab(c.key, c.name, mine.filter(achieved).length + '/' + mine.length);
     });
-    h += tab("done", "클리어", done) + tab("open", "미해결", all.length - done) + '</div>';
+    h += tab("done", ol ? "해결" : "클리어", done) + tab("open", "미해결", all.length - done) + '</div>';
   }
   const shown = all.filter(a => achieveTabHas(ACH_TAB, a));
   if (all.length && !shown.length)
@@ -18849,10 +18928,11 @@ function openAchieve(back) {
   h += '<div class="modalfoot"><button id="acclose">닫기</button></div>';
   $sheet.innerHTML = h;
   $sheet.querySelectorAll("[data-acht]").forEach(el => el.onclick = () => {
-    ACH_TAB = el.dataset.acht;
-    openAchieve(back);
+    if (ol) ACH_TAB_OL = el.dataset.acht; else achTabMain(el.dataset.acht);
+    openAchieve(back, mode);
   });
   document.getElementById("acclose").onclick = () => {
+    if (ol && back) return back();          // 개요구축 준비 창으로 곧장
     closeModal(); render(); if (back) back();
   };
   tutorOnce("achieve");    /* 업적에 처음 들어왔을 때 한 번 (UI-09) */
@@ -23923,6 +24003,8 @@ function rail4MarkFallen() {
     if (!w || isAlly(w) || alive(w)) continue;
     const k = rail4Key(w);
     if (k && st.fallen.indexOf(k) < 0) st.fallen.push(k);
+    /* 개요구축 — 이 판에 쓰러진 횟수(업적 「고작 이정도로?」). 휴식에서 일어나도 줄지 않습니다 */
+    if (OUTLINE_LIVE && OUTLINE) OUTLINE.downs = (OUTLINE.downs || 0) + 1;
     새로.push(w);
     S.party[i] = null;          // 칸은 비워 둡니다 — 자리까지 밀면 차례가 어긋납니다
   }
@@ -24745,6 +24827,8 @@ function openOutlinePrep(back) {
   const syncGo = () => { const ok = ready(); goBtn.disabled = !ok; goBtn.classList.toggle("primary", ok); };
   $sheet.querySelectorAll("[data-olpick]").forEach(el => { el.onclick = () => { chosen = el.dataset.olpick; mark("data-olpick", chosen); syncGo(); }; });
   $sheet.querySelectorAll("[data-olgift]").forEach(el => { el.onclick = () => { gift = el.dataset.olgift; mark("data-olgift", gift); syncGo(); }; });
+  const ach = document.getElementById("olach");
+  if (ach) ach.onclick = () => openAchieve(() => openOutlinePrep(back), "outline");
   const reroll = document.getElementById("olreroll");
   if (reroll) reroll.onclick = () => {
     if (going || outlineRerollLeft() <= 0) return;
@@ -24821,7 +24905,11 @@ function outlineStart() {
 /* 돌입 준비 창 — 고르기 칸(인격 셋 · 기프트 셋) */
 function outlinePrepPickHTML(pr) {
   if (!pr) return '';
-  let h = '<div class="mghead">' + iconMini("인격 선택권") + '함께 시작할 작성위원</div><div class="grid three olpickgrid" data-tut="ol-pick">';
+  /* 줄 오른쪽 끝에 [업적] — 개요구축 업적 창(사용자 지침 2026-12-10) */
+  const olAll = achieveList().filter(achieveIsOutline);
+  let h = '<div class="mghead olpickhead"><span>' + iconMini("인격 선택권") + '함께 시작할 작성위원</span>' +
+          (olAll.length ? '<button id="olach" class="ghost">업적 <span class="n">' + olAll.filter(achieved).length + '/' + olAll.length + '</span></button>' : '') +
+          '</div><div class="grid three olpickgrid" data-tut="ol-pick">';
   pr.choices.forEach(key => {
     const k = parseKey(key), id = idByKey(key), sn = SINNERS[k.who];
     if (!id || !sn) return;
@@ -24932,6 +25020,8 @@ function openOutlineStarter() {
 }
 function outlineBegin(key, gift) {
   OUTLINE.store = outlineNewStore(key);
+  OUTLINE.downs = 0;          // 쓰러진 횟수 — 0 으로 적어 둔 판만 «아무도 안 쓰러짐» 업적을 칩니다
+  OUTLINE.rerolls = 0;        // 보상 [다시 뽑기] 횟수 — 업적 「주는대로」 (위와 같은 까닭으로 0 을 적어 둡니다)
   OUTLINE.phase = "gate";
   OUTLINE.choices = null;
   OUTLINE.giftChoices = null;
@@ -25956,6 +26046,7 @@ function outlineReroll(which) {
   const cost = OUTLINE_RULE.reward.rerollCost;
   if (!OUTLINE.reward || (OUTLINE.compass || 0) < cost) return;
   OUTLINE.compass -= cost;
+  OUTLINE.rerolls = (OUTLINE.rerolls || 0) + 1;   // 업적 「주는대로」 — 이 판에 다시 뽑은 횟수
   outlineRewardDraw(OUTLINE.reward, which);
   outlineSave();
   outlineDrawReward();          // 기록 줄은 남기지 않습니다 — 나침반 수는 머리에 보이고, 굴림 연출이 대신 알립니다(사용자 지침 2026-12-08)
@@ -26157,6 +26248,8 @@ function outlineRecordBuild(won) {
 }
 function outlineEnd(won) {
   const rec = outlineRecordBuild(won);
+  /* 개요구축 업적 — 완주한 순간의 편성으로 봅니다(clear: "outline:clear"). 받는 것은 본 보관함에 */
+  if (won) checkAchievements(null, "outline:clear");
   outlineSwapOut();
   outlineClear();
   try { Store.set(OUTLINE_LAST_KEY, JSON.stringify(rec)); } catch (e) {}
