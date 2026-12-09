@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.4.1";
+const VERSION = "3.4.2";
 const VERSION_NAME = "개요구축";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -2704,7 +2704,14 @@ function foeTypeTable(b) {
   return { weak: f.weak || [], resist: f.resist || [] };
 }
 /* 한 대에 붙는 배율과 로그 꼬리 — { type, mult, tag } */
+/* 적이 받는 피해의 마지막 배율 — 공격 유형(atkTypeHitBase) 위에 «색칠됨»(paintMult)을 곱합니다.
+ * 아군이 적을 치는 자리는 전부 이것을 맨 끝에 곱하므로, 여기 한 곳에서 걸면 일반 공격 · 연계 · 반격 · 되갚음이 함께 따라옵니다. */
 function atkTypeHit(b, w) {
+  const r = atkTypeHitBase(b, w), p = paintCount(b);
+  if (!p) return r;
+  return { type: r.type, mult: r.mult * paintMult(b), tag: r.tag + " (색칠 +" + Math.round(p * PAINT_RULE.per * 100) + "%)" };
+}
+function atkTypeHitBase(b, w) {
   const t = atkTypeOf(w);
   const fx = typeFx();                                   // 기프트 · 특전이 얹는 몫 (typeFx 머리말)
   const own = 1 + ((t && fx.dmg[t]) || 0);               // 그 유형으로 주는 피해
@@ -4203,7 +4210,9 @@ function effStats(who) {
    * 전투 밖이면 1 이라 편성 화면에는 제 수치 그대로 보입니다. 체력에는 안 겁니다
    * (curHp 가 따라 흔들리면 안 되므로). */
   const vm = varyMult(who);
-  const atk = Math.max(1, Math.round(s.atk * (1 + b.atk + a.atk + gf.atk + af.atk + sy + pv.atk + rl.atk + pk.atk) * vm));
+  /* 「출근길의 지령」 — 지난 차례 지령을 따른 몫(beginTurn 이 b.persist.claw1Next 에 적음) */
+  const c1n = (S.battle && S.battle.persist && S.battle.persist.claw1Next && S.battle.persist.claw1Next[who]) || 0;
+  const atk = Math.max(1, Math.round(s.atk * (1 + b.atk + a.atk + gf.atk + af.atk + sy + pv.atk + rl.atk + pk.atk + c1n) * vm));
   /* 제1발톱 「지령」— 이번 차례에 방어를 골랐고, 그게 턴 머리에서 무작위로
    * 내려온 지령 그대로였다면 방어력을 그 자리에서 더 올려 준다.
    * claw1SynergyBonus() 참고. 전투 밖(S.battle 없음)이면 그냥 1이다. */
@@ -4484,6 +4493,50 @@ function stackOf(who) {
   const id = SINNERS[who] ? idByKey(S.equip[who]) : null;
   return (id && id.stack) || null;
 }
+/* ── 「칠하기」 — 제4발톱 · 살수 아티스트 인격의 고유 효과 (사용자 지침 2026-12-09) ─────────
+ *  인격 줄에 paint: true 를 단 사람은 차례에 「칠하기」를 쓸 수 있습니다 — 공격 대신, 방어로 치지 않고, 차례마다.
+ *    · 고유 능력이 패시브이거나 지금 못 쓰는 사람(이소정 · 유아인 — 동기화 0 · 횟수를 다 쓴 김하주도)은
+ *      고유 능력 칸에 「칠하기」 손잡이가 섭니다.
+ *    · 액티브 고유 능력이 있는 사람(김하주 「반격」)은 고유 능력을 쓰면 그것대로 발동하고, 칠하기가 함께 걸립니다.
+ *  칠할 때마다 지금 싸우는 적의 «색칠됨» 이 1 오르고, 1 마다 그 적이 받는 피해 +1%(atkTypeHit).
+ *  적이 쓰러질 때까지 남고(b.persist — 새 전투마다 비움), 페이즈가 바뀌거나 난입이 들면 0(checkPhase · checkJoinIn).
+ *  「깨끗한 비늘 브러쉬」 paintAtk — 칠하기를 쓸 때마다 그 전투에서 공격력 +n(고유 능력의 skillAtk 와 같은 자리에 쌓임). */
+const PAINT_RULE = { name: "칠하기", stack: "색칠됨", per: 0.01 };
+function paintOf(who) {
+  if (!who) return false;
+  if (isSupport(who)) { const sp = supportBy(who); return !!(sp && sp.paint); }
+  const id = SINNERS[who] ? idByKey(S.equip[who]) : null;
+  return !!(id && id.paint);
+}
+function paintCount(b) { return (b && b.persist && b.persist._paint) || 0; }
+function paintMult(b) { return 1 + paintCount(b) * PAINT_RULE.per; }
+/* 칠한다 — byPaint 면 손잡이로 쓴 칠하기(비늘 브러쉬 paintAtk 가 붙음), 아니면 고유 능력에 딸려 걸린 것 */
+function applyPaint(who, byPaint) {
+  const b = S.battle;
+  if (!b) return;
+  b.persist._paint = paintCount(b) + 1;
+  /* 「흘린 페인트」 paintCut — 칠한 차례에 받는 피해를 덜어 줍니다(b.mods 는 차례마다 비움) */
+  let cut = 0;
+  equippedGifts().forEach(g => { const e = g.effect; if (e && e.paintCut && giftHits(e, who)) cut = Math.max(cut, e.paintCut); });
+  if (cut) b.mods[who + "_paintCut"] = cut;
+  say(withJosa(memberName(who), "이") + " 적을 칠했다.　(" + PAINT_RULE.stack + " " + b.persist._paint +
+      " — 받는 피해 +" + Math.round(b.persist._paint * PAINT_RULE.per * 100) + "%)", "good");
+  if (!byPaint) return;
+  let n = 0;
+  equippedGifts().forEach(g => { const e = g.effect; if (e && e.paintAtk && giftHits(e, who)) n += e.paintAtk; });
+  if (n) {
+    b.persist[who + "_skillAtk"] = (b.persist[who + "_skillAtk"] || 0) + n;
+    say("　공격력 +" + n + "　(이번 전투 +" + b.persist[who + "_skillAtk"] + ")", "gain");
+  }
+}
+function usePaint(who) {
+  const b = S.battle;
+  if (!b || !paintOf(who)) return askNext();
+  b.cmds[who] = "paint";          // 공격도 방어도 아닌 차례 — resolveTurn 은 attack · guard 만 봅니다
+  applyPaint(who, true);
+  render();
+  askNext();
+}
 /* 이 사람에게 지금 걸리는 스택 — [{ stack, scale }] (고유 효과 하나, scale 은 stackBoost 시너지의 배율 곱) */
 function stackRulesFor(who) {
   if (!who || !S.party || S.party.indexOf(who) < 0) return [];
@@ -4676,6 +4729,29 @@ function abilityLinesOf(src) {
              (st.selfDmg ? "\n태운 체력으로는 쓰러지지도, 흐트러지지도 않습니다." : "") +
              "\n전투가 끝나면 0으로 돌아가고, 쓰러져도 잃습니다.");
   }
+  /* 연계 반격(LINK_GUARDS — 제3발톱 「장부」) · 일제 사격(LINK_VOLLEYS — 북부 총기 협회 「일제사격」) —
+   * 표가 tag(제목)로 가르므로 그 말이 든 인격 · 지원 작성위원의 고유 효과로 소개합니다(사용자 지침 2026-12-09) */
+  const ttl = String(src.title || "");
+  const tagIn = lk => [].concat(lk.tag).some(g => ttl.indexOf(g) >= 0);
+  const tagName = lk => { const t = [].concat(lk.tag)[0], sy = (typeof SYNERGIES !== "undefined" ? SYNERGIES : []).find(x => [].concat(x.tag).indexOf(t) >= 0); return sy ? sy.name : t; };
+  if (typeof linkGuardList === "function") linkGuardList().filter(tagIn).forEach(lk =>
+    out.push("고유 효과 <b>「" + (lk.label || "반격") + "」</b> — 「" + tagName(lk) + "」 인격이 " + (lk.need || 1) + "명 이상 서 있을 때," +
+             "\n지난 차례에 살아 있는 그들이 모두 방어했으면 이번 차례 그들의 공격력 +" + Math.round((lk.atkMult - 1) * 100) + "%."));
+  if (typeof linkVolleyList === "function") linkVolleyList().filter(tagIn).forEach(lk =>
+    out.push("고유 효과 <b>「" + (lk.label || "일제사격") + "」</b> — 「" + tagName(lk) + "」 인격이 " + (lk.need || 1) + "명 이상 서 있으면," +
+             "\n전투가 열릴 때 그들이 한 사람씩 적에게 한 대씩 쏩니다(차례와 상관없는 덤)."));
+  /* 제1발톱 「지령」 — 인격 줄에 밭이 없고 제목의 «제1발톱» 으로 걸립니다(askNext · claw1SynergyBonus). 고유 효과로 소개(사용자 지침 2026-12-09) */
+  if (String(src.title || "").indexOf("제1발톱") >= 0) {
+    const c1 = (typeof SYNERGIES !== "undefined" ? SYNERGIES : []).find(x => [].concat(x.tag).indexOf("제1발톱") >= 0);
+    out.push("고유 효과 <b>「지령」</b> — 차례가 열릴 때마다 공격 · 방어 가운데 하나가 무작위로 지령으로 내려옵니다(연두색 손잡이)." +
+             "\n그대로 따르면 그 공격 · 방어만 ×1.5." +
+             (c1 && c1.claw1Bonus ? "\n시너지 「" + c1.name + "」" + josa(c1.name, "이") + " 켜지면 ×" + (1.5 + c1.claw1Bonus).toFixed(2).replace(/0$/, "") + "." : ""));
+  }
+  if (src.paint)
+    out.push("고유 효과 <b>「" + PAINT_RULE.name + "」</b> — 공격 대신 지금 싸우는 적을 칠합니다(차례마다). 적의 «" + PAINT_RULE.stack +
+             "» 이 1 오르고, 1마다 그 적이 받는 피해 +" + Math.round(PAINT_RULE.per * 100) + "%." +
+             "\n액티브 고유 능력이 있으면, 고유 능력을 쓸 때 칠하기가 함께 걸립니다." +
+             "\n적이 쓰러질 때까지 남고, 페이즈가 바뀌거나 다른 적이 끼어들면 0으로 돌아갑니다.");
   /* stackLine 은 «한마디 하는 자리» 일 뿐 능력이 아니라 적지 않습니다 */
   return out;
 }
@@ -6422,7 +6498,8 @@ function renderFoeBar() {
   $foehp.innerHTML =
     '<div class="hpbar"><i style="width:' + pct + '%"></i>' + 흐트선 + '</div>' +
     '<div class="row">' +
-      '<span class="nm">' + b.name + (g.on ? ' <i class="stgtag">흐트러짐</i>' : '') + 눈금 + '</span>' +
+      '<span class="nm">' + b.name + (g.on ? ' <i class="stgtag">흐트러짐</i>' : '') +
+        (paintCount(b) ? ' <i class="stgtag painttag">' + PAINT_RULE.stack + ' ' + paintCount(b) + '</i>' : '') + 눈금 + '</span>' +
       '<span class="stat">공 ' + b.atk + '　방 ' + b.def + '</span>' +
     '</div>';
 }
@@ -8453,6 +8530,8 @@ function checkPhase(b) {
   /* 페이즈가 바뀌면 흐트러짐이 풀립니다 — 새 페이즈의 첫 행동은 지우지 않습니다(사용자 지침 2026-11-15) */
   /* 페이즈 대사(line)가 있으면 그 대사가 곧 «떨치는» 장면이라, 떨침 줄 · 떨침 대사를 또 내지 않고 조용히 풉니다(사용자 지침 2026-11-19 — 8-4 이창수) */
   if (staggerOn(b)) staggerEnd(b, ph.line ? "phaseQuiet" : "phase");
+  /* 「칠하기」 — 페이즈가 바뀌면 색칠됨이 벗겨집니다(사용자 지침 2026-12-09) */
+  if (paintCount(b)) { b.persist._paint = 0; say("　" + PAINT_RULE.stack + "이 벗겨졌다.", "sys"); }
 }
 
 /* ── 표적 고정 · 광역 배수 · 광역마다 공격 증가 (8장, 사용자 지침 2026-10-25) ──────
@@ -8517,6 +8596,16 @@ function beginTurn() {
   const guardedLast = {};
   for (const w in b.cmds) if (b.cmds[w] === "guard") guardedLast[w] = true;
   b.persist.guardedLast = guardedLast;
+  /* 「출근길의 지령」 claw1Next — 지난 차례에 내려온 지령을 그대로 따른 사람은 이번 차례 공격력 +n(effStats 가 읽음) */
+  const claw1Next = {};
+  for (const w in b.cmds) {
+    const ord = b.mods[w + "_claw1Order"];
+    if (!ord || b.cmds[w] !== ord || !alive(w)) continue;
+    let n = 0;
+    equippedGifts().forEach(g => { const e = g.effect; if (e && e.claw1Next && giftHits(e, w)) n = Math.max(n, e.claw1Next); });
+    if (n) claw1Next[w] = n;
+  }
+  b.persist.claw1Next = claw1Next;
   b.turn++;
   b.cmds = {}; b.mods = {};
   /* 지난 차례에 누가 말을 걸었다면(신해수랜드 연계 등, battleSay 참고) 그
@@ -8526,6 +8615,8 @@ function beginTurn() {
   clearSpeaker();
   b.manage = Math.min(manageCap(), b.manage + (b.turn > 1 ? RULE.manageGain + advisorEffect().gain : 0));
   turnHead(b.turn + ((b.scene && b.scene.turnBase) || 0), b.name, b.hp, b.maxhp);
+  Object.keys(claw1Next).forEach(w =>
+    say("　" + memberName(w) + " — 지령을 따랐다. 이번 차례 공격력 +" + Math.round(claw1Next[w] * 100) + "% (출근길의 지령)", "gain"));
   {
     /* 테마팩 특전 healEvery — 그 턴 머리에 서 있는 전원이 조금 되찹니다 */
     const ps = perkSum();
@@ -9401,6 +9492,7 @@ function useUniqueSkill(who) {
       break;
   }
   say(withJosa(memberName(who), "이") + " 「" + skill.name + "」을 쓴다.", "good");
+  if (paintOf(who)) applyPaint(who, false);   // 「칠하기」 — 고유 능력에 함께 걸립니다(브러쉬는 고유 능력 몫 skillAtk 만)
   /* 기프트 skillAtk(「깨끗한 비늘 브러쉬」) — 쓸 때마다 이 전투가 끝날 때까지 공격력 +n, 겹칩니다.
    * b.persist 는 턴이 넘어가도 남고 새 전투마다 비므로 «그 전투에서» 가 저절로 됩니다(effStats 가 읽음). */
   const skAtk = giftSkillAtkFor(who);
@@ -9425,10 +9517,13 @@ function renderUniqueSkillInfo(who) {
   if (!box) return;
   const skill = who && UNIQUE_SKILLS[who];
   const level = who ? syncLevel(who) : 0;
-  if (!S.battle || !skill || level < 1) { box.innerHTML = ""; return; }
+  const paint = who && S.battle && paintOf(who)
+    ? '<span class="uskill">' + iconMini(memberIconName(who)) + '<b>' + PAINT_RULE.name + '</b> 공격 대신 적을 칠합니다 — ' +
+        PAINT_RULE.stack + ' +1, 1마다 적이 받는 피해 +' + Math.round(PAINT_RULE.per * 100) + '%</span>' : '';
+  if (!S.battle || !skill || level < 1) { box.innerHTML = paint; return; }
   const v = skillTierValue(skill, level);
   /* 능력 이름 앞에 그 작성위원 아이콘(사용자 지침 2026-11-13) — 누구의 능력인지 한눈에 */
-  box.innerHTML = '<span class="uskill">' + iconMini(memberIconName(who)) + '<b>' + skill.name + '</b> ' + skill.desc(v, level) + '</span>';
+  box.innerHTML = '<span class="uskill">' + iconMini(memberIconName(who)) + '<b>' + skill.name + '</b> ' + skill.desc(v, level) + '</span>' + paint;
 }
 
 function askNext() {
@@ -9477,6 +9572,9 @@ function askNext() {
   if (skillNow) {
     list.push({ label: skillNow.skill.name, cls: "skill", key: "t",
                 fn: () => useUniqueSkill(who) });
+  } else if (paintOf(who)) {
+    /* 「칠하기」 — 쓸 액티브 고유 능력이 없는 제4발톱 · 아티스트 인격은 이 칸에 섭니다(PAINT_RULE) */
+    list.push({ label: PAINT_RULE.name, cls: "skill", key: "t", fn: () => usePaint(who) });
   } else {
     /* 능력이 없거나 지금 못 쓰는 사람도 자리는 지킵니다 — 사람마다 손잡이 수가 달라 뒤쪽 손잡이가 옆으로 밀리지 않게(v2.28.11) */
     list.push({ label: "고유 능력", cls: "skill none", disabled: true });
@@ -9859,6 +9957,8 @@ function resolveTurn() {
     if (f2.firstImg) b.firstImg = f2.firstImg;
     if (f2.imgScale) b.imgScale = f2.imgScale;
     say("체력 " + b.hp + " / " + b.maxhp + "　공격 " + b.atk + "　방어 " + b.def, "sys");
+    /* 「칠하기」 — 난입도 페이즈처럼 색칠됨을 벗깁니다(사용자 지침 2026-12-09) */
+    if (paintCount(b)) { b.persist._paint = 0; say("　" + PAINT_RULE.stack + "이 벗겨졌다.", "sys"); }
     shakeScreen(true);
   };
 
@@ -10182,6 +10282,7 @@ function resolveTurn() {
         if (b.mods[t + "_guard"]) dmg *= Math.max(0.05, RULE.correctCut - advisorEffect().correct);
         if (b.mods[t + "_immune"]) dmg *= (1 - b.mods[t + "_immune"]);
         if (b.mods[t + "_fragile"]) dmg *= b.mods[t + "_fragile"];
+        if (b.mods[t + "_paintCut"]) dmg *= (1 - b.mods[t + "_paintCut"]);   // 「흘린 페인트」 — 칠한 차례
         { const lc = lowHpCut(t); if (lc) dmg *= (1 - lc); }       // 화석 기프트 「키티파티」
         if (aoeFirstK) dmg = Math.min(dmg, preCut * (1 - aoeFirstK));
         if (!noStg) dmg *= allyStaggerMult(t);                    // 흐트러진 사람 — 약점처럼 (ALLY_STAGGER_RULE)
@@ -10339,6 +10440,7 @@ function resolveTurn() {
         if (!웅) dmg *= splash;
         if (b.mods[t + "_immune"])  dmg *= (1 - b.mods[t + "_immune"]);
         if (b.mods[t + "_fragile"]) dmg *= b.mods[t + "_fragile"];
+        if (b.mods[t + "_paintCut"]) dmg *= (1 - b.mods[t + "_paintCut"]);   // 「흘린 페인트」 — 칠한 차례
         const stgNow = allyStaggerOn(t);
         dmg *= allyStaggerMult(t);                                 // 흐트러진 사람 — 약점처럼
         dmg = Math.max(1, Math.floor(dmg));
@@ -10388,6 +10490,7 @@ function resolveTurn() {
         let dmg = b.atk * ciK + rnd(4);
         if (b.mods[t + "_immune"])  dmg *= (1 - b.mods[t + "_immune"]);
         if (b.mods[t + "_fragile"]) dmg *= b.mods[t + "_fragile"];
+        if (b.mods[t + "_paintCut"]) dmg *= (1 - b.mods[t + "_paintCut"]);   // 「흘린 페인트」 — 칠한 차례
         dmg *= allyStaggerMult(t);
         dmg = Math.max(1, Math.floor(dmg));
         setHp(t, curHp(t) - dmg);
@@ -10468,6 +10571,7 @@ function resolveTurn() {
     if (b.mods[t + "_taunt"]) dmg *= (1 - b.mods[t + "_taunt"] / 100);
     if (b.mods[t + "_immune"]) dmg *= (1 - b.mods[t + "_immune"]);
     if (b.mods[t + "_fragile"]) dmg *= b.mods[t + "_fragile"];
+    if (b.mods[t + "_paintCut"]) dmg *= (1 - b.mods[t + "_paintCut"]);   // 「흘린 페인트」 — 칠한 차례
     if (t === hero && heroPct) dmg *= (1 - heroPct / 100);
     if (tookFor) dmg *= (1 - tookFor);
     { const lc = lowHpCut(t); if (lc) dmg *= (1 - lc); }         // 화석 기프트 「키티파티」
@@ -25602,19 +25706,69 @@ function outlineDrawIds(tier, force) {
   }
   return out;
 }
+/* 기프트 풀 — 상점 뽑기 풀에 숨은 기프트(noGacha)도 섞습니다. 화석은 빼고(이벤트로), ★★★★ 는 정예 보상에만(elitePts).
+ * 특정 인격 · 시너지 · 사람 · 교육위원에게만 걸리는 기프트는 «이번 판에 지닌» 사람 가운데 걸리는 이가 있을 때만 섭니다
+ * (편성에 서 있지 않아도 보관 중이면 칩니다 — 사용자 지침 2026-12-09). */
 function outlineGiftPool() {
-  const R = OUTLINE_RULE.reward.gift;
-  return giftGachaList().filter(g => !g.fossil && R.pts[g.star]);
+  const R = OUTLINE_RULE.reward.gift, ros = outlineRoster();
+  return (typeof GIFTS !== "undefined" ? GIFTS : []).filter(g => !g.fossil && R.pts[g.star] && outlineGiftFits(g, ros));
 }
-function outlineDrawGifts(tier) {
-  const R = OUTLINE_RULE.reward.gift, all = outlineGiftPool(), out = [];
-  if (tier >= R.topFrom) {
+/* 이번 판에 지닌 사람 — 인격(작성위원) · 지원 작성위원은 members, 보조 교육위원은 advs */
+function outlineRoster() {
+  const members = [], advs = [];
+  Object.keys(SINNERS).forEach(w => ownedIds(w).forEach(id => members.push({
+    name: SINNERS[w].name, title: tagTitle(id.title, SINNERS[w].name),
+    atkType: id.atkType || SINNERS[w].atkType || null, stack: (id.stack || SINNERS[w].stack || {}).key || null })));
+  Object.keys(S.supportsOwned || {}).forEach(k => {
+    const sp = S.supportsOwned[k] && supportBy(k);
+    if (sp) members.push({ name: sp.name, title: tagTitle(sp.title, sp.name), atkType: sp.atkType || null, stack: (sp.stack || {}).key || null });
+  });
+  Object.keys(S.advisorsOwned || {}).forEach(k => {
+    const a = S.advisorsOwned[k] && advisorById(k);
+    if (a) advs.push({ name: a.name, title: tagTitle(a.title, a.name) });
+  });
+  return { members, advs };
+}
+/* 그 기프트가 걸리는 사람이 이번 판에 있는가 — 조건 없는 기프트는 늘 true.
+ * 모두에게 듣는 몫이 함께 있는 것(「작성위원회 명부」 체력 · 「앙갚음 장부」 타격 피해)은 조건 칸이 있어도 거르지 않습니다. */
+function outlineGiftFits(g, ros) {
+  const e = g.effect || {};
+  if (e.all || e.typeDmg) return true;
+  const hit = (list, tags) => list.some(m => tags.some(t => m.title.indexOf(t) >= 0));
+  const named = (list, nm) => list.some(m => m.name === nm);
+  const M = ros.members, A = ros.advs;
+  if (e.tag) return hit(M, [].concat(e.tag));
+  if (e.who) return named(M, e.who);
+  if (e.synergy) {
+    const sy = (typeof SYNERGIES !== "undefined" ? SYNERGIES : []).find(x => x.name === e.synergy || [].concat(x.tag).indexOf(e.synergy) >= 0);
+    return hit(M.concat(A), sy ? [].concat(sy.tag) : [e.synergy]);
+  }
+  if (e.advisorName || e.advisorWho) return named(A, e.advisorName || e.advisorWho);
+  if (e.advisorTag) return hit(A, [e.advisorTag]);
+  if (e.retribTag) return named(M, "유아인") && hit(M, [e.retribTag]);   // 「보복」 은 유아인의 것
+  if (e.atkTypeIs) return M.some(m => m.atkType === e.atkTypeIs);
+  if (e.stackGuard) return M.some(m => m.stack === e.stackGuard.key);
+  return true;
+}
+/* 정예 전투 보상에만 섞는 ★★★★ (elitePts — 사용자 지침 2026-12-09). 상점 뽑기에 없는(noGacha) 것들이라 따로 모읍니다.
+ * 하나만 지니는 규칙(outlineGiftOk) — 다른 ★★★★ 를 가졌으면 빼고, 같은 것은 다 오르기 전까지 «강화» 로 남깁니다. */
+function outlineEliteGiftPool() {
+  const E = OUTLINE_RULE.reward.gift.elitePts || {}, ros = outlineRoster();
+  return (typeof GIFTS !== "undefined" ? GIFTS : []).filter(g => !g.fossil && E[g.star] && outlineGiftFits(g, ros) &&
+    ((S.giftsOwned || {})[g.name] ? giftLv(g.name) < (g.up || []).length : outlineGiftOk(g)));
+}
+function outlineDrawGifts(tier, kind) {
+  const R = OUTLINE_RULE.reward.gift, elite = kind === "elite" && R.elitePts;
+  const pts = elite ? Object.assign({}, R.pts, R.elitePts) : R.pts;
+  const all = elite ? outlineGiftPool().concat(outlineEliteGiftPool()) : outlineGiftPool(), out = [];
+  const fixed = elite && R.eliteBudget && R.eliteBudget[(OUTLINE && OUTLINE.stage) || 1];
+  if (!fixed && tier >= R.topFrom) {
     const top = all.filter(g => g.star === 3);
     while (out.length < OUTLINE_REWARD_N && top.length) out.push(top.splice(rnd(top.length), 1)[0].name);
     return out;
   }
   const pool = st => all.filter(g => g.star === st && out.indexOf(g.name) < 0);
-  outlineFillCombo(outlineStarCombo(R.pts, tier + R.base, x => pool(x).length > 0), pool, g => out.push(g.name));
+  outlineFillCombo(outlineStarCombo(pts, fixed || tier + R.base, x => pool(x).length > 0), pool, g => out.push(g.name));
   return out;
 }
 function outlineDrawAdvs(tier, force) {
@@ -25644,7 +25798,7 @@ function outlineForceAdv(out, force) {
 }
 function outlineRewardDraw(rw, which) {
   if (!which || which === "ids")   rw.ids   = outlineDrawIds(rw.tier, rw.force);
-  if (!which || which === "gifts") rw.gifts = outlineDrawGifts(rw.tier);
+  if (!which || which === "gifts") rw.gifts = outlineDrawGifts(rw.tier, rw.kind);
   if (!which || which === "advs")  rw.advs  = outlineDrawAdvs(rw.tier, rw.force);
 }
 /* 동기화 +1 을 세울 수 있는가 — 그 인격을 가졌거나, 그 사람의 ★★ 이상 인격이 하나라도 있으면 */
@@ -25762,9 +25916,10 @@ function outlineDrawReward() {
     const g = giftById(nm);
     if (!g) return;
     const have = !!(S.giftsOwned || {})[g.name], lv = giftLv(g.name), max = (g.up || []).length;
+    /* ★★★★ 를 처음 얻는 칸은 «고정» — 하나만 지니므로 한 번 고르면 다른 ★★★★ 로 바꿀 수 없습니다(사용자 지침 2026-12-09) */
     h += have && lv < max
       ? '<button class="olsync" data-rwgup="' + g.name + '">강화 ' + lv + ' → ' + (lv + 1) + '단계</button>'
-      : '<button class="olsync" disabled>' + (have ? '강화 ' + lv + '단계 (최대)' : '강화') + '</button>';
+      : '<button class="olsync" disabled>' + (have ? '강화 ' + lv + '단계 (최대)' : g.star === 4 ? '고정' : '강화') + '</button>';
   });
   h += '</div>';
   }

@@ -190,6 +190,8 @@
     background:var(--gold);box-shadow:0 0 0 1px rgba(0,0,0,.55);
   }
   #foehp .hpbar .stgline.used{opacity:.28;}
+  /* 「칠하기」 색칠됨 (engine.js PAINT_RULE, 2026-12-09) — 흐트러짐 표와 같은 꼴, 물감 빛 */
+  #foehp .stgtag.painttag{border-color:#b0427a;background:#3a1730;color:#ffb3d9;}
   #foehp.stg .hpbar i, body.battling #foehp.stg .hpbar i{background:#8b8794;}
   #foehp .stgtag{
     display:inline-block;margin-left:6px;padding:1px 6px;border-radius:3px;
@@ -2515,27 +2517,27 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.4.1"></script>
-<script src="data/vault.js?v=3.4.1"></script>
-<script src="data/characters.js?v=3.4.1"></script>
-<script src="data/skills.js?v=3.4.1"></script>
-<script src="data/allies.js?v=3.4.1"></script>
-<script src="data/gifts.js?v=3.4.1"></script>
-<script src="data/pickup.js?v=3.4.1"></script>
-  <script src="data/hard.js?v=3.4.1"></script>
-<script src="data/achievements.js?v=3.4.1"></script>
-<script src="data/mail.js?v=3.4.1"></script>
-<script src="data/notice.js?v=3.4.1"></script>
-<script src="data/patch.js?v=3.4.1"></script>
-<script src="data/event.js?v=3.4.1"></script>
-<script src="data/reward.js?v=3.4.1"></script>
-<script src="data/tutorial.js?v=3.4.1"></script>
-<script src="data/foes.js?v=3.4.1"></script>
-<script src="data/story.js?v=3.4.1"></script>
-<script src="data/mirrorpacks.js?v=3.4.1"></script>
-<script src="data/outline.js?v=3.4.1"></script>
-<script src="data/bgm.js?v=3.4.1"></script>
-<script src="engine.js?v=3.4.1"></script>
+<script src="data/access.js?v=3.4.2"></script>
+<script src="data/vault.js?v=3.4.2"></script>
+<script src="data/characters.js?v=3.4.2"></script>
+<script src="data/skills.js?v=3.4.2"></script>
+<script src="data/allies.js?v=3.4.2"></script>
+<script src="data/gifts.js?v=3.4.2"></script>
+<script src="data/pickup.js?v=3.4.2"></script>
+  <script src="data/hard.js?v=3.4.2"></script>
+<script src="data/achievements.js?v=3.4.2"></script>
+<script src="data/mail.js?v=3.4.2"></script>
+<script src="data/notice.js?v=3.4.2"></script>
+<script src="data/patch.js?v=3.4.2"></script>
+<script src="data/event.js?v=3.4.2"></script>
+<script src="data/reward.js?v=3.4.2"></script>
+<script src="data/tutorial.js?v=3.4.2"></script>
+<script src="data/foes.js?v=3.4.2"></script>
+<script src="data/story.js?v=3.4.2"></script>
+<script src="data/mirrorpacks.js?v=3.4.2"></script>
+<script src="data/outline.js?v=3.4.2"></script>
+<script src="data/bgm.js?v=3.4.2"></script>
+<script src="engine.js?v=3.4.2"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {

@@ -519,7 +519,7 @@ const SINNERS = {
       { star: 2, tier: 2.0, title: "북부 총기 협회 4과", atkType: "pierce",          atk: 22, def: 6,  hp: 68, note: "화력으로 밀어보죠." },
       { star: 3, tier: 3.2, title: "LST E.G.O :: 너 대머리",      atk: 33, def: 13, hp: 116, note: "대머리 아니라고." },
       /* 이름 바꿈 (사용자 지침 2026-11-24) — was 한 줄이 있어야 옛 보관함이 이 인격을 잃지 않습니다 */
-      { star: 3, tier: 3.0, title: "제4발톱 야수파 도슨트",       atk: 23, def: 15, hp: 106 , note: "이 미학을 아시겠어요?",
+      { star: 3, tier: 3.0, title: "제4발톱 야수파 도슨트",       atk: 23, def: 15, hp: 106 , paint: true, note: "이 미학을 아시겠어요?",
         was: "제4발톱 도슨트" },
       { star: 3, tier: 3.2, title: "LST E.G.O :: 아누로그나투스", atk: 35, def: 12, hp: 110, note: "날아오를 준비." },
       { star: 3, tier: 3.2, title: "N사 E.G.O :: 강철, 털",       atk: 31, def: 18, hp: 114, note: "털, 그리고 강철" },
@@ -588,7 +588,7 @@ const SINNERS = {
        * 대신 «가장 잘 쓰러지는» 인격입니다. 「치프버틀러의 비급서」와 짝지으면 더 극단이 됩니다. */
       { star: 3, tier: 3.1, title: "모나크 치프버틀러",                   atk: 38, def: 8,  hp: 83,  note: "찻잔을 드는 손으로." },
       /* 3.1성급 — 실효 예산 63.5 (머리말 「잣대」 참고). 표준형 29/13/109 */
-      { star: 3, tier: 3.1, title: "제4발톱 야수파 스튜던트", atk: 29, def: 13, hp: 109, note: "짐승은 짐승답게.",
+      { star: 3, tier: 3.1, title: "제4발톱 야수파 스튜던트", atk: 29, def: 13, hp: 109, paint: true, note: "짐승은 짐승답게.",
         was: "제4발톱 야수파" },   /* 이름 바꿈 (사용자 지침 2026-11-24) — 옛 보관함이 잃지 않도록 */
       /* 3.3성급 · 튼튼한 결 (7.5장 코드레드, 사용자 지침 2026-09-03) — 실효 75.1 을 방어·체력에.
        * 성시윤의 「제3발톱 작은형님」과 제목이 겹치는 것은 괜찮다고 확인받았습니다 */
@@ -721,7 +721,7 @@ const SINNERS = {
       { star: 3, tier: 3.0, title: "남부 협회 3과 부장", atk: 25, def: 14, hp: 100, note: "바다라고 다를 건 없네."  },
       /* 공격·방어 위주로 재분배 — 3성 평균(26/12/100) 대비 atk +31%·def +33%,
        * hp 는 평균 그대로 — 사용자 지침 */
-      { star: 3, tier: 3.1, title: "살수 아티스트",      atk: 32, def: 15, hp: 94, note: "트위터 60만 좋아요"  },
+      { star: 3, tier: 3.1, title: "살수 아티스트",      atk: 32, def: 15, hp: 94, note: "트위터 60만 좋아요", paint: true  },   // paint — 고유 효과 「칠하기」(engine.js PAINT_RULE)
       { star: 3, tier: 3.2, title: "영덕의 요리사", atkType: "slash",      atk: 21, def: 25, hp: 140, note: "담는 게 반이에요, 반."  },
       /* 3.2성급 — 제1발톱 지령의 첫 인격 (7.5장, 사용자 지침 2026-08-31 ⑤).
        * claw1Line — 지령을 따라 공격이 강화될 때 하는 한마디(engine.js 의 claw1LineFor). */
