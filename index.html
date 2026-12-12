@@ -171,6 +171,10 @@
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
   #foehp .row{display:flex;justify-content:space-between;align-items:baseline;margin-top:3px;}
+  /* 이름 줄 높이를 못 박습니다 — 전투 중 이름 옆 딱지(railtag · stgtag)의 테두리가 줄을 1px 늘려,
+   * 빈 상자(ghost)일 때와 높이가 달라져 기록칸이 1px 출렁였습니다(사용자 지침 2026-12-12). 딱지는 줄 안에 들게 낮춤 */
+  #foehp .row{height:22px;line-height:22px;}
+  #foehp .row .railtag, #foehp .row .stgtag{line-height:14px;}
   #foehp .nm{color:var(--text-2);font-weight:700;font-size:12.5px;}
   #foehp .stat{color:var(--muted);font-size:12.5px;}
   body.battling #foehp .nm{color:var(--b-text);}
@@ -928,6 +932,11 @@
   .olpath{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0;}
   .olpath span{color:var(--muted);font-size:12px;min-width:56px;}
   .olreward .olrwhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  /* 보상 창 — 맨 위 «지금 편성 · 가진 기프트» 요약(돌입 준비 창의 진행 중인 판 요약을 그대로) */
+  /* 보상 창의 요약은 «편성 · 기프트» 둘만 — 진행(도상 · 몇 번째)은 고르는 데 쓰지 않아 뺌 */
+  /* 카드 셋과 그 아래 동기화 · 강화 칸 셋이 «세로로 짝» 이어야 하므로, 창이 좁아도 늘 셋 나란히 */
+  #sheet .olreward .grid.three{grid-template-columns:repeat(3,minmax(0,1fr));}
+  #sheet .olreward{margin:0;}
   .olreward .olcompass{margin-left:auto;display:flex;align-items:center;gap:4px;color:var(--text-2);font-weight:400;font-size:13px;}
   .olreward .olrwsec{display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px;color:var(--text);}
   .olreward .olreroll{display:flex;align-items:center;gap:4px;padding:4px 10px;font-size:12.5px;}
@@ -1417,6 +1426,101 @@
   .olrankslot .sub b{color:var(--text);}
   .olrkneed{color:var(--dim);}
   /* 돌입 준비 창 — 진행 중인 판 요약: 컴퓨터는 한 줄에 박스 셋, 휴대폰은 박스 하나(2026-12-08) */
+  /* 보상 창 위 요약 — 진행 한 줄 + 작성위원 · 교육위원 · 기프트 상자 */
+  .olrwsum{margin:4px 0 14px;display:flex;flex-direction:column;gap:6px;}
+  .olrwprog{margin:4px 0 8px;}
+  .olrwfold > summary{list-style:none;cursor:pointer;}
+  .olrwfold > summary::-webkit-details-marker{display:none;}
+  .olrwfold > summary .olrwbh{margin-bottom:0;}
+  .olrwfold[open] > summary .olrwbh{margin-bottom:6px;}
+  .olrwfold > summary .olrwbh b::before{content:"▸ ";color:var(--text-2);font-weight:400;}
+  .olrwfold[open] > summary .olrwbh b::before{content:"▾ ";}
+  .olrwbh .who{margin-left:8px;font-size:11.5px;font-weight:400;color:var(--text-2);}
+  .olreward + .olrwsum{margin-top:14px;}
+  .olrwsynbox{display:flex;align-items:center;gap:10px;}
+  .olrwsynbox > .olrwbh{margin:0;flex:none;}
+  .olrwsynbox > .olrwbh .sub{margin-left:4px;}
+  .olrwsynbox > .olrwsyn{flex:1;min-width:0;}
+  .olrwprog{font-size:12.5px;color:var(--text-2);display:flex;align-items:center;gap:4px;flex-wrap:wrap;}
+  .olrwprog b{color:var(--text);}
+  .olrwprog .icmini{width:16px;height:16px;margin:0 2px 0 0;}
+  .olrwprog .bad{color:#e07070;}
+  .olrwbox{border:1px solid var(--line);background:var(--panel);padding:7px 9px;}
+  .olrwbh{display:flex;align-items:center;gap:6px;margin-bottom:6px;}
+  .olrwbh .icmini{width:18px;height:18px;margin:0;}
+  .olrwbh b{color:var(--gold);font-size:13px;}
+  .olrwbh .sub{margin-left:auto;font-size:11.5px;}
+  .olrwchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:4px;}
+  .olrwchip{display:flex;align-items:center;gap:5px;min-width:0;padding:3px 6px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);}
+  .olrwchip .icmini{width:20px;height:20px;margin:0;flex:none;}
+  .olrwchip .nm{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  .olrwchip .sub{margin-left:auto;font-size:10.5px;white-space:nowrap;flex:none;}
+  .olrwchip.down{opacity:.5;}
+  .olrwchip.down .nm{text-decoration:line-through;}
+  /* 작성위원 — 선 세 사람 · 시너지 · 접힌 대기 / 교육위원 — 인격 이름과 효과 */
+  .olrwfront{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;}
+  .olrwmem{display:flex;align-items:center;gap:6px;min-width:0;padding:5px 7px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);}
+  .olrwmem .icmini{width:24px;height:24px;margin:0;flex:none;}
+  .olrwmem .tx{min-width:0;flex:1;}
+  .olrwmem .nm{display:flex;align-items:baseline;gap:6px;font-size:13px;color:var(--text);font-weight:700;}
+  .olrwmem .hp{margin-left:auto;font-size:11px;font-weight:400;color:var(--text-2);white-space:nowrap;}
+  .olrwmem .id{font-size:11px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .olrwmem .id .star{font-size:9.5px;}
+  .olrwmem.down{opacity:.5;} .olrwmem.down .nm{text-decoration:line-through;}
+  .olrwmem.empty{justify-content:center;border-style:dashed;min-height:40px;}
+  .olrwsyn{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;font-size:11.5px;color:var(--text-2);overflow-x:auto;scrollbar-width:thin;padding-bottom:2px;}
+  .olrwsyn .lb{flex:none;}
+  .olrwsyn .syn{flex:none;cursor:pointer;white-space:nowrap;}
+  .olrwsyn > .sub{white-space:nowrap;}
+  .olrwsyn .lb{color:var(--gold);font-size:11px;}
+  .olrwmore{margin-top:6px;}
+  .olrwmore summary{cursor:pointer;font-size:11.5px;color:var(--text-2);}
+  .olrwbench{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:5px;}
+  .olrwb{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text);}
+  .olrwb .icmini{width:18px;height:18px;margin:0;}
+  .olrwb .sub{font-size:10.5px;}
+  .olrwb.down{opacity:.5;text-decoration:line-through;}
+  .olrwadvs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;}
+  .olrwadv{display:flex;align-items:flex-start;gap:6px;min-width:0;padding:5px 7px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);}
+  .olrwadv .icmini{width:24px;height:24px;margin:0;flex:none;}
+  .olrwadv .tx{min-width:0;}
+  .olrwadv .nm{font-size:13px;font-weight:700;color:var(--text);}
+  .olrwadv .nm .star{font-size:10px;}
+  .olrwadv .ti{font-size:11px;font-weight:400;color:var(--text-2);}
+  .olrwadv .ef{font-size:11.5px;color:var(--text-2);line-height:1.35;margin-top:1px;}
+  @media (max-width:640px){
+    .olrwmem{padding:4px 5px;gap:4px;}
+    .olrwmem .icmini{width:18px;height:18px;}
+    .olrwmem .nm{font-size:12px;gap:3px;}
+    .olrwmem .hp{font-size:10px;}
+    .olrwmem .id{font-size:10.5px;white-space:normal;line-height:1.3;}   /* 인격 이름은 꺾어서라도 다 보이게 */
+    .olrwadvs{grid-template-columns:1fr;}
+    .olrwadv .ef{font-size:11px;}
+  }
+  /* 기프트 상자 — 넓은 화면은 한 줄 넷(칸 폭 고정, 긴 이름은 잘림), 좁은 화면은 한 줄 여덟(아이콘만). 누르면 쪽지 */
+  .gifts .olrwchips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;}
+  .gifts .gift{display:flex;align-items:center;gap:3px;min-width:0;font-size:12px;color:var(--text);cursor:pointer;white-space:nowrap;overflow:hidden;}
+  .gifts .gift .icmini{width:20px;height:20px;margin:0;flex:none;}
+  .gifts .gift .star{font-size:10px;flex:none;}
+  .gifts .gift .gtx{overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  @media (max-width:640px){
+    .gifts .olrwchips{grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;}
+    .gifts .gift{justify-content:center;padding:3px 0;}
+    .gifts .gift .star,.gifts .gift .gtx{display:none;}
+    .gifts .gift .icmini{width:24px;height:24px;}
+  }
+  @media (max-width:640px){
+    .olrwsum{gap:5px;}
+    .olrwbox{padding:6px 7px;}
+    .olrwbh{margin-bottom:4px;}
+    /* 작성위원은 세 칸 — 이름 밑에 체력 */
+    .olrwchips{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;}
+    .olrwchip{padding:3px 4px;gap:4px;}
+    .olrwchip .icmini{width:18px;height:18px;}
+    .olrwchip:has(.sub){display:grid;grid-template-columns:18px minmax(0,1fr);column-gap:4px;}
+    .olrwchip:has(.sub) .icmini{grid-row:span 2;}
+    .olrwchip:has(.sub) .sub{margin:0;font-size:10px;}
+  }
   .olsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
   .olsumbox{border:1px solid var(--line);background:var(--panel);padding:9px 11px;min-width:0;}
   .olsumhead{display:flex;align-items:center;gap:6px;margin-bottom:5px;}
@@ -2212,7 +2316,13 @@
     header .brand{font-size:14px;letter-spacing:.14em;}
     header .chap{display:none;}                 /* 장 제목은 접습니다 */
 
+    /* 기록칸 높이 — 한 기기 안에서는 어떤 화면이든 늘 같은 높이(사용자 지침 2026-12-12 — 내용 따라 출렁이지 않게).
+     *  기기마다는 화면 높이에 맞춰 달리 잡습니다: 전투 화면의 맨 아래 단추까지가 한 화면에 들도록
+     *  «화면 높이 − 기록칸 말고 나머지(약 560px)», 다만 지금까지의 180 보다 작아지지 않고 300 을 넘지 않게.
+     *  svh(주소창이 보일 때의 화면 높이)를 써서 굴리다 주소창이 접혀도 높이가 바뀌지 않습니다. svh 를 모르는 브라우저는 180.
+     *  560 은 2026-12-12 폰(390 폭) 전투 화면에서 잰 값(단추 끝 733 − 기록칸 180 + 여유 7) — 아래 칸이 늘면 이 값을 올리십시오. */
     #log{height:180px;padding:11px 13px;font-size:14px;}
+    @supports (height:100svh){ #log{height:clamp(180px, calc(100svh - 560px), 300px);} }
     /* 큰 피해 숫자도 무대가 낮아진 만큼 줄입니다 */
     .scenebox .dmgfx{font-size:34px;}
     .scenebox .dmgfx.crit{font-size:42px;}
@@ -2316,16 +2426,17 @@
     #log .packgate .pgpath,#log .packgate .pgperk{display:none;}
     #log .packgate .pgcard > .sub{display:none;}     /* «특전 없음» */
     #log .packgate .pgfuse{margin-top:5px;padding:2px 6px;}
-    /* 개요구축 — 폰(2026-12-08). 보상 · 이벤트 고르는 창이 서는 동안만 기록칸을 화면 60%까지 늘립니다(평소 180 은 그대로).
-     * 보상 카드는 셋 나란히 두되 아이콘을 위로 올려 글이 한 글자씩 세로로 쪼개지지 않게, 동기화 · 강화 칸도 한 줄로 */
-    #log:has(.olreward),#log:has(.olevent){height:auto;max-height:60vh;min-height:180px;}
-    #log .olreward .grid.three > *{min-width:0;}
-    #log .olreward .slot.hasic{flex-direction:column;align-items:center;text-align:center;gap:6px;padding:9px 6px;}
-    #log .olreward .slot.hasic > div:last-child{min-width:0;width:100%;word-break:keep-all;overflow-wrap:anywhere;}
-    #log .olreward .olrw .nm{font-size:12.5px;line-height:1.35;}
-    #log .olreward .olrw .sub{font-size:11px;line-height:1.4;}
-    #log .olreward .olsync{padding:6px 3px;font-size:11px;white-space:nowrap;letter-spacing:-.02em;}
-    #log .olreward .olrwhead{row-gap:4px;}
+    /* 개요구축 — 폰(2026-12-08). 보상 카드는 셋 나란히 두되 아이콘을 위로 올려 글이 한 글자씩 세로로 쪼개지지 않게, 동기화 · 강화 칸도 한 줄로.
+     * 보상은 이제 창(#sheet)에 서고, 이벤트 고르기 상자는 기록칸에 섭니다 — 둘 다 .olreward 라 #log 를 떼고 적습니다.
+     * 창에서는 자리가 넉넉하니 설명 글을 11 → 12px 로(사용자 지침 2026-12-12) */
+    .olreward .grid.three > *{min-width:0;}
+    .olreward .slot.hasic{flex-direction:column;align-items:center;text-align:center;gap:6px;padding:9px 6px;}
+    .olreward .slot.hasic > div:last-child{min-width:0;width:100%;word-break:keep-all;overflow-wrap:anywhere;}
+    .olreward .olrw .nm{font-size:12.5px;line-height:1.35;}
+    .olreward .olrw .sub{font-size:11px;line-height:1.4;}
+    #sheet .olreward .olrw .sub{font-size:12px;line-height:1.45;}
+    .olreward .olsync{padding:6px 3px;font-size:11px;white-space:nowrap;letter-spacing:-.02em;}
+    .olreward .olrwhead{row-gap:4px;}
     #log .olevent .olevc{padding:9px 11px;}
     #log .olevent .olevc .sub{font-size:12px;}
     .mrcard{padding:20px 14px 18px;}
@@ -2529,27 +2640,27 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.4.4"></script>
-<script src="data/vault.js?v=3.4.4"></script>
-<script src="data/characters.js?v=3.4.4"></script>
-<script src="data/skills.js?v=3.4.4"></script>
-<script src="data/allies.js?v=3.4.4"></script>
-<script src="data/gifts.js?v=3.4.4"></script>
-<script src="data/pickup.js?v=3.4.4"></script>
-  <script src="data/hard.js?v=3.4.4"></script>
-<script src="data/achievements.js?v=3.4.4"></script>
-<script src="data/mail.js?v=3.4.4"></script>
-<script src="data/notice.js?v=3.4.4"></script>
-<script src="data/patch.js?v=3.4.4"></script>
-<script src="data/event.js?v=3.4.4"></script>
-<script src="data/reward.js?v=3.4.4"></script>
-<script src="data/tutorial.js?v=3.4.4"></script>
-<script src="data/foes.js?v=3.4.4"></script>
-<script src="data/story.js?v=3.4.4"></script>
-<script src="data/mirrorpacks.js?v=3.4.4"></script>
-<script src="data/outline.js?v=3.4.4"></script>
-<script src="data/bgm.js?v=3.4.4"></script>
-<script src="engine.js?v=3.4.4"></script>
+<script src="data/access.js?v=3.5.0"></script>
+<script src="data/vault.js?v=3.5.0"></script>
+<script src="data/characters.js?v=3.5.0"></script>
+<script src="data/skills.js?v=3.5.0"></script>
+<script src="data/allies.js?v=3.5.0"></script>
+<script src="data/gifts.js?v=3.5.0"></script>
+<script src="data/pickup.js?v=3.5.0"></script>
+  <script src="data/hard.js?v=3.5.0"></script>
+<script src="data/achievements.js?v=3.5.0"></script>
+<script src="data/mail.js?v=3.5.0"></script>
+<script src="data/notice.js?v=3.5.0"></script>
+<script src="data/patch.js?v=3.5.0"></script>
+<script src="data/event.js?v=3.5.0"></script>
+<script src="data/reward.js?v=3.5.0"></script>
+<script src="data/tutorial.js?v=3.5.0"></script>
+<script src="data/foes.js?v=3.5.0"></script>
+<script src="data/story.js?v=3.5.0"></script>
+<script src="data/mirrorpacks.js?v=3.5.0"></script>
+<script src="data/outline.js?v=3.5.0"></script>
+<script src="data/bgm.js?v=3.5.0"></script>
+<script src="engine.js?v=3.5.0"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {

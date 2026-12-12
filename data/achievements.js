@@ -490,7 +490,7 @@ const ACHIEVEMENTS = [
   },
   {
     name: "쾌속주행",
-    desc: "100턴 이내에 개요구축 클리어",
+    desc: "100턴 이내에 마감전야 클리어",
     reward: OL_ACH_REWARD,
     when: Object.assign({ where: "outline", clear: "outline:clear" }, { turnsMax: 100 }),
     give: OL_ACH_GIVE,

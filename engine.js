@@ -11,8 +11,8 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.4.4";
-const VERSION_NAME = "개요구축";
+const VERSION = "3.5.0";
+const VERSION_NAME = "마감전야";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
 const RULE = {
@@ -1811,7 +1811,7 @@ function vaultChangeGroups() {
   const ok = S.olRankNote;
   if (ok) out.push({
     head: OUTLINE_RULE.name + " 주간 랭킹 " + ok.rank + "등",
-    lines: ["지난주(" + ok.week.replace(/-/g, ".") + " 월요일부터) " + OUTLINE_RULE.name + "을 <b>" + ok.turns + "턴</b>에 완주해 <b>" + ok.rank + "등</b>을 했습니다."]
+    lines: ["지난주(" + ok.week.replace(/-/g, ".") + " 월요일부터) " + OUTLINE_RULE.name + josa(OUTLINE_RULE.name, "을") + " <b>" + ok.turns + "턴</b>에 완주해 <b>" + ok.rank + "등</b>을 했습니다."]
       .concat(ok.give.map(x => "<b>" + x + "</b>" + josa(x.replace(/<[^>]*>/g, ""), "을") + " 보관함에 넣어 드렸습니다."))
   });
   return out;
@@ -6174,11 +6174,23 @@ function pxNewBurst() {
  * pixelfx 의 shatter-wipe(판이 덮이고 금 가 깨지는 전환)를 거꾸로 틉니다 — 조각이 날아와 금 간 판으로
  * 맞물리고, 금이 지워진 뒤 판이 걷혀 그림이 다시 보입니다. 시트는 16:9, 칸은 납작하므로 너비에 맞추고 위아래를 자릅니다. */
 const PX_MIRROR = { src: "assets/fx/픽셀-거울.png", n: 43, w: 320, h: 180, cols: 5, fps: 15 };
-function pxMirrorMend() {
-  const st = document.getElementById("stage"), m = PX_MIRROR;
-  if (!st || !RULE.gachaFxMs) return;
+function pxMirrorMend() { pxStageSheet(PX_MIRROR, { reverse: true }); }
+
+/* 마감전야(v3.5.0) — 이야기 그림 칸을 통째로 덮는 전환 둘. 거울 완주와 같은 방식(칸 너비에 맞추고 위아래를 자름).
+ *  off    — 판이 끝남(짐). transitions/crt-off 의 앞 1초(꺼지는 데까지)만 — 옛 화면처럼 한 줄로 오므라들며 꺼지고,
+ *           «가상 공간이 하나둘 꺼져 간다» 와 짝. 마지막 장(꺼진 화면)을 hold 동안 둔 뒤 흐려집니다.
+ *  glitch — 도상 넘김. transitions/glitch-wipe — 화면이 지직거리며 덮였다 걷힘. 다 덮인 장(cover)에서 다음 도상 배경으로 바꿉니다. */
+const PX_STAGE_WIPE = {
+  off:    { src: "assets/fx/픽셀-꺼짐.png", n: 15, w: 320, h: 180, cols: 3, fps: 15, hold: 1400, fade: 700 },
+  glitch: { src: "assets/fx/픽셀-지직.png", n: 28, w: 320, h: 180, cols: 4, fps: 15, cover: 13 }
+};
+/* #stage 위에 칸을 덮는 시트를 한 번 — opt.reverse 거꾸로 · opt.onCover(m.cover 번째 장에서 한 번) */
+function pxStageSheet(m, opt) {
+  opt = opt || {};
+  const st = document.getElementById("stage");
+  if (!st || !RULE.gachaFxMs) { if (opt.onCover) opt.onCover(); return; }
   const r = st.getBoundingClientRect();
-  if (!r.width || !r.height) return;
+  if (!r.width || !r.height) { if (opt.onCover) opt.onCover(); return; }
   const k = r.width / m.w, off = (m.h * k - r.height) / 2;
   const el = document.createElement("div");
   el.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:7;" +
@@ -6187,17 +6199,33 @@ function pxMirrorMend() {
   const show = f => {
     el.style.backgroundPosition = "-" + (f % m.cols) * m.w * k + "px -" + (Math.floor(f / m.cols) * m.h * k + off) + "px";
   };
+  let covered = false;
+  const cover = () => { if (!covered) { covered = true; if (opt.onCover) opt.onCover(); } };
   const url = assetURL(m.src), img = new Image();
+  img.onerror = cover;
   img.onload = () => {
-    if (!st.isConnected) return;
+    if (!st.isConnected) return cover();
     if (getComputedStyle(st).position === "static") st.style.position = "relative";
     el.style.backgroundImage = 'url("' + url + '")';
-    let f = m.n - 1;
-    show(f);
+    let i = 0;
+    const at = () => opt.reverse ? m.n - 1 - i : i;
+    show(at());
     st.appendChild(el);
     const t = setInterval(() => {
-      if (!el.isConnected || --f < 0) { clearInterval(t); el.remove(); return; }
-      show(f);
+      if (!el.isConnected) { clearInterval(t); cover(); return; }
+      if (++i >= m.n) {
+        clearInterval(t);
+        if (!m.hold) { el.remove(); return; }
+        /* 마지막 장을 잠시 두었다가 흐려지며 걷힘 */
+        setTimeout(() => {
+          el.style.transition = "opacity " + (m.fade || 500) + "ms";
+          el.style.opacity = "0";
+          setTimeout(() => el.remove(), m.fade || 500);
+        }, m.hold);
+        return;
+      }
+      show(at());
+      if (m.cover != null && i === m.cover) cover();
     }, 1000 / m.fps);
   };
   img.src = url;
@@ -6506,7 +6534,7 @@ function foeBarIdleLabel() {
 function renderFoeBar() {
   const b = S.battle;
   if (!b) {
-    if (AT_GLASS || inPlay()) {
+    if (AT_GLASS || inPlay() || (S && S.mirror)) {   // 거울 · 철도 · 마감전야는 갈림길 · 보상처럼 장면이 빈 자리에서도(사용자 지침 2026-12-12 — 기록칸이 밀리지 않게)
       /* 빈 상자에는 지금 어디인지를 겁니다(사용자 지침 2026-11-13) — 이야기는 장소, 거울 던전은 테마팩, 거울굴절철도는 갈래 이름.
        * 꼴(체력바 + 이름 줄)은 그대로 두고 감춰 높이를 전투 때와 같게 맞추고, 이름만 그 위에 얹습니다. */
       const label = String(foeBarIdleLabel() || "").replace(/</g, "&lt;");
@@ -9486,6 +9514,11 @@ function skillAvailable(who) {
 /* who 가 손잡이를 눌러 고유 능력을 쓴다. 손해 볼 일이 없는(교정·독촉 같은)
  * 관리력과 달리 이건 그 사람의 이번 차례를 대신하는 명령이라, 고르고 나면
  * 바로 askNext() 로 다음 사람에게 넘어갑니다(공격·방어와 같은 자리). */
+/* 김하주 「반격」 한마디 — 반격이 들어가는 순간 둘 중 하나(사용자 지침 2026-12-12) */
+const COUNTER_LINES = {
+  base:   ["고작 그정도로 까분거야?", "되갚아줄게."],
+  artist: ["황홀경이군.", "피로 물들었군."]           // 「살수 아티스트」를 끼고 있을 때
+};
 function useUniqueSkill(who) {
   const b = S.battle;
   const avail = skillAvailable(who);
@@ -10672,26 +10705,38 @@ function resolveTurn() {
       tag: [되받음 ? "되받아치기" : heavy ? "강타" : "", eased].filter(Boolean).join("·") });
 
     /* 반격 — 맞고도 살아 있으면, 방금 «경감되기 전» 받은 피해(rawDmg)에
-     * ×v 를 곱해 그대로 되돌려준다(사용자 지침 2026-09-02). */
+     * ×v 를 곱해 그대로 되돌려준다(사용자 지침 2026-09-02).
+     * 맞는 연출(allyHitFx)이 끝난 뒤 한 박자 쉬고 칩니다 — 예전에는 맞는 순간과 같은 때에 쳐서
+     * 참격 · 흔들림이 맞는 연출에 묻혔고, 기록 줄에도 아이콘(who)이 없었습니다(사용자 지침 2026-12-12).
+     * 보통 공격과 같게: 효과음 · 확정 치명 연출 · 줄 앞 아이콘. */
+    const rest = () => {
+      /* 되받아치기 한 대 뒤에도 몰아칩니다(counterGust — 반격 차례마다 늘, 사용자 지침 2026-11-20) */
+      if (ciK && 되받음 && !partyLost())
+        counterGust("▶ 이어서 " + withJosa(ciNm, "이") + " 판 전체에 몰아친다!");
+      if (partyLost()) return setTimeout(defeat, holdMs(RULE.turnGapMs));
+      setTimeout(afterFoe, holdMs(RULE.turnGapMs));
+    };
     if (b.mods[t + "_counter"] && alive(t)) {
-      const ty = atkTypeHit(b, t);             // 공격 유형 — 반격도 그 사람의 유형으로
-      const cdmg = Math.max(1, Math.floor(rawDmg * b.mods[t + "_counter"] * ty.mult));
-      b.hp -= cdmg;
-      say(memberName(t) + "의 반격! — " + cdmg + " 피해" + ty.tag, "crit");
-      foeHit(0, cdmg, false, ty.type);
-      staggerCheck(b);
-      checkJoinIn();
-      render();
-      if (finishReached(b)) return setTimeout(finishBlow, holdMs(RULE.turnGapMs));   // 반격으로 턱을 넘어도 마무리 일격
-      if (b.hp <= 0) return setTimeout(victory, holdMs(RULE.turnGapMs));
+      return setTimeout(() => {
+        if (S.battle !== b) return;
+        /* 반격 한마디 — 둘 중 무작위. 「살수 아티스트」를 끼고 있으면 그 인격의 말로(사용자 지침 2026-12-12) */
+        const cid = idByKey(S.equip && S.equip[t]);
+        const lines = (cid && cid.title === "살수 아티스트") ? COUNTER_LINES.artist : COUNTER_LINES.base;
+        if (t === "kim_haju") battleSay(t, lines[rnd(lines.length)]);
+        const ty = atkTypeHit(b, t);             // 공격 유형 — 반격도 그 사람의 유형으로
+        const cdmg = Math.max(1, Math.floor(rawDmg * b.mods[t + "_counter"] * ty.mult));
+        b.hp -= cdmg;
+        say(memberName(t) + "의 반격! — " + cdmg + " 피해" + ty.tag, "crit", { tags: true, who: t });
+        foeHit(0, cdmg, true, ty.type);
+        staggerCheck(b);
+        checkJoinIn();
+        render();
+        if (finishReached(b)) return setTimeout(finishBlow, holdMs(RULE.turnGapMs));   // 반격으로 턱을 넘어도 마무리 일격
+        if (b.hp <= 0) return setTimeout(victory, holdMs(RULE.turnGapMs));
+        rest();
+      }, RULE.hitFxMs + RULE.turnGapMs);
     }
-
-    /* 되받아치기 한 대 뒤에도 몰아칩니다(counterGust — 반격 차례마다 늘, 사용자 지침 2026-11-20) */
-    if (ciK && 되받음 && !partyLost())
-      counterGust("▶ 이어서 " + withJosa(ciNm, "이") + " 판 전체에 몰아친다!");
-
-    if (partyLost()) return setTimeout(defeat, holdMs(RULE.turnGapMs));
-    setTimeout(afterFoe, holdMs(RULE.turnGapMs));
+    rest();
   };
 
   /* ── 차례를 뒤집는다 (선공) ─────────────────────────────────────
@@ -11441,7 +11486,7 @@ function loadoutSlotsHTML() {
     const all = equippedGifts();
     h += '<div style="margin:18px 0 6px;color:var(--text);font-weight:700">E.G.O 기프트</div>' +
          '<div class="hintbox"><ul class="hintlist">' +
-           '<li>개요구축에서는 편성하지 않습니다 — <b>가진 것이 모두</b> 듭니다.</li>' +
+           '<li>' + OUTLINE_RULE.name + '에서는 편성하지 않습니다 — <b>가진 것이 모두</b> 듭니다.</li>' +
            '<li>화석 기프트와 ★★★★ 기프트는 하나씩만 가질 수 있습니다.</li>' +
          '</ul></div><div class="grid">' +
          (all.length ? all.map(gf => '<div class="slot ro sel hasic">' + giftIconHTML(gf) +
@@ -11511,7 +11556,7 @@ function openParty(done) {
         '<div class="sub">' + (open ? sub : lock) + '</div></div>';
     h += '<div class="grid partytools" data-tut="party-tools">' +
            /* 개요구축 — 한 사람에 인격 하나라 바꿔 낄 것이 없습니다. 사람만 바꿉니다(사용자 지침 2026-12-08) */
-           tool("pids",  "인격 장착", "작성위원마다 낄 인격을 고릅니다.", !OUTLINE_LIVE, "개요구축에서는 사람만 바꿉니다") +
+           tool("pids",  "인격 장착", "작성위원마다 낄 인격을 고릅니다.", !OUTLINE_LIVE, OUTLINE_RULE.name + "에서는 사람만 바꿉니다") +
            tool("psync", "동기화",   "인격 파편으로 작성위원의 동기화 단계를 올립니다.", syncUnlocked(), syncLockText()) +
            tool("psave", "편성 저장", "지금 편성을 " + PRESET_MAX + "칸 가운데 하나에 담아 둡니다.", true) +
          '</div>';
@@ -14389,7 +14434,7 @@ function openChapterSelect(back, view) {
   if (!view) h += '<div class="grid cstop">' +
            (개요중 ? '<div class="slot resumelock">' +
                          '<div class="lock">' + iconMini("자물쇠") + '이어하기</div>' +
-                         '<div class="sub">개요구축을 마치거나 포기하면 열립니다.</div>' +
+                         '<div class="sub">' + OUTLINE_RULE.name + josa(OUTLINE_RULE.name, "을") + ' 마치거나 포기하면 열립니다.</div>' +
                        '</div>'
             : spotText && !첫판빈 ? '<div class="slot" data-resume="1">' +
                          '<div class="nm">이어하기</div>' +
@@ -25282,6 +25327,8 @@ function outlineRest(kind) {
   outlineSave();
   saveVault();
   render();
+  /* 일어난 사람은 첨삭, 서 있던 사람은 퇴고와 같은 빛 — 카드 위에(v3.5.0, 새 시트 없음) */
+  S.party.forEach(w => { if (w) pxCard(w, back.indexOf(w) >= 0 ? "revive" : "heal"); });
   outlineNextOrParty(() => outlineStepDone(), "길로 나선다");
 }
 /* [편성 손보기] · [계속] — 휴식과 도상 넘김이 함께 씁니다 */
@@ -25717,8 +25764,11 @@ SCENE_EXT.outlineEventWin = function () {
 
 /* ── 보상 화면 (사용자 지침 2026-12-07 · data/outline.js 의 reward) ──
  *  인격 · E.G.O 기프트 · 교육위원 가운데 분류를 먼저 고르고, 그 아래 선 세 장에서 하나를 받습니다(사용자 지침 2026-12-08).
- *  첫 화면은 분류 카드 세 장, 고르면 그 분류의 세 장으로 바뀌고 되돌릴 수 없습니다 — 기록 칸에 한 번에 들어가게
- *  화면을 나눈 것입니다. 고른 분류는 OUTLINE.reward.cat 에 적어 이어해도 그 화면으로 돌아옵니다.
+ *  첫 화면은 분류 카드 세 장, 고르면 그 분류의 세 장으로 바뀌고 되돌릴 수 없습니다.
+ *  고른 분류는 OUTLINE.reward.cat 에 적어 이어해도 그 화면으로 돌아옵니다.
+ *  **보상은 기록칸이 아니라 창(#modal)에 섭니다**(사용자 지침 2026-12-12 — 폰 기록칸을 고정 높이로 바꾼 뒤,
+ *  카드 설명 · 강화 단추가 기록칸을 넘쳐서). 창 위에는 지금 편성 · 가진 기프트(outlinePrepSummaryHTML)를 함께 둡니다.
+ *  [닫기] 로 창만 접고 뒤 화면을 볼 수 있습니다 — 단추 줄의 [보상 고르기] 로 다시 엽니다.
  *  고를 수 있는 것은 «하나» — 받거나 동기화하거나 강화하면 그 화면이 끝납니다.
  *  뽑은 줄은 OUTLINE.reward 에 담아 두어, 창을 닫았다 이어도 같은 것이 섭니다. 나침반으로 한 줄씩 다시 뽑습니다. */
 /* 보상은 분류마다 «언제나 세 장»(사용자 지침 2026-12-08).
@@ -25827,6 +25877,16 @@ function outlineGiftFits(g, ros) {
   const hit = (list, tags) => list.some(m => tags.some(t => m.title.indexOf(t) >= 0));
   const named = (list, nm) => list.some(m => m.name === nm);
   const M = ros.members, A = ros.advs;
+  /* 연계(data/skills.js)가 이름으로만 찾아 쓰는 기프트 — effect 가 비어 있어 예전에는 늘 통과했습니다
+   * (「탐하는 가시」가 신해수랜드 인격 없이도 섰음, 사용자 지침 2026-12-12). 그 연계를 거는 사람 · 인격이 이번 판에 있어야 섭니다. */
+  if (!Object.keys(e).length) {
+    const links = [typeof LINK_SKILLS !== "undefined" && LINK_SKILLS, typeof LINK_ORDERS !== "undefined" && LINK_ORDERS,
+                   typeof LINK_BONUS_ATTACKS !== "undefined" && LINK_BONUS_ATTACKS, typeof LINK_GUARDS !== "undefined" && LINK_GUARDS,
+                   typeof LINK_VOLLEYS !== "undefined" && LINK_VOLLEYS]
+      .filter(Boolean).reduce((a, l) => a.concat(l), []).filter(l => l.giftName === g.name);
+    if (links.length) return links.some(l => M.some(m =>
+      (!l.who || !SINNERS[l.who] || m.name === SINNERS[l.who].name) && (!l.needTitle || m.title.indexOf(l.needTitle) >= 0)));
+  }
   if (e.tag) return hit(M, [].concat(e.tag));
   if (e.who) return named(M, e.who);
   if (e.synergy) {
@@ -25866,11 +25926,10 @@ function outlineDrawAdvs(tier, force) {
   const all = advisorList().filter(a => !a.hidden && R.pts[a.star] && !(S.advisorsOwned || {})[advisorId(a)]);
   const pool = st => all.filter(a => a.star === st && !names[a.name]);
   const take = a => { out.push(advisorId(a)); names[a.name] = true; };
-  if (tier >= R.topFrom) {
-    for (let i = 0; i < OUTLINE_REWARD_N; i++) { const l = pool(3); if (!l.length) break; take(l[rnd(l.length)]); }
-    return outlineForceAdv(out, force);
-  }
-  outlineFillCombo(outlineStarCombo(R.pts, tier + R.base, x => pool(x).length > 0), pool, take);
+  /* 도상마다 정해 둔 성급 짝(byStage) — 칸 종류 · 보상 등급과 상관없이(사용자 지침 2026-12-12) */
+  const rows = R.byStage || [[2, 2, 2]];
+  const st = (OUTLINE && OUTLINE.stage) || 1;
+  outlineFillCombo(rows[Math.min(st, rows.length) - 1].slice(), pool, take);
   return outlineForceAdv(out, force);
 }
 /* 이벤트가 건 «반드시 선다» — 그 말에 맞는 교육위원 한 장을 마지막 자리에 */
@@ -25915,18 +25974,22 @@ function outlineReward() {
     outlineRewardDraw(rw);
   }
   outlineSave();
-  clearLog();          // 보상 화면은 빈 기록 칸에서 엽니다 — 앞 전투의 줄을 걷음(사용자 지침 2026-12-08)
-  outlineDrawReward();
+  /* 기록칸은 이제 비우지 않습니다 — 보상은 창에 서므로 지난 전투 기록이 그대로 남습니다(사용자 지침 2026-12-12) */
+  if (!rw.said) { rw.said = true; divider(); say("▶ 보상 — 보상 등급 " + rw.tier, "place"); }
   render();
-  buttons([{ label: "넘어가기", cls: "ghost", fn: () => outlineRewardDone() }]);
+  buttons([
+    { label: "보상 고르기", cls: "primary", key: "p", fn: () => outlineDrawReward() },
+    { label: "넘어가기", cls: "ghost", fn: () => outlineRewardDone() }
+  ]);
+  outlineDrawReward();
 }
 function outlineDrawReward() {
   const rw = OUTLINE.reward, R = OUTLINE_RULE;
-  $log.querySelectorAll(".olreward").forEach(el => el.parentNode.removeChild(el));
+  if (!rw) return;
   const box = document.createElement("div");
   box.className = "packgate olreward";
   const cost = R.reward.rerollCost, can = (OUTLINE.compass || 0) >= cost;
-  /* 둘째 화면 머리 — 고른 분류 이름 · 나침반 · 다시 뽑기를 한 줄에(기록 칸에 한 번에 들어가게) */
+  /* 둘째 화면 머리 — 고른 분류 이름 · 나침반 · 다시 뽑기를 한 줄에 */
   const head = (which, title) =>
     '<div class="olrwhead"><span class="star">' + stars(Math.min(rw.tier, 8)) + '</span> 보상 등급 ' + rw.tier + ' · ' + title +
       '<span class="olcompass">' + R.compassName + ' ' + iconMini(R.compassIcon) + (OUTLINE.compass || 0) +
@@ -26030,8 +26093,11 @@ function outlineDrawReward() {
   h += '</div>';
   }
   box.innerHTML = h;
-  $log.appendChild(box);
-  $log.scrollTop = $log.scrollHeight;
+  olRewardSheet('<h2>보상</h2>', box, [
+    '<button class="ghost" data-olclose>닫기</button>',
+    '<button class="ghost" data-olskip>넘어가기</button>'
+  ]);
+  $sheet.querySelector("[data-olskip]").onclick = () => outlineRewardDone();
   box.querySelectorAll("[data-cat]").forEach(el => {
     el.onclick = () => { if (rw.cat) return; rw.cat = el.dataset.cat; outlineSave(); outlineDrawReward(); };
   });
@@ -26056,7 +26122,7 @@ function outlineReroll(which) {
  *  번갈아 비추다가, 차례로 멈춰 새 카드에 내려앉습니다. 구르는 동안은 누르지 못합니다. */
 const OL_ROLL_MS = 620, OL_ROLL_GAP = 110, OL_ROLL_TICK = 70;
 function outlineRollFx(which) {
-  const box = $log.querySelector(".olreward");
+  const box = $sheet.querySelector(".olreward");
   if (!box) return;
   const faces = which === "ids"   ? Object.keys(SINNERS).map(memberIconName)
               : which === "gifts" ? outlineGiftPool().map(g => g.name)
@@ -26075,8 +26141,104 @@ function outlineRollFx(which) {
   });
   setTimeout(() => box.classList.remove("olrolling"), OL_ROLL_MS + cards.length * OL_ROLL_GAP);
 }
+/* 보상 창 — 제목 · 지금 편성(진행 중인 판 요약) · 보상 상자 · 손잡이 줄. 손잡이 줄은 liftSheetFoot 가 맨 위로 올립니다.
+ *  [닫기] 는 창만 접습니다(Esc 도 이것) — 보상은 그대로 남아 단추 줄의 [보상 고르기] 로 다시 엽니다. */
+/* 보상 창 위 요약 — 진행은 맨 위 한 줄, 작성위원 · 교육위원 · 기프트는 상자 하나씩(사용자 지침 2026-12-12).
+   편성이 차도 줄이 꺾이지 않게, 사람·기프트마다 «아이콘 + 이름» 칸을 격자로 늘어놓습니다 */
+function olRewardSumHTML(run) {
+  const st = S || {};
+  const slots = (st.party || []).slice(0, 3);
+  const fallenN = ((st.rail4 && st.rail4.fallen) || []).length;
+  const advs = outlineAdvHeld().map(advisorById).filter(Boolean);
+  const gifts = Object.keys(st.giftsOwned || {}).filter(k => st.giftsOwned[k]).map(giftById).filter(Boolean);
+  OL_RW_GIFT_INFO = gifts.map(giftView).map(g => ({ name: stars(g.star) + ' ' + giftLabel(g), desc: g.desc || "" }));
+  const nm = w => (SINNERS[w] && SINNERS[w].name) || w;
+  const down = w => rail4IsFallen(w) || curHp(w) <= 0;
+  const idTitle = w => { const id = idByKey(st.equip && st.equip[w]); return id ? '<span class="star">' + stars(id.star) + '</span> ' + id.title : "인격 없음"; };
+  const head = (ic, t, n) => '<div class="olrwbh">' + iconMini(ic) + '<b>' + t + '</b><span class="sub">' + n + '</span></div>';
+  const none = t => '<span class="sub">' + t + '</span>';
+  /* 작성위원 — 편성에 선 세 사람이 중심(사용자 지침 2026-12-12). 안 선 사람은 «대기 n명» 아래로 접어 둡니다 */
+  const front = slots.map(w => w
+    ? '<div class="olrwmem' + (down(w) ? ' down' : '') + '">' + iconMini(memberIconName(w)) + '<div class="tx">' +
+        '<div class="nm">' + nm(w) + '<span class="hp">' + (down(w) ? "쓰러짐" : curHp(w) + "/" + maxHp(w)) + '</span></div>' +
+        '<div class="id">' + idTitle(w) + '</div></div></div>'
+    : '<div class="olrwmem empty"><div class="tx"><div class="id">빈 자리</div></div></div>').join('');
+  const bench = Object.keys(SINNERS).filter(w => outlineHas(w) && slots.indexOf(w) < 0);
+  const benchHTML = bench.length
+    ? '<details class="olrwmore"><summary>대기 ' + bench.length + '명</summary><div class="olrwbench">' + bench.map(w =>
+        '<span class="olrwb' + (down(w) ? ' down' : '') + '">' + iconMini(memberIconName(w)) + nm(w) +
+          '<span class="sub">' + (down(w) ? "쓰러짐" : curHp(w) + "/" + maxHp(w)) + '</span></span>').join('') + '</div></details>'
+    : '';
+  /* 시너지 — 지금 편성으로 켜진 것. 교육위원 · 기프트가 북돋운 배율까지 들어간 값(activeSynergies) */
+  const syns = activeSynergies(slots);
+  /* 시너지 줄 — 이름만 한 줄로(넘치면 옆으로 밀어 봄), 효과는 누르면 쪽지로(사용자 지침 2026-12-12) */
+  OL_RW_SYN_INFO = syns.map(sy => {
+    const eff = [];
+    if (sy.atk) eff.push("공격 +" + Math.round(sy.atk * 100) + "%");
+    if (sy.def) eff.push("방어 +" + Math.round(sy.def * 100) + "%");
+    if (sy.hp)  eff.push("체력 +" + Math.round(sy.hp * 100) + "%");
+    if (sy.stackBoost) eff.push(deepStackName(sy.stackBoost) + " ×" + (Math.round(sy.stackScale * 100) / 100));
+    return { name: sy.name + " · " + sy.count + "명" + (sy.count >= 3 ? " 완전" : ""), desc: [eff.join(", "), sy.desc].filter(Boolean).join("<br>") };
+  });
+  const synHTML = '<div class="olrwsyn">' + (syns.length ? syns.map((sy, i) =>
+      '<span class="syn' + (sy.count >= 3 ? ' full' : '') + '" data-rwsyn="' + i + '"><b>' + sy.name + '</b><span class="cnt">' + sy.count + '</span></span>').join('')
+    : none("없음 — 비슷한 이름의 인격끼리 편성")) + '</div>';
+  /* 교육위원 — 이름만으로는 쓸모가 없어 인격 이름과 효과를 함께(사용자 지침 2026-12-12) */
+  const advHTML = advs.length ? advs.map(a =>
+      '<div class="olrwadv">' + iconMini(advisorIconName(a)) + '<div class="tx">' +
+        '<div class="nm">' + a.name + ' <span class="star">' + stars(a.star) + '</span> <span class="ti">' + a.title + '</span></div>' +
+        '<div class="ef">' + (a.desc || "") + '</div></div></div>').join('') : none("없음");
+  return '<div class="olrwprog">' + iconMini("개요구축 - 나침반") + '<b>' + outlineStageName(run.stage) + '</b> · ' + (run.step + 1) + '번째 선택 · ' +
+      (st.mirrorRunTurns || 0) + '턴째' + (fallenN ? ' · <span class="bad">쓰러짐 ' + fallenN + '명</span>' : '') + '</div>' +
+    '<div class="olrwsum">' +
+    '<div class="olrwbox">' + head("작성위원회 명부", "작성위원", "편성 " + slots.filter(Boolean).length + "/3" + (bench.length ? " · 대기 " + bench.length : "")) +
+      '<div class="olrwfront">' + front + '</div>' + benchHTML + '</div>' +
+    /* 교육위원 — 기본으로 접어 둡니다(사용자 지침 2026-12-12). 접힌 머리줄에도 이름은 보이게 */
+    '<details class="olrwbox olrwfold"><summary>' + head(advs.length ? advisorIconName(advs[0]) : "작성위원회 명부",
+        "교육위원" + (advs.length ? '<span class="who">' + advs.map(a => a.name).join(' · ') + '</span>' : ''), advs.length + "/" + advisorSlots()) +
+      '</summary><div class="olrwadvs">' + advHTML + '</div></details>' +
+    /* 시너지 — 작성위원 · 교육위원(· 기프트)이 함께 만드는 값이라 따로 상자로, 교육위원과 기프트 사이에(사용자 지침 2026-12-12) */
+    /* 제목까지 한 줄 — 머리(아이콘 · 시너지 · n개) 옆에 이름 딱지가 이어지고, 넘치면 딱지 쪽만 옆으로 밉니다(사용자 지침 2026-12-12) */
+    '<div class="olrwbox olrwsynbox">' + head("작성위원회 명부", "시너지", syns.length + "개") + synHTML + '</div>' +
+    '<div class="olrwbox gifts">' + head("E.G.O 기프트 선택권", "E.G.O 기프트", gifts.length + "개") +
+      '<div class="olrwchips">' + (gifts.length ? gifts.map((g, i) => '<span class="gift" data-rwginfo="' + i + '">' + iconMini(g.name) +
+        '<span class="star">' + stars(g.star) + '</span><span class="gtx"> ' + giftLabel(giftView(g)) + '</span></span>').join('') : none("없음")) + '</div></div>' +
+  '</div>';
+}
+/* 보상 창의 기프트 상자 · 시너지 줄 — 누르면 이름 · 설명을 작은 쪽지(showChipInfo)로. 다시 누르거나 다른 곳을 누르면 닫힙니다.
+   기프트는 넓은 화면 한 줄 넷(칸 폭 고정, 긴 이름은 잘림), 좁은 화면 한 줄 여덟(아이콘만) — 사용자 지침 2026-12-12 */
+let OL_RW_GIFT_INFO = [], OL_RW_SYN_INFO = [];
+document.addEventListener("click", e => {
+  const g = e.target.closest && e.target.closest("#sheet [data-rwginfo], #sheet [data-rwsyn]");
+  if (!g) return;
+  e.stopPropagation();
+  const isSyn = g.dataset.rwsyn != null;
+  const key = (isSyn ? "rws:" + g.dataset.rwsyn : "rwg:" + g.dataset.rwginfo), tip = document.getElementById("chipinfo");
+  const same = tip && tip.dataset.for === key;
+  if (tip) tip.remove();
+  if (same) return;
+  const info = isSyn ? OL_RW_SYN_INFO[+g.dataset.rwsyn] : OL_RW_GIFT_INFO[+g.dataset.rwginfo];
+  if (info) showChipInfo(g, key, info);
+}, true);
+function olRewardSheet(headHTML, box, footBtns) {
+  $modal.classList.add("on");
+  $sheet.innerHTML = headHTML +
+    (OUTLINE ? olRewardSumHTML(OUTLINE) : '') +
+    '<div class="modalfoot">' + footBtns.join('') + '</div>';
+  /* 고를 카드가 먼저 — 진행 줄 바로 아래에 보상, 그 밑에 편성 요약(사용자 지침 2026-12-12, 좁은 화면 · 넓은 화면 모두) */
+  const sum = $sheet.querySelector(".olrwsum");
+  $sheet.insertBefore(box, sum || $sheet.querySelector(".modalfoot"));
+  const c = $sheet.querySelector("[data-olclose]");
+  if (c) c.onclick = () => closeModal();
+  $modal.scrollTop = 0;
+}
+/* 보상 창이 떠 있으면 닫습니다 — 다른 창(편성 등)은 건드리지 않습니다 */
 function outlineRewardClose() {
+  /* 이벤트의 고르기 상자(.olreward.olevent)는 기록칸에 서므로 예전처럼 여기서 함께 걷습니다 */
   $log.querySelectorAll(".olreward").forEach(el => el.parentNode.removeChild(el));
+  if (!$sheet.querySelector(".olreward")) return;
+  $sheet.innerHTML = "";
+  closeModal();
 }
 function outlineTakeId(key) {
   const k = parseKey(key), id = idByKey(key);
@@ -26161,7 +26323,6 @@ function outlineTakeAdv(aid, done, back) {
 function outlineAdvPickOut(aid, done, back) {
   const a = advisorById(aid);
   outlineRewardClose();
-  $log.querySelectorAll(".olevent").forEach(el => el.parentNode.removeChild(el));
   const box = document.createElement("div");
   box.className = "packgate olreward";
   box.innerHTML = '<div class="olrwhead">' + withJosa(titleName(a), "와") + ' 바꿀 교육위원</div>' +
@@ -26171,10 +26332,12 @@ function outlineAdvPickOut(aid, done, back) {
                '<div class="nm"><span class="star">' + stars(o.star) + '</span> ' + titleName(o) + '</div>' +
                '<div class="sub">' + o.desc + '</div></div></div>';
     }).join('') + '</div>';
-  $log.appendChild(box);
-  $log.scrollTop = $log.scrollHeight;
+  /* 창 안에서 고르고, [돌아가기] 는 보상(또는 이벤트)으로 */
+  olRewardSheet('<h2>교육위원 교체</h2>', box, ['<button class="ghost" data-olback>돌아가기</button>']);
+  const goBack = () => { outlineRewardClose(); (back || outlineReward)(); };
+  $sheet.querySelector("[data-olback]").onclick = goBack;
   box.querySelectorAll("[data-out]").forEach(el => { el.onclick = () => outlineTakeAdvGo(aid, el.dataset.out, done); });
-  buttons([{ label: "돌아가기", cls: "ghost", fn: () => { outlineRewardClose(); (back || outlineReward)(); } }]);
+  buttons([{ label: "돌아가기", cls: "ghost", fn: goBack }]);
 }
 function outlineTakeAdvGo(aid, out, done) {
   const a = advisorById(aid), o = out ? advisorById(out) : null;
@@ -26216,6 +26379,8 @@ function outlineStageParty() {
   say(outlineStageName(OUTLINE.stage - 1) + "을 넘겼다. " + outlineStageName() + "으로 올라간다.", "good");
   say("올라가기 전에 편성을 한 번 손볼 수 있다.", "sys");
   render();
+  /* 화면이 지직거리며 덮였다 걷히고, 걷힐 때는 다음 도상 배경(v3.5.0) */
+  pxStageSheet(PX_STAGE_WIPE.glitch, { onCover: () => { if (outlineOn()) outlineStageBackdrop(); } });
   outlineNextOrParty(() => { OUTLINE.phase = "gate"; outlineGate(); }, outlineStageName() + "으로");
 }
 
@@ -26229,6 +26394,7 @@ function outlineLose() {
   showFoe(null, null, null);
   divider();
   say("세울 사람이 더 없다. 가상 공간이 하나둘 꺼져 간다.", "bad");
+  pxStageSheet(PX_STAGE_WIPE.off);   // 화면이 한 줄로 오므라들며 꺼짐(v3.5.0)
   outlineEnd(false);
 }
 function outlineRecordBuild(won) {
@@ -26263,6 +26429,8 @@ function outlineEnd(won) {
             OUTLINE_RULE.name + " — " + outlineStageName(rec.stage) + "에서 멈췄다.", won ? "good" : "sys");
   render();
   buttons([{ label: "결과 카드", cls: "primary", key: "p", fn: () => openOutlineResult(rec) }]);
+  /* 완주 — 장을 처음 마칠 때와 같은 금빛 기둥(v3.5.0, 새 시트 없음) */
+  if (won) flashFx(OUTLINE_RULE.name + " 완주", outlineStageName(rec.stage) + "까지 모두 넘겼다.", null, null, "clear");
 }
 /* who — 랭킹에서 연 남의 카드면 그 사람 이름(이미 이스케이프된 글). back 이 있으면 [돌아가기] */
 function openOutlineResult(rec, back, who) {
