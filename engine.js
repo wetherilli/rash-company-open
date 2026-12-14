@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.5.0";
+const VERSION = "3.5.1";
 const VERSION_NAME = "마감전야";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -6069,7 +6069,7 @@ function foeHit(delay, dmg, crit, type) {
     }
 
     const fx = type && ATK_TYPES[type] && ATK_TYPES[type].fx;
-    if (fx && fx.length) atkTypeFx(box, fx);
+    if (fx && fx.length) atkTypeFx(box, fx, crit, dmg);
     if (type && ATK_TYPES[type] && ATK_TYPES[type].sfx) playSfx(ATK_TYPES[type].sfx);   // 설정의 «효과음 크기» 로
     else {
       const s = document.createElement("img");
@@ -6299,15 +6299,52 @@ function pxLogBurst() {
   pxFx(dot, "gain", { front: true, delay: 80 });
 }
 
+/* 피해량 계단 — 한 대의 피해가 클수록 자국 연출이 커집니다(사용자 지침 2026-12-14). 새 그림 없이:
+ *   lv1 자국이 크게(punch 배) 박혔다가 제 크기로 · lv2 + 그림 칸 번쩍 · lv3 + 뒤집은 잔상 · lv4 + 그림 칸 흔들림(#app 흔들림과 따로)
+ *   min 은 그 계단이 시작되는 피해. 아래 계단의 것을 모두 이어받습니다.
+ *   치명타는 세기를 올리지 않고 금빛으로 물들이기만 합니다(.gold) — 치명타 피해가 크면 계단은 저절로 오릅니다.
+ *   움직임을 줄인 기기(prefers-reduced-motion)에서는 튕김 · 흔들림을 뺍니다. */
+/* 문턱은 사용자가 정한 값입니다(2026-12-14) — 거울 던전 영원 모드 · 마감전야 후반의 큰 한 방 기준 */
+const ATK_FX_STEPS = [
+  { min: 500,  punch: 1.25 },
+  { min: 1000, punch: 1.45, burst: true },
+  { min: 2000, punch: 1.6,  burst: true, echo: true },
+  { min: 5000, punch: 1.75, burst: true, echo: true, jolt: true }
+];
+const ATK_FX_STEP_RULE = { echoDelayMs: 90, echoRot: 24, burstMs: 320, joltMs: 260 };
+function atkFxStep(dmg) {
+  let lv = 0;
+  ATK_FX_STEPS.forEach((st, i) => { if (dmg >= st.min) lv = i + 1; });
+  return lv;
+}
 const ATK_FX_CACHE = {};
-function atkTypeFx(box, frames) {
+function atkTypeFx(box, frames, crit, dmg, echo) {
   frames.forEach(f => { if (!ATK_FX_CACHE[f]) { ATK_FX_CACHE[f] = new Image(); ATK_FX_CACHE[f].src = assetURL(f); } });
+  const lv = echo ? 0 : atkFxStep(dmg || 0), st = lv ? ATK_FX_STEPS[lv - 1] : null;
   const el = document.createElement("img");
-  el.className = "typefx";
-  el.style.setProperty("--rot", (rnd(31) - 15) + "deg");
-  el.style.setProperty("--dx", (rnd(13) - 6) + "%");
-  el.style.setProperty("--dy", (rnd(11) - 5) + "%");
+  el.className = "typefx" + (crit ? " gold" : "") + (echo ? " echo" : "") + (lv ? " lv1" + (lv >= 2 ? " lv2" : "") + (lv >= 3 ? " lv3" : "") + (lv >= 4 ? " lv4" : "") : "");
+  if (st) el.style.setProperty("--punch", st.punch);
+  const rot = echo ? echo.rot : rnd(31) - 15, dx = echo ? echo.dx : rnd(13) - 6, dy = echo ? echo.dy : rnd(11) - 5;
+  el.style.setProperty("--rot", rot + "deg");
+  el.style.setProperty("--dx", dx + "%");
+  el.style.setProperty("--dy", dy + "%");
   el.src = assetURL(frames[0]);
+  if (st) {
+    const C = ATK_FX_STEP_RULE, sign = Math.random() < 0.5 ? -1 : 1;
+    if (st.echo) setTimeout(() => { if (box.isConnected) atkTypeFx(box, frames, crit, 0, { rot: rot + sign * C.echoRot, dx: dx - sign * 4, dy: dy + 3 }); }, C.echoDelayMs);
+    if (st.burst) {
+      const fl = document.createElement("div");
+      fl.className = "hitburst" + (crit ? " gold" : "");
+      box.appendChild(fl);
+      setTimeout(() => { if (fl.parentNode) fl.parentNode.removeChild(fl); }, C.burstMs + 40);
+    }
+    if (st.jolt) {
+      box.classList.remove("hitjolt");
+      void box.offsetWidth;
+      box.classList.add("hitjolt");
+      setTimeout(() => box.classList.remove("hitjolt"), C.joltMs);
+    }
+  }
   el.onerror = function () { if (this.parentNode) this.parentNode.removeChild(this); };
   box.appendChild(el);
   const R = ATK_TYPE_RULE, step = R.fxFrameMs;

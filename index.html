@@ -298,6 +298,47 @@
     opacity:1;transition:opacity var(--fade,360ms) ease-out;
   }
   .scenebox .typefx.out{opacity:0;}
+  /* 피해량 계단 (engine.js atkTypeFx · ATK_FX_STEPS, 사용자 지침 2026-12-14)
+   *   .lv1 크게 박혔다가 제 크기로(튕김) · .lv2 + 그림 칸 번쩍 · .lv3 + 뒤집은 잔상 · .lv4 + 그림 칸 흔들림
+   *   치명타(.gold)는 세기와 따로 — 자국 · 잔상 · 번쩍을 금빛으로 물들이기만 합니다.
+   *   튕김 크기는 --punch(계단마다 엔진이 넣음). animation 은 backwards — both 면 끝 장의 opacity 가 남아 .out 이 안 흐려짐 */
+  .scenebox .typefx.lv1{animation:typepunch 220ms cubic-bezier(.2,1.6,.4,1) backwards;}
+  .scenebox .typefx.lv2{height:100%;}
+  .scenebox .typefx.lv3{height:108%;}
+  .scenebox .typefx.lv4{height:116%;}
+  .scenebox .typefx.gold{filter:drop-shadow(0 0 6px rgba(255,236,170,.95)) drop-shadow(0 0 18px rgba(240,180,60,.85));}
+  .scenebox .typefx.echo{
+    height:124%;z-index:2;opacity:.55;
+    transform:translate(calc(-50% + var(--dx,0%)),calc(-50% + var(--dy,0%))) rotate(var(--rot,0deg)) scaleX(-1);
+    filter:brightness(1.6) drop-shadow(0 0 12px rgba(255,250,240,.8));
+    animation:typeecho 260ms ease-out backwards;
+  }
+  .scenebox .typefx.echo.gold{filter:sepia(1) saturate(4) hue-rotate(-12deg) brightness(1.25) drop-shadow(0 0 14px rgba(240,180,60,.9));}
+  .scenebox .typefx.lv1.out, .scenebox .typefx.echo.out{opacity:0;}
+  @keyframes typepunch{
+    0%  {transform:translate(calc(-50% + var(--dx,0%)),calc(-50% + var(--dy,0%))) rotate(var(--rot,0deg)) scale(var(--punch,1.3));opacity:.2;}
+    100%{transform:translate(calc(-50% + var(--dx,0%)),calc(-50% + var(--dy,0%))) rotate(var(--rot,0deg)) scale(1);opacity:1;}
+  }
+  @keyframes typeecho{
+    0%  {transform:translate(calc(-50% + var(--dx,0%)),calc(-50% + var(--dy,0%))) rotate(var(--rot,0deg)) scaleX(-1) scale(.8);opacity:0;}
+    100%{transform:translate(calc(-50% + var(--dx,0%)),calc(-50% + var(--dy,0%))) rotate(var(--rot,0deg)) scaleX(-1) scale(1); opacity:.55;}
+  }
+  .scenebox .hitburst{
+    position:absolute;inset:0;pointer-events:none;z-index:2;
+    background:radial-gradient(ellipse at 50% 46%, rgba(255,255,255,.7) 0%, rgba(230,236,255,.3) 28%, rgba(230,236,255,0) 62%);
+    mix-blend-mode:screen;animation:hitburst 320ms ease-out forwards;
+  }
+  .scenebox .hitburst.gold{background:radial-gradient(ellipse at 50% 46%, rgba(255,240,190,.75) 0%, rgba(240,180,60,.38) 28%, rgba(240,180,60,0) 62%);}
+  @keyframes hitburst{ 0%{opacity:0;} 18%{opacity:1;} 100%{opacity:0;} }
+  .scenebox.hitjolt{animation:hitjolt 260ms ease-out;}
+  @keyframes hitjolt{
+    0%{transform:translate(0,0);} 20%{transform:translate(-5px,3px);} 40%{transform:translate(4px,-3px);}
+    60%{transform:translate(-3px,2px);} 80%{transform:translate(2px,-1px);} 100%{transform:translate(0,0);}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .scenebox .typefx.lv1{animation:none;}
+    .scenebox.hitjolt{animation:none;}
+  }
   /* 설정 맨 위의 게임 소개 · 만든 사람들 (engine.js aboutHTML) */
   .setabout{margin:4px 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;}
   .setabout .hd{display:flex;align-items:center;gap:12px;color:var(--text);}
@@ -2640,27 +2681,27 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.5.0"></script>
-<script src="data/vault.js?v=3.5.0"></script>
-<script src="data/characters.js?v=3.5.0"></script>
-<script src="data/skills.js?v=3.5.0"></script>
-<script src="data/allies.js?v=3.5.0"></script>
-<script src="data/gifts.js?v=3.5.0"></script>
-<script src="data/pickup.js?v=3.5.0"></script>
-  <script src="data/hard.js?v=3.5.0"></script>
-<script src="data/achievements.js?v=3.5.0"></script>
-<script src="data/mail.js?v=3.5.0"></script>
-<script src="data/notice.js?v=3.5.0"></script>
-<script src="data/patch.js?v=3.5.0"></script>
-<script src="data/event.js?v=3.5.0"></script>
-<script src="data/reward.js?v=3.5.0"></script>
-<script src="data/tutorial.js?v=3.5.0"></script>
-<script src="data/foes.js?v=3.5.0"></script>
-<script src="data/story.js?v=3.5.0"></script>
-<script src="data/mirrorpacks.js?v=3.5.0"></script>
-<script src="data/outline.js?v=3.5.0"></script>
-<script src="data/bgm.js?v=3.5.0"></script>
-<script src="engine.js?v=3.5.0"></script>
+<script src="data/access.js?v=3.5.1"></script>
+<script src="data/vault.js?v=3.5.1"></script>
+<script src="data/characters.js?v=3.5.1"></script>
+<script src="data/skills.js?v=3.5.1"></script>
+<script src="data/allies.js?v=3.5.1"></script>
+<script src="data/gifts.js?v=3.5.1"></script>
+<script src="data/pickup.js?v=3.5.1"></script>
+  <script src="data/hard.js?v=3.5.1"></script>
+<script src="data/achievements.js?v=3.5.1"></script>
+<script src="data/mail.js?v=3.5.1"></script>
+<script src="data/notice.js?v=3.5.1"></script>
+<script src="data/patch.js?v=3.5.1"></script>
+<script src="data/event.js?v=3.5.1"></script>
+<script src="data/reward.js?v=3.5.1"></script>
+<script src="data/tutorial.js?v=3.5.1"></script>
+<script src="data/foes.js?v=3.5.1"></script>
+<script src="data/story.js?v=3.5.1"></script>
+<script src="data/mirrorpacks.js?v=3.5.1"></script>
+<script src="data/outline.js?v=3.5.1"></script>
+<script src="data/bgm.js?v=3.5.1"></script>
+<script src="engine.js?v=3.5.1"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {
