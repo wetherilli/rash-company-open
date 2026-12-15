@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.5.1";
+const VERSION = "3.5.2";
 const VERSION_NAME = "마감전야";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -10335,13 +10335,52 @@ function resolveTurn() {
 
     /* 책임 — 이번 턴 누가 맞든 추민수가 대신 받는다(경감까지) */
     const hero = (b.mods._sacrificeBy && alive(b.mods._sacrificeBy)) ? b.mods._sacrificeBy : null;
+    /* 반격 — 맞고도 살아 있으면, 방금 «경감되기 전» 받은 피해(rawDmg)에 ×v 를 곱해 그대로 되돌려준다(사용자 지침 2026-09-02).
+     * 맞는 연출(allyHitFx)이 끝난 뒤 한 박자 쉬고 칩니다(사용자 지침 2026-12-12). 한 사람 공격 · 광역 둘 다 이 자리를 씁니다 —
+     * 광역에는 반격이 빠져 있었습니다(사용자 보고 2026-12-14). then 은 반격 뒤 차례를 이어 갈 함수입니다. */
+    const counterHit = (t, rawDmg, then) => setTimeout(() => {
+      if (S.battle !== b) return;
+      /* 반격 한마디 — 둘 중 무작위. 「살수 아티스트」를 끼고 있으면 그 인격의 말로(사용자 지침 2026-12-12) */
+      const cid = idByKey(S.equip && S.equip[t]);
+      const lines = (cid && cid.title === "살수 아티스트") ? COUNTER_LINES.artist : COUNTER_LINES.base;
+      if (t === "kim_haju") battleSay(t, lines[rnd(lines.length)]);
+      const ty = atkTypeHit(b, t);             // 공격 유형 — 반격도 그 사람의 유형으로
+      const cdmg = Math.max(1, Math.floor(rawDmg * b.mods[t + "_counter"] * ty.mult));
+      b.hp -= cdmg;
+      say(memberName(t) + "의 반격! — " + cdmg + " 피해" + ty.tag, "crit", { tags: true, who: t });
+      foeHit(0, cdmg, true, ty.type);
+      staggerCheck(b);
+      checkJoinIn();
+      render();
+      if (finishReached(b)) return setTimeout(finishBlow, holdMs(RULE.turnGapMs));   // 반격으로 턱을 넘어도 마무리 일격
+      if (b.hp <= 0) return setTimeout(victory, holdMs(RULE.turnGapMs));
+      then();
+    }, RULE.hitFxMs + RULE.turnGapMs);
+    /* 여럿을 차례로 반격시키고 then 으로 — list 는 [[사람, 경감 전 피해], …]. 맞고도 살아 있는 반격자만 칩니다.
+     * then 을 안 주면 «지면 defeat, 아니면 afterFoe» 로 차례를 넘깁니다 */
+    const counterChain = (list, then) => {
+      const go = list.filter(([t, raw]) => b.mods[t + "_counter"] && alive(t) && raw > 0);
+      const done = then || (() => setTimeout(partyLost() ? defeat : afterFoe, holdMs(RULE.turnGapMs)));
+      if (partyLost()) return done();
+      const next = (i) => i >= go.length ? done() : counterHit(go[i][0], go[i][1], () => next(i + 1));
+      next(0);
+    };
+    /* 회피(박수오) — 광역 · 버티기 깨기 · 판 전체 잔 피해까지 모든 공격을 피합니다(사용자 지침 2026-12-15).
+     * 피하면 다음 공격의 확정 치명타(회피 보상)가 걸립니다. 못박은 광역(aoeFlat, «반드시 전멸» 연출)만은 피하지 못합니다 */
+    const 회피함 = t => !!b.mods[t + "_evadeActive"];
+    const 회피줄 = list => list.forEach(t => {
+      say(memberName(t) + " — 완전히 피했다! (회피)", "good");
+      b.persist[t + "_evadeBonus"] = b.mods[t + "_evadeActive"];
+    });
+    const 회피연출 = list => { if (!list.length) return; foeSfx("miss"); list.forEach(t => allyHitFx(t, 0, { miss: true })); };
     const heroPct = b.mods._sacrificePct || 0;
 
     /* ── 광역 공격 ─────────────────────────────────────────────
      *  한 사람이 아니라 서 있는 «전원» 을 칩니다. 한 대씩은 강타보다 가볍게(1.2배)
      *  잡았습니다 — 셋이 한꺼번에 맞으므로 강타와 같은 배수를 쓰면 그 자리에서 끝납니다.
-     *  방어와 교정은 사람마다 그대로 쳐 줍니다. 도발·회피·반격은 "노려진 한 사람"이
-     *  전제라 광역에는 걸리지 않습니다(도발은 애초에 광역 턴엔 손잡이가 안 뜹니다). */
+     *  방어와 교정은 사람마다 그대로 쳐 줍니다. 도발은 "노려진 한 사람"이 전제라
+     *  광역에는 걸리지 않습니다(애초에 광역 턴엔 손잡이가 안 뜹니다). 회피는 피하고(못박은 광역만 빼고),
+     *  반격은 맞고 살아 있으면 나갑니다(사용자 지침 2026-12-14 · 12-15). */
     /* ── 회복 ─────────────────────────────────────────────────
      *  때리는 대신 저를 되붙입니다. 회복량은 수를 박지 않고 «제 공격력의
      *  몇 배»(healAtk)로 적습니다 — 거울·철도가 공격력에 배수를 곱하므로,
@@ -10393,11 +10432,13 @@ function resolveTurn() {
       const aoeFirstK = (!flatAoe && !b._aoeFirstUsed) ? perkSum().aoeFirstCut : 0;
       const aoeK = aoeMultNow(b);
       /* noStg — 책임으로 추민수에게 모을 몫. 흐트러짐 배수는 «맞는 사람»(추민수) 쪽에서 한 번 곱합니다 */
+      const rawOf = {};                                          // 반격 몫의 바탕 — 경감 전 피해(한 사람 공격의 rawDmg 와 같은 뜻)
       const hitOne = (t, noStg) => {
-        if (flatAoe) return flatAoe;
+        if (flatAoe) { rawOf[t] = flatAoe; return flatAoe; }
         const st = effStats(t);
         let dmg = b.atk * aoeK + rnd(4) - st.def;
         const preCut = dmg;                                      // 경감 전 — 첫 광역 한 번(aoeFirstK)의 바닥
+        rawOf[t] = Math.max(1, Math.floor(preCut));
         {
           const ps = perkSum();                                  // 테마팩 특전 — 광역·선공 경감
           if (ps.aoeCut) dmg *= (1 - ps.aoeCut);
@@ -10415,6 +10456,9 @@ function resolveTurn() {
         return Math.max(1, Math.floor(dmg));
       };
 
+      const aoeEvade = flatAoe ? [] : targets.filter(회피함);
+      const aoeHit = targets.filter(t => aoeEvade.indexOf(t) < 0);
+      회피줄(aoeEvade);
       if (aoeFirstK) {
         b._aoeFirstUsed = true;
         const k = activePerks().find(p => p.effect && p.effect.aoeFirstCut);
@@ -10425,7 +10469,7 @@ function resolveTurn() {
       if (hero) {
         /* 각자 몫을 계산해 경감한 뒤, 전부 추민수 한 명에게 몬다 */
         let total = 0;
-        targets.forEach(t => {
+        aoeHit.forEach(t => {
           const dmg = heroPct ? Math.max(1, Math.floor(hitOne(t, true) * (1 - heroPct / 100))) : hitOne(t, true);
           total += dmg;
         });
@@ -10433,11 +10477,11 @@ function resolveTurn() {
         if (heroStg) total = Math.floor(total * allyStaggerMult(hero));
         setHp(hero, curHp(hero) - total);
         hits.push({ who: hero, dmg: total, tag: "책임" });
-        say("　" + memberName(hero) + "이 전원의 몫을 대신 받았다 — " + total + " 피해 (책임)" + (heroStg ? " (흐트러짐)" : ""), "heavy");
+        say("　" + withJosa(memberName(hero), "이") + " 전원의 몫을 대신 받았다 — " + total + " 피해 (책임)" + (heroStg ? " (흐트러짐)" : ""), "heavy");
         if (!alive(hero)) say(withJosa(memberName(hero), "이") + " 쓰러졌다.", "bad");
         /* 책임으로 받은 한 대는 흐트러뜨리지 않습니다 — 선은 남깁니다 (ALLY_STAGGER_RULE 머리말) */
       } else {
-        targets.forEach(t => {
+        aoeHit.forEach(t => {
           const stgNow = allyStaggerOn(t) && !flatAoe;
           const dmg = hitOne(t);
           setHp(t, curHp(t) - dmg);
@@ -10459,9 +10503,12 @@ function resolveTurn() {
       /* 못박은 광역(aoeFlat)은 «반드시 전멸» 자리라 강타처럼 세게 보여 줍니다 */
       foeSfx("aoe");
       hits.forEach(h => allyHitFx(h.who, h.dmg, { tag: h.tag, heavy: !!flatAoe, blue: h.blue }));
+      회피연출(aoeEvade);
       afterAoe(b);                    // 광역 배수 증가 · 광역마다 공격 증가
       if (partyLost()) return setTimeout(defeat, holdMs(RULE.turnGapMs));
-      return setTimeout(afterFoe, holdMs(RULE.turnGapMs));
+      /* 반격 — 광역에 맞고도 살아 있는 사람(책임으로 추민수가 대신 받았으면 맞지 않았으니 없음).
+       * 여럿이면 차례로 — 한 대가 적을 쓰러뜨리면 거기서 끝납니다(counterHit 이 victory 로 갑니다) */
+      return counterChain(hero ? [] : aoeHit.map(t => [t, rawOf[t]]));
     }
 
     /* ── 데려가기 ─────────────────────────────────────────────────
@@ -10528,23 +10575,25 @@ function resolveTurn() {
      *  그대로 먹습니다.
      *
      *  아무도 웅크리지 않았으면 적은 아무 일도 하지 않습니다(되받아치기와 같습니다).
-     *  책임(추민수)은 걸리지 않습니다 — 노려진 한 사람이 아니라 «웅크린
-     *  사람들» 이 대상이라, 광역에 도발·회피가 안 걸리는 것과 같은 까닭입니다.
+     *  책임(추민수)은 각자 몫을 모두 혼자 받고, 회피(박수오)는 이 한 대를 피합니다
+     *  (사용자 지침 2026-12-15 — 예전에는 둘 다 걸리지 않았습니다). 도발은 걸리지 않습니다.
      *
      *  breakSplash — 적에 적으면 «웅크리지 않은 사람» 도 같은 한 대의 그 비율만큼
      *  맞습니다(0.5 면 반). 그러면 아무도 웅크리지 않아도 판 전체가 맞습니다
-     *  (2026-10-24, 사용자 지침). 회피·책임은 광역처럼 안 걸립니다. */
+     *  (2026-10-24, 사용자 지침). 회피 · 책임은 광역처럼 걸립니다(2026-12-15). */
     if (b.foeBreak) {
-      const 피함 = targets.filter(allyDodgesBreak);                    // dodgeBreak 조력자 — 이 한 대는 맞지 않습니다
+      const 피함 = targets.filter(t => allyDodgesBreak(t) || 회피함(t));   // dodgeBreak 조력자 · 회피(박수오) — 이 한 대는 맞지 않습니다
       const 피한줄 = () => 피함.forEach(t => {                          // 적의 외침 «뒤» 에 섭니다
         const dl = (allyBy(t) || {}).dodgeLine;                         // 피할 때 한마디(아멜리아 «그거 재밌네»)
         if (dl) battleSay(t, dl);
         /* 박수오 회피와 같은 꼴 — 초록 줄 · 헛친 소리 · 카드 위 «회피»(피함연출, 사용자 지침 2026-11-20) */
         say(memberName(t) + " — 몸을 틀어 피했다! (회피)", "good");
+        if (회피함(t)) b.persist[t + "_evadeBonus"] = b.mods[t + "_evadeActive"];   // 회피 보상
       });
       const 피함연출 = () => { if (!피함.length) return; foeSfx("miss"); 피함.forEach(t => allyHitFx(t, 0, { miss: true })); };
       const 맞을 = targets.filter(t => 피함.indexOf(t) < 0);
-      const 웅크린 = 맞을.filter(t => b.cmds[t] === "guard" || b.mods[t + "_guard"]);
+      /* 반격(김하주)을 고른 사람도 웅크린 것으로 봅니다 — 경감 없이 다 맞고, 살아 있으면 반격(사용자 지침 2026-12-14) */
+      const 웅크린 = 맞을.filter(t => b.cmds[t] === "guard" || b.mods[t + "_guard"] || b.mods[t + "_counter"]);
       const splash = b.breakSplash || foeDef(b).breakSplash || 0;
       const 선사람 = splash ? 맞을.filter(t => 웅크린.indexOf(t) < 0) : [];
       if (!웅크린.length && !선사람.length) {
@@ -10558,15 +10607,22 @@ function resolveTurn() {
       shakeScreen(true);
       say("▶ " + withJosa(b.name, "이") + " " + (웅크린.length ? "웅크린 자리를 그대로 뚫는다!" : "판 전체를 내리친다!"), "heavy");
       피한줄();
-      const hits = [];
+      const hits = [], rawBreak = [];
+      /* 책임(추민수) — 버티기 깨기도 각자 몫을 계산해 전부 혼자 받습니다(사용자 지침 2026-12-15, 광역과 같은 꼴) */
+      let heroTotal = 0;
       웅크린.concat(선사람).forEach(t => {
         const st = effStats(t);
         const 웅 = 웅크린.indexOf(t) >= 0;
         let dmg = b.atk * mult + rnd(4) - st.def;
         if (!웅) dmg *= splash;
+        rawBreak.push([t, Math.max(1, Math.floor(dmg))]);         // 반격 몫의 바탕(갑주 · 강공 등 경감 전)
         if (b.mods[t + "_immune"])  dmg *= (1 - b.mods[t + "_immune"]);
         if (b.mods[t + "_fragile"]) dmg *= b.mods[t + "_fragile"];
         if (b.mods[t + "_paintCut"]) dmg *= (1 - b.mods[t + "_paintCut"]);   // 「흘린 페인트」 — 칠한 차례
+        if (hero) {                                                // 책임 — 흐트러짐은 받는 사람 쪽에서 한 번
+          heroTotal += Math.max(1, Math.floor(dmg * (1 - heroPct / 100)));
+          return;
+        }
         const stgNow = allyStaggerOn(t);
         dmg *= allyStaggerMult(t);                                 // 흐트러진 사람 — 약점처럼
         dmg = Math.max(1, Math.floor(dmg));
@@ -10579,12 +10635,20 @@ function resolveTurn() {
         if (!alive(t)) say(withJosa(memberName(t), "이") + " 쓰러졌다.", "bad");
         allyStaggerCheck(t);
       });
+      if (hero && heroTotal) {
+        const heroStg = allyStaggerOn(hero);
+        if (heroStg) heroTotal = Math.floor(heroTotal * allyStaggerMult(hero));
+        setHp(hero, curHp(hero) - heroTotal);
+        hits.push({ who: hero, dmg: heroTotal, splash: false });
+        say("　" + withJosa(memberName(hero), "이") + " 전원의 몫을 대신 받았다 — " + heroTotal + " 피해 (책임)" + (heroStg ? " (흐트러짐)" : ""), "heavy", { tags: true });
+        if (!alive(hero)) say(withJosa(memberName(hero), "이") + " 쓰러졌다.", "bad");
+        rawBreak.length = 0;                                       // 맞은 사람이 추민수뿐이라 반격도 없습니다
+      }
       render();
       foeSfx("breaks");
-      hits.forEach(h => allyHitFx(h.who, h.dmg, { heavy: !h.splash, tag: h.splash ? "여파" : "버티기 깨기" }));
+      hits.forEach(h => allyHitFx(h.who, h.dmg, { heavy: !h.splash, tag: h.who === hero ? "책임" : h.splash ? "여파" : "버티기 깨기" }));
       피함연출();
-      if (partyLost()) return setTimeout(defeat, holdMs(RULE.turnGapMs));
-      return setTimeout(afterFoe, holdMs(RULE.turnGapMs));
+      return counterChain(rawBreak);
     }
 
     /* ── 되받아치기 ───────────────────────────────────────────────
@@ -10610,13 +10674,18 @@ function resolveTurn() {
       const nm = ciNm;
       shakeScreen(true);
       say(lead, "heavy");
-      const hits = [];
-      targets.filter(alive).forEach(t => {
+      const hits = [], raws = [];
+      const 맞을 = targets.filter(alive), 피함 = 맞을.filter(회피함);
+      회피줄(피함);
+      let heroTotal = 0;                                         // 책임 — 몰아치는 것도 혼자 받습니다(사용자 지침 2026-12-15)
+      맞을.filter(t => 피함.indexOf(t) < 0).forEach(t => {
         const stgNow = allyStaggerOn(t);
         let dmg = b.atk * ciK + rnd(4);
+        raws.push([t, Math.max(1, Math.floor(dmg))]);           // 반격 몫의 바탕 — 몰아치는 잔 피해에도 반격(사용자 지침 2026-12-14)
         if (b.mods[t + "_immune"])  dmg *= (1 - b.mods[t + "_immune"]);
         if (b.mods[t + "_fragile"]) dmg *= b.mods[t + "_fragile"];
         if (b.mods[t + "_paintCut"]) dmg *= (1 - b.mods[t + "_paintCut"]);   // 「흘린 페인트」 — 칠한 차례
+        if (hero) { heroTotal += Math.max(1, Math.floor(dmg * (1 - heroPct / 100))); return; }
         dmg *= allyStaggerMult(t);
         dmg = Math.max(1, Math.floor(dmg));
         setHp(t, curHp(t) - dmg);
@@ -10627,14 +10696,23 @@ function resolveTurn() {
         if (!alive(t)) say(withJosa(memberName(t), "이") + " 쓰러졌다.", "bad");
         allyStaggerCheck(t);
       });
+      if (hero && heroTotal) {
+        const heroStg = allyStaggerOn(hero);
+        if (heroStg) heroTotal = Math.floor(heroTotal * allyStaggerMult(hero));
+        setHp(hero, curHp(hero) - heroTotal);
+        hits.push({ who: hero, dmg: heroTotal, hero: true });
+        say("　" + withJosa(memberName(hero), "이") + " 전원의 몫을 대신 받았다 — " + heroTotal + " 피해 (" + nm + " · 책임)" + (heroStg ? " (흐트러짐)" : ""), "heavy", { tags: true });
+        if (!alive(hero)) say(withJosa(memberName(hero), "이") + " 쓰러졌다.", "bad");
+        raws.length = 0;                                         // 맞은 사람이 추민수뿐이라 반격도 없습니다
+      }
       render();
       foeSfx("aoe");
-      hits.forEach(h => allyHitFx(h.who, h.dmg, { tag: nm }));
+      hits.forEach(h => allyHitFx(h.who, h.dmg, { tag: h.hero ? "책임" : nm }));
+      회피연출(피함);
+      return raws;
     };
     if (ciK && !되받음) {
-      counterGust("▶ " + withJosa(b.name, "이") + " 웅크린 채 그대로 있다. 대신 " + withJosa(ciNm, "이") + " 판 전체에 몰아친다!");
-      if (partyLost()) return setTimeout(defeat, holdMs(RULE.turnGapMs));
-      return setTimeout(afterFoe, holdMs(RULE.turnGapMs));
+      return counterChain(counterGust("▶ " + withJosa(b.name, "이") + " 웅크린 채 그대로 있다. 대신 " + withJosa(ciNm, "이") + " 판 전체에 몰아친다!"));
     }
     if (b.counter && !되받음) {
       say("▶ " + withJosa(b.name, "이") + " 웅크린 채 그대로 있다. 되받아칠 것이 없었다.", "sys");
@@ -10676,9 +10754,7 @@ function resolveTurn() {
       render();
       foeSfx("miss");
       allyHitFx(t, 0, { miss: true });
-      if (ciK && 되받음) counterGust("▶ 이어서 " + withJosa(ciNm, "이") + " 판 전체에 몰아친다!");   // 피했어도 몰아칩니다
-      if (partyLost()) return setTimeout(defeat, holdMs(RULE.turnGapMs));
-      return setTimeout(afterFoe, holdMs(RULE.turnGapMs));
+      return counterChain(ciK && 되받음 ? counterGust("▶ 이어서 " + withJosa(ciNm, "이") + " 판 전체에 몰아친다!") : []);   // 피했어도 몰아칩니다
     }
 
     const st = effStats(t);
@@ -10748,31 +10824,9 @@ function resolveTurn() {
      * 보통 공격과 같게: 효과음 · 확정 치명 연출 · 줄 앞 아이콘. */
     const rest = () => {
       /* 되받아치기 한 대 뒤에도 몰아칩니다(counterGust — 반격 차례마다 늘, 사용자 지침 2026-11-20) */
-      if (ciK && 되받음 && !partyLost())
-        counterGust("▶ 이어서 " + withJosa(ciNm, "이") + " 판 전체에 몰아친다!");
-      if (partyLost()) return setTimeout(defeat, holdMs(RULE.turnGapMs));
-      setTimeout(afterFoe, holdMs(RULE.turnGapMs));
+      counterChain(ciK && 되받음 && !partyLost() ? counterGust("▶ 이어서 " + withJosa(ciNm, "이") + " 판 전체에 몰아친다!") : []);
     };
-    if (b.mods[t + "_counter"] && alive(t)) {
-      return setTimeout(() => {
-        if (S.battle !== b) return;
-        /* 반격 한마디 — 둘 중 무작위. 「살수 아티스트」를 끼고 있으면 그 인격의 말로(사용자 지침 2026-12-12) */
-        const cid = idByKey(S.equip && S.equip[t]);
-        const lines = (cid && cid.title === "살수 아티스트") ? COUNTER_LINES.artist : COUNTER_LINES.base;
-        if (t === "kim_haju") battleSay(t, lines[rnd(lines.length)]);
-        const ty = atkTypeHit(b, t);             // 공격 유형 — 반격도 그 사람의 유형으로
-        const cdmg = Math.max(1, Math.floor(rawDmg * b.mods[t + "_counter"] * ty.mult));
-        b.hp -= cdmg;
-        say(memberName(t) + "의 반격! — " + cdmg + " 피해" + ty.tag, "crit", { tags: true, who: t });
-        foeHit(0, cdmg, true, ty.type);
-        staggerCheck(b);
-        checkJoinIn();
-        render();
-        if (finishReached(b)) return setTimeout(finishBlow, holdMs(RULE.turnGapMs));   // 반격으로 턱을 넘어도 마무리 일격
-        if (b.hp <= 0) return setTimeout(victory, holdMs(RULE.turnGapMs));
-        rest();
-      }, RULE.hitFxMs + RULE.turnGapMs);
-    }
+    if (b.mods[t + "_counter"] && alive(t)) return counterHit(t, rawDmg, rest);
     rest();
   };
 
