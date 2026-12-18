@@ -517,6 +517,7 @@ const FOES = {
    *  3의 배수이므로 6턴째에는 강타와 겹치는데, 그때는 광역이 이깁니다.
    *  (9턴이던 것을 2026-10-23 에 6턴으로 — 사용자 지침, 너무 드물었습니다) */
   ju3pino: {
+    hitFx: "beastMaul",   // 아군을 칠 때 — 괴수 할퀴기. 거울굴절철도 보스 여섯(사용자 지침 2026-12-19)
     weak: ["blunt"], resist: ["pierce"],   // 공격 유형 (2026-10-27)
     name: "쥬3피노", hp: 800, atk: 34, def: 13, boss: true, noMirror: true,
     img: "assets/enemy/쥬3피노.png",
@@ -549,6 +550,7 @@ const FOES = {
    *  38 × 4 = 152 가 본래 몫이고, ×4 순환에서는 608 을 되돌립니다.
    *  오래 끌면 끌수록 불리해지는 상대라는 뜻입니다. */
   david_peters: {
+    hitFx: "beastMaul",   // 아군을 칠 때 — 괴수 할퀴기. 거울굴절철도 보스 여섯(사용자 지침 2026-12-19)
     weak: ["slash"], resist: ["blunt"],   // 공격 유형 (2026-10-27)
     name: "데이비드 피터스", hp: 900, atk: 38, def: 14, boss: true, noMirror: true,
     img: "assets/enemy/데이비드 피터스.png",
@@ -811,6 +813,7 @@ const FOES = {
    *  mirrorName 을 적어 «굴절된 » 접두사를 떼어 둡니다 — 다른 데서
    *  비쳐 나온 것이 아니라 처음부터 이 선로에 살던 것이라서입니다. */
   rail3_locust: {
+    hitFx: "beastMaul",   // 아군을 칠 때 — 괴수 할퀴기. 거울굴절철도 보스 여섯(사용자 지침 2026-12-19)
     weak: ["blunt"], resist: ["slash"],   // 공격 유형 (2026-10-27)
     name: "용골을 집어삼킨 메뚜기", mirrorName: "용골을 집어삼킨 메뚜기",
     hp: 880, atk: 36, def: 13, boss: true, noMirror: true,
@@ -848,6 +851,7 @@ const FOES = {
    *  쥬3피노·데이비드 피터스처럼 암전 → 등장 음성 → 흔들리며 등장 을
    *  거칩니다. 음성은 2026-09-12 에 들어왔습니다(8.3초). */
   rail3_therizino: {
+    hitFx: "beastMaul",   // 아군을 칠 때 — 괴수 할퀴기. 거울굴절철도 보스 여섯(사용자 지침 2026-12-19)
     weak: ["pierce"], resist: ["slash"],   // 공격 유형 (2026-10-27)
     name: "눈을 감은 테리지노사우루스", mirrorName: "눈을 감은 테리지노사우루스",
     hp: 620, atk: 55, def: 15, boss: true, noMirror: true,
@@ -1092,6 +1096,7 @@ const FOES = {
    *    삼키기는 2026-10-19 에 엔진에 넣었습니다(takeEvery — 아래 「삼킨다」).
    *  그림 넷(기본 · 강타 · 삼키기 · 회피) 2026-10-24. 이름은 「눈보라의 주인」으로 정했습니다(사용자 지침 2026-10-27). 대사는 아직 임시입니다. */
   rail4_quetzal: {
+    hitFx: "beastMaul",   // 아군을 칠 때 — 괴수 할퀴기. 거울굴절철도 보스 여섯(사용자 지침 2026-12-19)
     weak: ["pierce"], resist: ["blunt"],   // 공격 유형 (2026-10-27)
     name: "눈보라의 주인 케찰코아틀루스", mirrorName: "눈보라의 주인 케찰코아틀루스",
     hp: 900, atk: 42, def: 16, boss: true, noMirror: true,
@@ -1139,6 +1144,7 @@ const FOES = {
    *  ⚠ 임시입니다 — 기믹은 정해졌고(아래), 그림 셋(기본 · 강타 · 광역 → 버티기 깨기)은
    *     2026-10-24 에 붙였습니다. 등장 음성 · 대사(desc · intro · quote · heavyLine · breakWarn · breakLine)도 같은 날. 수치는 거울에서 철도 표 «종점» 줄로 섭니다. */
   rail4_dirrex: {
+    hitFx: "beastMaul",   // 아군을 칠 때 — 괴수 할퀴기. 거울굴절철도 보스 여섯(사용자 지침 2026-12-19)
     weak: ["blunt"], resist: ["slash"],   // 공격 유형 (2026-10-27)
     name: "종점의 절망 디스토르투스 렉스", mirrorName: "종점의 절망 디스토르투스 렉스",
     hp: 950, atk: 45, def: 15, boss: true, noMirror: true,

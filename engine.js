@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.6.1";
+const VERSION = "3.6.2";
 const VERSION_NAME = "마감전야";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -6362,6 +6362,8 @@ const PX_SHEETS = {
   purpleChainX: { src: "assets/fx/픽셀-보라사슬-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
   blueSlash:    { src: "assets/fx/픽셀-푸른참격.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },        // 「제1발톱」 인격 — 제미나이(원본 코드 없음)
   blueSlashX:   { src: "assets/fx/픽셀-푸른참격-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
+  beastMaul:    { src: "assets/fx/픽셀-괴수할퀴기.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },      // 김두현 「개화 E.G.O :: 울티마」 · 거울굴절철도 보스 여섯 — 제미나이(원본 코드 없음)
+  beastMaulX:   { src: "assets/fx/픽셀-괴수할퀴기-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
   flame:        { src: "assets/fx/픽셀-화염폭발.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },        // 로단 · 「L사 E.G.O :: 로단」 — 제미나이(원본 코드 없음)
   flameX:       { src: "assets/fx/픽셀-화염폭발-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
   thorn:      { src: "assets/fx/픽셀-가시꽃.png",      n: 36, w: 256, h: 224, cols: 6, fps: 30, ax: 128, ay: 112 },   // 「신해수랜드」 연계 강화 — tools/픽셀연출/thorn-bloom.js
@@ -6626,6 +6628,8 @@ function lordHitFx(box, crit, dmg) {
 const SHS_BLOOD = sheetHitFx("blood", "bloodX"), SHS_THORN = sheetHitFx("thorn", "thornX");
 function shinhaesuHitFx(box, crit, dmg, boost) { return (boost ? SHS_THORN : SHS_BLOOD)(box, crit, dmg); }
 const LORD_CALL = sheetHitFx("lordCall", "lordCallX"), LORD_SMASH = sheetHitFx("lordSmash", "lordSmashX");
+lordHitFx.sheets = ["lordCall", "lordSmash"];      // 싸우는 중에 연계가 켜지고 꺼질 수 있어 둘 다 미리 받습니다
+shinhaesuHitFx.sheets = ["blood", "thorn"];
 const ID_HIT_FX = {
   salsu:   sheetHitFx("salsu", "salsuX"),        // 김하주 「살수 아티스트」 — 사용자가 Gemini 로 구워 온 시트(2026-12-18)
   blood:   sheetHitFx("blood", "bloodX"),        // 「제4발톱」 인격의 기본(ID_HIT_FX_BY_TITLE) — 붉은 한 획 + 피 튀김 (치명타: 엇갈린 두 획)
@@ -6636,6 +6640,7 @@ const ID_HIT_FX = {
   gap:     sheetHitFx("gap", "gapX"),          // 「흑수 갑」 — 육각 방벽을 방패로 깨부숨
   purpleChain: sheetHitFx("purpleChain", "purpleChainX"),   // 「제3발톱」 — 보라 사슬
   blueSlash: sheetHitFx("blueSlash", "blueSlashX"),         // 「제1발톱」 — 푸른 참격
+  maul:    sheetHitFx("beastMaul", "beastMaulX"),             // 울티마 — 괴수 할퀴기
   flame:   sheetHitFx("flame", "flameX"),                     // 로단 — 화염 폭발
   shinhaesu: shinhaesuHitFx,                    // 「신해수랜드」 — 피 튀김, 연계로 강화되면 가시꽃
   lord:    lordHitFx,                            // 「B구역 군주」 — 「흑수들의 왕」이 켜져 있으면 호령(금빛 호령 별 + 흑수 그림자), 아니면 부숨
@@ -6674,7 +6679,7 @@ function hitFxOrigin(box) {
  *   크기는 적 그림 높이에 맞춘 정수 배율 — 피해량 계단 3 이상(2000~)이면 한 치수 크게. 좌우는 칠 때마다 무작위로 뒤집습니다. */
 const SHEET_HIT_RULE = { fill: 0.9, minK: 2, maxK: 5, bigLv: 3 };
 function sheetHitFx(key, critKey) {
-  return function (box, crit, dmg) {
+  const fn = function (box, crit, dmg) {
     const R = SHEET_HIT_RULE, o = hitFxOrigin(box), br = box.getBoundingClientRect();
     const k0 = crit && critKey ? critKey : key, m = PX_SHEETS[k0];
     if (!m) return;
@@ -6684,6 +6689,49 @@ function sheetHitFx(key, critKey) {
     k = Math.max(R.minK, Math.min(R.maxK, k));
     pxFx(box, k0, { front: true, scale: k, dx: o.x - br.width / 2, dy: o.y - br.height / 2, flip: Math.random() < 0.5 });
   };
+  fn.sheets = [key, critKey];   // 전투에 들어설 때 미리 받을 시트(preloadBattleFx)
+  return fn;
+}
+
+/* ── 전투 연출 미리 받기 (사용자 지침 2026-12-19) ─────────────────
+ *  시트는 예전에 «처음 쓰일 때» 받아, 느린 회선에서는 첫 한 방의 연출이 숫자보다 늦게 떴습니다.
+ *  전투를 여는 순간(startBattleFight) 이 판에 나올 것만 뒤에서 받아 펼쳐 둡니다 — 전투는 기다리지 않습니다.
+ *    아군   편성한 사람마다 제 인격의 시트(ID_HIT_FX 의 sheets — 보통 · 치명타) · 조율의 카드 연출(tune.cardFx)
+ *    적     hitFx(강타판 포함) — 이 전투 · 본래 적 · 페이즈 · 난입(joinIn)하는 적
+ *    공통   공격 유형 그림(ATK_TYPES 의 fx)
+ *  BATTLE_FX_KEEP 이 그림을 붙들고 있다가 다음 전투에서 갈아 끼웁니다(이전 판의 것은 놓아줍니다).
+ *  새 타격 연출을 sheetHitFx 로 지으면 저절로 실립니다 — 함수를 따로 지으면 그 함수에 sheets 를 답니다(lordHitFx 처럼). */
+let BATTLE_FX_KEEP = {};
+function battleFxSheets(b) {
+  const keys = new Set(), add = k => { if (k) [k, k + "X"].forEach(x => { if (PX_SHEETS[x]) keys.add(x); }); };
+  S.party.forEach(w => {
+    if (!w) return;
+    const fx = idHitFxOf(w);
+    if (fx) (fx.sheets || []).forEach(add);
+    if (isAlly(w)) return;
+    const id = isSupport(w) ? supportBy(w) : (S.equip ? idByKey(S.equip[w]) : null);
+    if (id && id.tune) add(id.tune.cardFx);
+  });
+  const join = b.scene && b.scene.joinIn && FOES[b.scene.joinIn.foe];
+  [b, FOES[b.id], join].forEach(o => {
+    if (!o) return;
+    add(o.hitFx);
+    (o.phases || []).forEach(p => add(p.hitFx));
+  });
+  return [...keys];
+}
+function preloadBattleFx(b) {
+  const keep = {};
+  const take = src => {
+    if (!src || keep[src]) return;
+    if (BATTLE_FX_KEEP[src]) { keep[src] = BATTLE_FX_KEEP[src]; return; }
+    const im = keep[src] = new Image();
+    im.src = assetURL(src);
+    if (im.decode) im.decode().catch(() => {});   // 펼쳐 두기까지 — 첫 장에서 멈칫하지 않게
+  };
+  battleFxSheets(b).forEach(k => take(PX_SHEETS[k].src));
+  Object.keys(ATK_TYPES).forEach(t => (ATK_TYPES[t].fx || []).forEach(take));
+  BATTLE_FX_KEEP = keep;
 }
 
 /* ── 적이 피하는 연출 ─────────────────────────────────────────────
@@ -7942,6 +7990,7 @@ function play(s) {
      *   { t:"n", text:"…", shake:"hard" }  크게 흔들림 (강타와 같은 세기)
      *   { t:"flash" }                       번쩍인 뒤 크게 흔들립니다 */
     case "n":     { const x = applyAlt(s);
+                    if (s.bg) setBackdrop(s.bg, null);   // 테마팩의 자리마다 다른 배경(packBG)
                     /* box:true — 편성 안내처럼 줄을 끊어 상자에 담습니다(partyNote, 사용자 지침 2026-11-19) */
                     if (s.box) partyNote(x.text); else say(x.text, "n");
                     if (s.shake) shakeScreen(s.shake === "hard");
@@ -8881,6 +8930,7 @@ function startBattleFight(scene, f) {
     if (extra) for (const k in extra) S.battle[k] = extra[k];
   }
   S.battle.atk0 = S.battle.atk;
+  preloadBattleFx(S.battle);     // 이 판에 나올 타격 연출을 뒤에서 미리
   S.restManage = false;
   const b = S.battle;            // 딜레이가 끝났을 때 같은 전투인지 확인용
   /* 오른쪽 초상(sideImg) — 이 전투 동안만 섭니다(battleOver 가 걷습니다) */
@@ -15281,6 +15331,8 @@ function openPartSelect(gid, back) {
  * 갈래에 bg 를 적지 않으면 이 그림으로 갑니다. */
 const MIRROR_BG = "assets/scene/거울던전.jpg";
 function mirrorBG(rule) { return (rule && rule.bg) || MIRROR_BG; }
+/* 테마팩의 i 번째 자리 배경 — bgs(자리마다) → bg(팩 하나) → 거울 기본 (사용자 지침 2026-12-19) */
+function packBG(pack, rule, i) { return (pack.bgs && pack.bgs[i || 0]) || pack.bg || mirrorBG(rule); }
 
 /* ⚠ 「테마팩」 개편(2026-09-02, 사용자 지침) — 노말·하드·익스트림 셋은
  * 더는 buildMirrorFoes() 로 무작위 적을 직접 뽑지 않습니다. 대신
@@ -17308,7 +17360,9 @@ function buildPackRunScenes(rule, pack, round) {
   if (FOES[ids[ids.length - 1]]) FOES[ids[ids.length - 1]].floorBoss = true;
   const scenes = [];
   ids.forEach((id, i) => {
-    if (i) scenes.push({ t: "n", text: "숨을 고를 새도 없이, 다음 것이 유리를 밀고 나온다." });
+    /* 자리마다 배경이 다른 팩(bgs) — 장면을 더 끼우지 않고 이 줄에 실어, 저장된 장면 번호(d.sc)가 밀리지 않습니다 */
+    if (i) scenes.push({ t: "n", text: "숨을 고를 새도 없이, 다음 것이 유리를 밀고 나온다.",
+                         bg: pack.bgs ? packBG(pack, rule, i) : undefined });
     const rail = { no: i + 1, total: ids.length, label: mirrorStepLabel(pack, round, i) };
     scenes.push(FOES[id] && FOES[id].cineEntrance
       ? { t: "bossCine", foe: id, rail: rail } : { t: "battle", foe: id, rail: rail });
@@ -17334,7 +17388,7 @@ function buildPackRunScenes(rule, pack, round) {
       const at = scenes.findIndex(sc => (sc.t === "battle" || sc.t === "bossCine") && sc.foe === fid);
       if (at >= 0) {
         scenes.splice(at, 1, { t: "eternalFork" },
-                      { t: "eternalForkBack", img: pack.bg || mirrorBG(rule) });
+                      { t: "eternalForkBack", img: packBG(pack, rule, fk.at) });
       }
     }
     return scenes;
@@ -17376,7 +17430,7 @@ function enterPack(rule, pack, round) {
   S.party.forEach(w => { if (w) S.hp[w] = maxHp(w); });
   /* 팩에 들어가 있는 동안(테마팩 선택 화면으로 돌아올 때까지)은 그 팩의
    * 배경(사용자 지침 2026-09-02) — 안 적힌 팩은 그냥 거울 던전 기본 배경. */
-  setBackdrop(pack.bg || mirrorBG(rule), null);
+  setBackdrop(packBG(pack, rule, 0), null);
   clearLog();
   $log.classList.remove("recalling");
   showCard(null);
@@ -23780,7 +23834,7 @@ function eternalForkResume(rule) {
   S.ended = false;
   preloadScenes(SCENES, S.sc);
   CUR_WX = null;
-  setBackdrop(pack.bg || mirrorBG(rule), null);
+  setBackdrop(packBG(pack, rule, rs.fork && rs.fork.at > 0 ? rs.fork.at : 0), null);
   clearLog();
   $log.classList.remove("recalling");
   showCard(null);
