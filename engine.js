@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.5.2";
+const VERSION = "3.6.1";
 const VERSION_NAME = "마감전야";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -2176,7 +2176,33 @@ function advisorOnList() {
   if (!S) return [];
   return (S.advisorOn || []).filter(Boolean).slice(0, advisorSlots());
 }
-function equippedAdvisors() { return advisorOnList().map(advisorById).filter(Boolean); }
+/* 전투 중 «묶인» 교육위원(advisorBind)은 빠집니다 — 효과도, 시너지 셈도 그 사람 없이 갑니다 */
+function equippedAdvisors() {
+  let l = advisorOnList().map(advisorById).filter(Boolean);
+  const b = S && S.battle;
+  /* effect.wakeTurn — 전투마다 그 차례 전까지 통째로 잠듭니다(2장 복각 「공룡의날 연락두절」 이서진, advisorWakeTick).
+   * 전투를 여는 셈(시작 관리력)에서도 빠집니다 — _advOpening */
+  if (_advOpening || b) l = l.filter(a => !(a.effect && a.effect.wakeTurn && (_advOpening || b.turn < a.effect.wakeTurn)));
+  return (b && b.advBind) ? l.filter(a => !(b.advBind[advisorId(a)] >= b.turn)) : l;
+}
+let _advOpening = false;
+/* 잠들었던 교육위원이 깨어나는 차례 — 그 사람의 시작 관리력(manage)을 그때 얹습니다 */
+function advisorWakeTick(b) {
+  advisorOnList().map(advisorById).filter(Boolean).forEach(a => {
+    const e = a.effect || {};
+    if (!e.wakeTurn || b.turn !== e.wakeTurn) return;
+    if (b.advBind && b.advBind[advisorId(a)] >= b.turn) return;
+    if (e.manage) b.manage = Math.min(manageCap(), b.manage + e.manage);
+    /* 깨어나며 시너지 셈에 다시 들어와 최대 체력이 오르면, 오른 만큼 지금 체력도 채웁니다 */
+    S.party.forEach(w => {
+      if (!w || !alive(w)) return;
+      _advOpening = true; const m0 = maxHp(w); _advOpening = false;
+      const m1 = maxHp(w);
+      if (m1 > m0) S.hp[w] = Math.min(m1, curHp(w) + (m1 - m0));
+    });
+    say("「" + a.title + "」 " + a.name + " — 이제부터 힘을 보탠다." + (e.manage ? "　(관리력 +" + e.manage + ")" : ""), "gain");
+  });
+}
 function equippedAdvisor()  { return equippedAdvisors()[0] || null; }
 function advisorIsOn(k)     { return advisorOnList().indexOf(k) >= 0; }
 
@@ -4231,8 +4257,10 @@ function effStats(who) {
   /* 지원 작성위원은 인격이 없고, 수치가 제 줄에 그대로 적혀 있다 */
   /* 지원과 조력자는 인격이 없고, 수치가 제 줄에 그대로 적혀 있다 */
   const flat = allyBy(who) || supportBy(who);
-  const s = flat ? { atk: flat.atk, def: flat.def, hp: flat.hp } : statsOf(S.equip[who]);
+  let s = flat ? { atk: flat.atk, def: flat.def, hp: flat.hp } : statsOf(S.equip[who]);
   if (S.party.indexOf(who) < 0) return s;      // 편성 밖이면 시너지 없음
+  /* 「조율」·「우승」 — 이 전투 동안 3성으로 끌어올린 사람(starLiftOn 머리말) */
+  if (!flat && starLiftOn(who)) s = starLiftStats(who, s);
   const b0 = synergyBonus();
   /* 특전 egoSynergy — 이름에 «E.G.O» 가 든 인격은 시너지 몫을 그만큼 더 받습니다(8장 「정신조작체」 — 1 이면 2배) */
   const egoK = 1 + ((memberTitle(who) || "").indexOf("E.G.O") >= 0 ? perkSum().egoSynergy : 0);
@@ -4243,7 +4271,8 @@ function effStats(who) {
   const rl = railBonus();                      // 거울굴절철도 2호선 순환 보너스 (밖에서는 전부 0)
   const sy = effSyncLevel(who) * SYNC_RULE.statPct;   // 동기화 — 단계 1당 능력치 전부 +5%
   const pk = perkStats(who);                   // 테마팩 특전 · 이야기 특전 (activePerks)
-  const hp  = Math.max(1, Math.round(s.hp  * (1 + b.hp  + a.hp  + gf.hp  + af.hp  + sy + rl.hp + pk.hp)));
+  const tb = (S.battle && S.battle.persist && S.battle.persist[who + "_tuneBoost"]) || 0;   // 「조율」 몫(tuneTrigger · tuneBoost)
+  const hp  = Math.max(1, Math.round(s.hp  * (1 + b.hp  + a.hp  + gf.hp  + af.hp  + sy + rl.hp + pk.hp + tb)));
   /* 작성위원 고유 능력(패시브) — 광신·격노·보복은 공격력에 얹는 배수,
    * 배임만 방어에 정수를 더하는 플랫 보정이라 따로 더한다. hp는 이미
    * 위에서 구했으므로 그걸 넘겨 준다 (maxHp()를 다시 부르면 effStats가
@@ -4258,21 +4287,25 @@ function effStats(who) {
   const vm = varyMult(who);
   /* 「출근길의 지령」 — 지난 차례 지령을 따른 몫(beginTurn 이 b.persist.claw1Next 에 적음) */
   const c1n = (S.battle && S.battle.persist && S.battle.persist.claw1Next && S.battle.persist.claw1Next[who]) || 0;
-  const atk = Math.max(1, Math.round(s.atk * (1 + b.atk + a.atk + gf.atk + af.atk + sy + pv.atk + rl.atk + pk.atk + c1n) * vm));
+  const atk = Math.max(1, Math.round(s.atk * (1 + b.atk + a.atk + gf.atk + af.atk + sy + pv.atk + rl.atk + pk.atk + c1n + tb) * vm));
   /* 제1발톱 「지령」— 이번 차례에 방어를 골랐고, 그게 턴 머리에서 무작위로
    * 내려온 지령 그대로였다면 방어력을 그 자리에서 더 올려 준다.
    * claw1SynergyBonus() 참고. 전투 밖(S.battle 없음)이면 그냥 1이다. */
   const claw1Def = (S.battle && S.battle.cmds && S.battle.cmds[who] === "guard" &&
                     S.battle.mods && S.battle.mods[who + "_claw1Order"] === "guard")
                    ? (1.5 + claw1SynergyBonus()) : 1;
-  const def = Math.max(0, Math.round(s.def * (1 + b.def + a.def + gf.def + af.def + sy + rl.def + pk.def) * claw1Def * vm) + pv.def);
+  const def = Math.max(0, Math.round(s.def * (1 + b.def + a.def + gf.def + af.def + sy + rl.def + pk.def + tb) * claw1Def * vm) + pv.def);
   /* 방어의 일부를 공격으로 옮기는 기프트 · 그리고 이번 차례에 고유 능력을 써서
    * 얹힌 몫(시너지 「섞인 것」 — skillConvertFor). 둘 다 같은 자리에 더합니다. */
   const conv = giftConvertFor(who) + skillConvertFor(who);
   /* 인격 스택(히트 · 염화)은 얻은 «수» 그대로 더합니다 — 배수가 아니라서 끝에 얹습니다(stackRulesFor 머리말) */
   /* 기프트 skillAtk — 이 전투에서 고유 능력을 쓴 만큼 쌓인 공격력(useUniqueSkill) */
   const skAtk = (S.battle && S.battle.persist && S.battle.persist[who + "_skillAtk"]) || 0;
-  return { atk: atk + Math.round(def * conv) + stackAtk(who) + skAtk, def: def, hp: hp };
+  /* 「관조」 — 이 갈래에서 쓰러진 공룡의날 인격마다 쌓인 공격력(gazeOnDown) */
+  const gz = gazeAtk(who);
+  /* 「보라색 이름표」 — 첨삭으로 일어선 공룡의날 인격은 이 전투에서 방어 0(reviveTagFor) */
+  const dz = S.battle && S.battle.persist && S.battle.persist[who + "_defZero"];
+  return { atk: atk + Math.round(def * conv) + stackAtk(who) + skAtk + gz, def: dz ? 0 : def, hp: hp };
 }
 
 /* 「기세」— 인격 줄에 vary: 0.15 처럼 적으면(data/characters.js 박수오 「동탄
@@ -4329,7 +4362,10 @@ function ownedIds(who) {
   return SINNERS[who].ids.filter(i => !i.todo && S.owned[idKey(who, i)]);
 }
 function maxHp(who) { return effStats(who).hp; }
-function curHp(who) { return S.hp[who] != null ? S.hp[who] : maxHp(who); }
+function curHp(who) {
+  if (S.liftHp && !S.battle) starLiftClamp();   // 전투가 끝났으면 끌어올린 체력을 제 상한으로
+  return S.hp[who] != null ? S.hp[who] : maxHp(who);
+}
 /* 인격을 갈아 끼우면 시너지가 꺼지거나 켜져 «동료» 의 체력 상한도 바뀝니다 —
  * 새로 낀 사람은 가득 채우고, 나머지는 넘치는 몫만 깎아 맞춥니다 */
 function equipHp(who) {
@@ -4341,6 +4377,7 @@ function setHp(who, v) {
   S.hp[who] = Math.max(0, Math.min(maxHp(who), Math.round(v)));
   if (wasAlive && S.hp[who] <= 0 && stackGuardSave(who)) return;   // 스택을 태워 버팀 (stackGuard)
   if (wasAlive && S.hp[who] <= 0) { onAllyDown(who); reviveFirstDown(who); emberRevive(who); }
+  else if (wasAlive) breadCheck(who);                               // 「빵」 — 절반 아래로 내려가면 한 번 가득
   else if (!wasAlive && S.hp[who] > 0) allyStaggerRevive(who);     // 첨삭 — 일어선 체력 아래의 흐트선이 살아납니다
 }
 
@@ -4478,6 +4515,178 @@ function clearArcForChanged(before) {
 /* 유아인의 「보복」— 아군이 죽을 때마다 스택, 자신이 죽으면 초기화.
  * setHp()가 살아있음→쓰러짐으로 바뀌는 순간에만 부르므로, 어느 경로로
  * 죽든(단일 표적·광역·강타 다 setHp를 거칩니다) 한 곳에서 잡힙니다. */
+/* ── 2장 복각 「공룡의 날」 고유 효과 (사용자 원고 2026-12-18) ─────────────────────
+ *  인격 줄에 적는 칸 —
+ *    tune:  { tag, lines:[…] }          「조율」(성시윤 「공룡의날 실장」) — 방어나 고유 능력을 쓴 차례에,
+ *                                        이름에 tag 가 든 다른 아군 하나를 무작위로 골라 이 전투 동안 3성으로 끌어올립니다.
+ *                                        이미 3성이면 그 차례 그 사람이 받는 피해를 모두 막습니다(_immune 1).
+ *    champ: { with, lines:[…] }         「우승」(이한범) — 제목이 with 인 인격(「공룡의날 실장」)이 편성에 있으면 전투를 3성으로 시작.
+ *                                        조율의 대상이 되면 그 차례 한 번 더 칩니다(_double — 그 차례 공격을 골랐을 때).
+ *    bread: true                        「빵」(박수오) — 살아서 체력이 절반 이하가 되면 전투마다 한 번 가득 채웁니다.
+ *    gaze:  { tag, atk, lines:[…] }     「관조」(송하민 「공룡의날 시네마」) — 이름에 tag 가 든 아군이 쓰러질 때마다
+ *                                        이 갈래(S.arc)에서 공격력 +atk. 자신이 쓰러지면 얻은 몫을 잃습니다.
+ *  교육위원 effect.freeRevive: { tag, from } — from 차례부터, tag 인격이 쓰러지면 다음 첨삭이 무료.
+ *  기프트 effect.reviveTag: { tag, ratio } — tag 인격을 첨삭하면 ratio 의 체력으로 일어서고 그 전투에서 방어 0.
+ *  기프트 effect.tuneUses: n — 조율이 걸릴 때마다 그 사람(조율을 쓴 이)이 이 전투에서 고유 능력을 n 번 더 씁니다. */
+/* 받는 피해의 바닥 — 평소 1. 피해를 «모두» 막는 차례(_immune 1 — 갑주 만렙 · 「조율」)에는 0 */
+function immuneFloor(t) { const b = S.battle; return (b && b.mods && b.mods[t + "_immune"] >= 1) ? 0 : 1; }
+function personaOf(who) { return (who && SINNERS[who] && !isAlly(who) && !isSupport(who)) ? idByKey(S.equip[who]) : null; }
+function starOf(who) {
+  const id = personaOf(who);
+  if (id) return id.star || 1;
+  const sp = isSupport(who) ? supportBy(who) : null;
+  return (sp && sp.star) || 3;
+}
+/* 이 사람이 지금 3성으로 끌어올려져 있는가 — 전투 안에서만 */
+let _liftOff = false;
+function starLiftOn(who) {
+  const b = S.battle;
+  if (!b || _liftOff) return false;
+  const id = personaOf(who);
+  if (!id || (id.star || 1) >= 3) return false;
+  if (b.persist && b.persist[who + "_star3"]) return true;
+  return champOn(who) || !!giftStartLiftFor(who);
+}
+/* 기프트 effect.startLift: "말" — 그 말이 든 인격은 모두 3성으로 전투를 시작합니다(「룡MBTI 주민증」) */
+function giftStartLiftFor(who) {
+  const t = memberTitle(who);
+  return equippedGifts().find(g => g.effect && g.effect.startLift && t.indexOf(g.effect.startLift) >= 0) || null;
+}
+function champOn(who) {
+  const id = personaOf(who);
+  if (!id || !id.champ || !S.party) return false;
+  return S.party.some(w => w && w !== who && memberTitle(w) === id.champ.with);
+}
+/* 3성 몫 — 그 성급의 기본값 대비 3성 기본값의 비율만큼 공격 · 방어 · 체력을 올립니다 */
+function starLiftStats(who, s) {
+  const id = personaOf(who), a = STAR_BASE[id.star || 1], c = STAR_BASE[3];
+  if (!a || !c) return s;
+  return { atk: Math.round(s.atk * c.atk / a.atk), def: Math.round(s.def * c.def / a.def), hp: Math.round(s.hp * c.hp / a.hp) };
+}
+/* 끌어올릴 때 늘어난 최대 체력만큼 지금 체력도 채웁니다 — fn 안에서 끌어올리기를 켭니다 */
+function starLiftApply(who, fn) {
+  const m0 = maxHp(who); const c0 = curHp(who);
+  fn();
+  const m1 = maxHp(who);
+  if (m1 > m0) { S.hp[who] = Math.min(m1, c0 + (m1 - m0)); (S.liftHp = S.liftHp || {})[who] = true; }
+}
+function starLiftClamp() {
+  const l = S.liftHp; S.liftHp = null;
+  Object.keys(l).forEach(w => { if (S.hp[w] != null) S.hp[w] = Math.min(S.hp[w], maxHp(w)); });
+}
+/* 전투를 열 때 — 「우승」 */
+function starLiftStart() {
+  let giftSaid = false;
+  (S.party || []).forEach(w => {
+    const gl = w && giftStartLiftFor(w);
+    if (!w || !(champOn(w) || gl)) return;
+    const id = personaOf(w);
+    if (!id || (id.star || 1) >= 3) return;
+    _liftOff = true; const m0 = maxHp(w); const c0 = curHp(w); _liftOff = false;
+    const m1 = maxHp(w);
+    if (m1 > m0) { S.hp[w] = Math.min(m1, c0 + (m1 - m0)); (S.liftHp = S.liftHp || {})[w] = true; }
+    if (champOn(w)) say("「우승」 — " + withJosa(memberName(w), "이") + " 3성으로 전투를 시작한다.", "good");
+    else if (!giftSaid) { giftSaid = true; say("「" + gl.name + "」 — 「" + gl.effect.startLift + "」 인격이 모두 3성으로 전투를 시작한다.", "good"); }
+  });
+}
+const pickLine = a => (a && a.length) ? a[Math.floor(Math.random() * a.length)] : null;
+/* 「조율」 — resolveTurn 머리에서 한 번 */
+function tuneTrigger(b) {
+  (S.party || []).forEach(w => {
+    const id = personaOf(w);
+    if (!id || !id.tune || !alive(w)) return;
+    const c = b.cmds[w];
+    if (c !== "guard" && !b.mods[w + "_usedSkill"]) return;   // 방어, 또는 이번 차례 고유 능력(useUniqueSkill 이 적음)
+    const pool = S.party.filter(x => x && x !== w && alive(x) && memberTitle(x).indexOf(id.tune.tag) >= 0);
+    if (!pool.length) return;
+    const t = pool[Math.floor(Math.random() * pool.length)];
+    { const ln = pickLine(id.tune.lines); if (ln) battleSay(w, ln); }
+    if (starOf(t) < 3 && !starLiftOn(t)) {
+      starLiftApply(t, () => { b.persist[t + "_star3"] = true; });
+      say("「조율」 — " + withJosa(memberName(t), "이") + " 이 전투 동안 3성으로 올라선다.", "good");
+    } else {
+      b.mods[t + "_immune"] = 1;
+      b.mods[t + "_tuned"] = true;
+      say("「조율」 — " + withJosa(memberName(t), "은") + " 이번 차례 받는 피해를 모두 막는다.", "good");
+    }
+    if (id.tune.cardFx) pxCard(t, id.tune.cardFx);     // 대상 카드에 강화 연출(공룡풍선)
+    /* 기프트 effect.tuneBoost — 조율이 걸릴 때마다 대상의 능력치 +n(겹침, 이 전투 동안) */
+    let tb = 0;
+    equippedGifts().forEach(g => { if (g.effect && g.effect.tuneBoost) tb += g.effect.tuneBoost; });
+    if (tb) {
+      starLiftApply(t, () => { b.persist[t + "_tuneBoost"] = (b.persist[t + "_tuneBoost"] || 0) + tb; });
+      say("　" + memberName(t) + "의 능력치 +" + Math.round(tb * 100) + "%　(이번 전투 +" + Math.round(b.persist[t + "_tuneBoost"] * 100) + "%)", "gain");
+    }
+    const tid = personaOf(t);
+    if (tid && tid.champ) {
+      b.mods[t + "_double"] = true;
+      const ln = pickLine(tid.champ.lines); if (ln) battleSay(t, ln);
+      if (b.cmds[t] === "attack") say("「우승」 — " + withJosa(memberName(t), "이") + " 이번 차례 한 번 더 친다.", "good");
+    }
+    let n = 0;
+    equippedGifts().forEach(g => { if (g.effect && g.effect.tuneUses) n += g.effect.tuneUses; });
+    if (n) {
+      b.persist[w + "_extraUses"] = (b.persist[w + "_extraUses"] || 0) + n;
+      say("　" + withJosa(memberName(w), "은") + " 이 전투에서 고유 능력을 " + n + "번 더 쓸 수 있다.", "gain");
+    }
+  });
+}
+/* 「빵」 */
+function breadCheck(who) {
+  const b = S.battle;
+  if (!b || !b.persist) return;
+  const id = personaOf(who);
+  if (!id || !id.bread || b.persist[who + "_bread"]) return;
+  const m = maxHp(who);
+  if (S.hp[who] <= 0 || S.hp[who] > m / 2) return;
+  b.persist[who + "_bread"] = true;
+  S.hp[who] = m;
+  setTimeout(() => { if (S.battle === b) { say("「빵」 — " + withJosa(memberName(who), "이") + " 빵을 먹고 체력을 모두 되찾는다.", "good"); pxCard(who, "heal"); render(); } }, 0);
+}
+/* 「관조」 */
+function gazeAtk(who) {
+  const id = personaOf(who);
+  if (!id || !id.gaze || !S.arc || !S.arc.gaze) return 0;
+  return S.arc.gaze[who] || 0;
+}
+function gazeOnDown(who) {
+  if (!S.arc) return;
+  const me = personaOf(who);
+  if (me && me.gaze) { if (S.arc.gaze) S.arc.gaze[who] = 0; return; }
+  (S.party || []).forEach(w => {
+    const id = personaOf(w);
+    if (!id || !id.gaze || w === who || !alive(w)) return;
+    if (memberTitle(who).indexOf(id.gaze.tag) < 0) return;
+    S.arc.gaze = S.arc.gaze || {};
+    S.arc.gaze[w] = (S.arc.gaze[w] || 0) + (id.gaze.atk || 0);
+    const ln = pickLine(id.gaze.lines), sum = S.arc.gaze[w];
+    setTimeout(() => {
+      if (ln) battleSay(w, ln);
+      say("「관조」 — " + memberName(w) + "의 공격력 +" + id.gaze.atk + "　(이번 갈래 +" + sum + ")", "gain");
+    }, 0);
+  });
+}
+/* 교육위원 freeRevive */
+function freeReviveOnDown(who) {
+  const b = S.battle;
+  if (!b || !b.persist || b.persist._freeRevive) return;
+  const a = equippedAdvisors().find(x => x.effect && x.effect.freeRevive);
+  if (!a) return;
+  const fr = a.effect.freeRevive;
+  if (b.turn < (fr.from || 1)) return;
+  if (memberTitle(who).indexOf(fr.tag) < 0) return;
+  b.persist._freeRevive = true;
+  setTimeout(() => say("「" + a.title + "」 " + a.name + " — 다음 첨삭은 관리력 없이 쓸 수 있다.", "gain"), 0);
+}
+/* 기프트 reviveTag — 첨삭으로 일으킬 때의 비율(없으면 null) */
+function reviveTagFor(who) {
+  let r = null;
+  equippedGifts().forEach(g => {
+    const e = g.effect && g.effect.reviveTag;
+    if (e && memberTitle(who).indexOf(e.tag) >= 0) r = e;
+  });
+  return r;
+}
 function onAllyDown(who) {
   /* 페이즈마다 누가 쓰러졌는지 — 업적 «phaseClean:n» 이 봅니다 (battleSuccess) */
   if (S.battle) { const b = S.battle; (b.downIn = b.downIn || {})[b.phaseNo || 0] = true; }
@@ -4489,6 +4698,8 @@ function onAllyDown(who) {
   else if (S.party.indexOf("yu_ain") >= 0)
     S.arc.retribution.yu_ain = (S.arc.retribution.yu_ain || 0) + retribGain(who);
   avengeStrike(who);          // 되갚음 — 동료가 쓰러진 바로 그 자리에서 한 대
+  gazeOnDown(who);            // 「관조」 — 공룡의날 인격이 쓰러질 때마다
+  freeReviveOnDown(who);      // 교육위원 freeRevive — 다음 첨삭이 무료
 }
 /* 쓰러진 한 사람이 「보복」을 몇 올리는가 — 평소 1.
  * E.G.O 기프트 effect.retribTag · retribMult (사용자 지침 2026-10-14):
@@ -4730,7 +4941,7 @@ function avengeStrike(victim) {
   say("▶ " + memberName(who) + "의 " + av.label + "! — " + dmg + " 피해" + ty.tag,
       crit ? "crit" : "hit", { tags: true, who: who });
   foeSfx("hit");
-  foeHit(0, dmg, crit, ty.type);
+  foeHit(0, dmg, crit, ty.type, who);
   staggerCheck(b);          // 되갚음 한 대로 적의 흐트선을 넘을 수도 있습니다
   render();
   /* 여기서 이기고 지는 것을 가리지는 않습니다 — 부른 쪽(적의 한 대)이 곧바로
@@ -4775,6 +4986,18 @@ function abilityLinesOf(src) {
              (st.selfDmg ? "\n태운 체력으로는 쓰러지지도, 흐트러지지도 않습니다." : "") +
              "\n전투가 끝나면 0으로 돌아가고, 쓰러져도 잃습니다.");
   }
+  /* 2장 복각 「공룡의 날」 고유 효과(tuneTrigger 머리말) */
+  if (src.tune)
+    out.push("고유 효과 <b>「조율」</b> — 방어나 고유 능력을 쓴 차례에, 다른 「" + src.tune.tag + "」 인격 하나를 무작위로 골라" +
+             "\n이 전투 동안 3성으로 끌어올립니다(능력치 상승). 이미 3성이면 그 차례 그 사람이 받는 피해를 모두 막습니다.");
+  if (src.champ)
+    out.push("고유 효과 <b>「우승」</b> — 「" + src.champ.with + "」이 편성에 있으면 전투를 3성으로 시작합니다." +
+             "\n「조율」의 대상이 되면 그 차례 한 번 더 칩니다.");
+  if (src.bread)
+    out.push("고유 효과 <b>「빵」</b> — 체력이 절반 이하가 되면 한 번, 체력을 모두 되찾습니다(전투당).");
+  if (src.gaze)
+    out.push("고유 효과 <b>「관조」</b> — 「" + src.gaze.tag + "」 인격이 쓰러질 때마다 이번 갈래에서 공격력 +" + src.gaze.atk + "." +
+             "\n자신이 쓰러지면 얻은 공격력을 잃습니다.");
   /* 연계 반격(LINK_GUARDS — 제3발톱 「장부」) · 일제 사격(LINK_VOLLEYS — 북부 총기 협회 「일제사격」) —
    * 표가 tag(제목)로 가르므로 그 말이 든 인격 · 지원 작성위원의 고유 효과로 소개합니다(사용자 지침 2026-12-09) */
   const ttl = String(src.title || "");
@@ -6054,7 +6277,7 @@ document.addEventListener("visibilitychange", () => {
  * type — 공격 유형(ATK_TYPES). 그 유형에 fx 그림이 있으면 넉 장을 차례로 넘깁니다
  * (atkTypeFx). 한 대마다 제 그림 요소 · 제 타이머를 따로 두므로, 셋이 잇달아 쳐서
  * 앞의 것이 아직 남아 있어도 서로 덮어쓰지 않고 겹쳐 보입니다 — 유형이 서로 달라도 같습니다. */
-function foeHit(delay, dmg, crit, type) {
+function foeHit(delay, dmg, crit, type, who, boost) {   // boost — 연계 효과 배율이 걸린 한 방(인격 연출이 갈라 씀, ID_HIT_FX)
   setTimeout(() => {
     const box = document.querySelector(".scenebox");
     if (!box) return;
@@ -6069,7 +6292,10 @@ function foeHit(delay, dmg, crit, type) {
     }
 
     const fx = type && ATK_TYPES[type] && ATK_TYPES[type].fx;
-    if (fx && fx.length) atkTypeFx(box, fx, crit, dmg);
+    /* 인격 고유 타격 연출이 있으면 공격 유형 그림(atkTypeFx)은 걷고 그것만 띄웁니다(사용자 지침 2026-12-18). 효과음은 유형 것 그대로 */
+    const idfx = idHitFxOf(who);
+    if (idfx) idfx(box, crit, dmg, !!boost);
+    else if (fx && fx.length) atkTypeFx(box, fx, crit, dmg);
     if (type && ATK_TYPES[type] && ATK_TYPES[type].sfx) playSfx(ATK_TYPES[type].sfx);   // 설정의 «효과음 크기» 로
     else {
       const s = document.createElement("img");
@@ -6118,11 +6344,40 @@ const PX_SHEETS = {
   guard:     { src: "assets/fx/픽셀-교정.png",      n: 36, w: 66,  h: 68,  cols: 7, fps: 15, ax: 33,  ay: 66,  card: 1, op: 0.45 },   // 전투 교정 — 카드를 덮되 비치게
   push:      { src: "assets/fx/픽셀-독촉.png",      n: 18, w: 52,  h: 57,  cols: 5, fps: 15, ax: 26,  ay: 55,  card: 1, rep: 2 },     // 전투 독촉 — 씩씩대는 김
   clear:     { src: "assets/fx/픽셀-장종료.png",    n: 49, w: 176, h: 138, cols: 7, fps: 15, ax: 88,  ay: 114, maxk: 3, fit: 1 },   // 장을 처음 마칠 때 — 금빛 기둥이 솟고 반짝임(v2.28.14)
-  smite:     { src: "assets/fx/픽셀-격파.png",      n: 43, w: 224, h: 176, cols: 6, fps: 15, ax: 112, ay: 148 }             // 보스 격파 — 빛이 내리꽂혀 적 발치에서 터짐(v2.28.14)
+  smite:     { src: "assets/fx/픽셀-격파.png",      n: 43, w: 224, h: 176, cols: 6, fps: 15, ax: 112, ay: 148 },            // 보스 격파 — 빛이 내리꽂혀 적 발치에서 터짐(v2.28.14)
+  /* 인격 고유 타격 연출(ID_HIT_FX, 2026-12-18) — 라슈 전용 이펙트 tools/픽셀연출/blood-slash.js */
+  salsu:     { src: "assets/fx/픽셀-살수아티스트.png",      n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },   // 「살수 아티스트」 — 사용자가 Gemini 로 구워 옴(원본 이펙트 없음 — 고칠 때는 다시 구워 받음)
+  salsuX:    { src: "assets/fx/픽셀-살수아티스트-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },   // 같은 인격의 치명타
+  blood:     { src: "assets/fx/픽셀-피튀김.png",      n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },   // 「제4발톱」 인격의 기본 — 한 획 + 피 튀김
+  bloodX:    { src: "assets/fx/픽셀-피튀김-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },   // 같은 인격의 치명타 — 엇갈린 두 획
+  harpoon:   { src: "assets/fx/픽셀-얼음작살.png",      n: 37, w: 224, h: 176, cols: 6, fps: 30, ax: 112, ay: 84 },   // 「아라온호 선장」 — tools/픽셀연출/ice-harpoon.js
+  harpoonX:  { src: "assets/fx/픽셀-얼음작살-치명.png", n: 37, w: 224, h: 176, cols: 6, fps: 30, ax: 112, ay: 84 },   // 같은 인격의 치명타 — 작살 세 대
+  blast:     { src: "assets/fx/픽셀-참격폭발.png",      n: 43, w: 256, h: 208, cols: 6, fps: 30, ax: 128, ay: 108 },  // 「제2발톱」 — tools/픽셀연출/slash-blast.js
+  blastX:    { src: "assets/fx/픽셀-참격폭발-치명.png", n: 43, w: 256, h: 208, cols: 6, fps: 30, ax: 128, ay: 108 },  // 같은 사람들의 치명타 — X자 + 더 큰 폭발
+  hook:      { src: "assets/fx/픽셀-흑수구.png",        n: 28, w: 224, h: 176, cols: 5, fps: 30, ax: 112, ay: 88 },   // 「흑수 구」 — tools/픽셀연출/hook-slash.js
+  hookX:     { src: "assets/fx/픽셀-흑수구-치명.png",   n: 28, w: 224, h: 176, cols: 5, fps: 30, ax: 112, ay: 88 },
+  spear:     { src: "assets/fx/픽셀-흑수추.png",        n: 28, w: 256, h: 160, cols: 5, fps: 30, ax: 128, ay: 80 },   // 「흑수 추」 — tools/픽셀연출/spear-thrust.js
+  spearX:    { src: "assets/fx/픽셀-흑수추-치명.png",   n: 28, w: 256, h: 160, cols: 5, fps: 30, ax: 128, ay: 80 },
+  purpleChain:  { src: "assets/fx/픽셀-보라사슬.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },        // 「제3발톱」 인격 · 적 — 사용자가 제미나이에서 구워 옴(원본 코드 없음)
+  purpleChainX: { src: "assets/fx/픽셀-보라사슬-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
+  blueSlash:    { src: "assets/fx/픽셀-푸른참격.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },        // 「제1발톱」 인격 — 제미나이(원본 코드 없음)
+  blueSlashX:   { src: "assets/fx/픽셀-푸른참격-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
+  flame:        { src: "assets/fx/픽셀-화염폭발.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },        // 로단 · 「L사 E.G.O :: 로단」 — 제미나이(원본 코드 없음)
+  flameX:       { src: "assets/fx/픽셀-화염폭발-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
+  thorn:      { src: "assets/fx/픽셀-가시꽃.png",      n: 36, w: 256, h: 224, cols: 6, fps: 30, ax: 128, ay: 112 },   // 「신해수랜드」 연계 강화 — tools/픽셀연출/thorn-bloom.js
+  thornX:     { src: "assets/fx/픽셀-가시꽃-치명.png", n: 36, w: 256, h: 224, cols: 6, fps: 30, ax: 128, ay: 112 },
+  gap:        { src: "assets/fx/픽셀-흑수갑.png",      n: 27, w: 256, h: 176, cols: 5, fps: 30, ax: 128, ay: 88 },   // 「흑수 갑」 — tools/픽셀연출/hex-bash.js
+  gapX:       { src: "assets/fx/픽셀-흑수갑-치명.png", n: 27, w: 256, h: 176, cols: 5, fps: 30, ax: 128, ay: 88 },
+  lordSmash:  { src: "assets/fx/픽셀-군주부숨.png",      n: 30, w: 256, h: 224, cols: 6, fps: 30, ax: 128, ay: 132, top: 110 },   // 「B구역 군주」(연계 꺼짐) — tools/픽셀연출/crown-smash.js
+  lordSmashX: { src: "assets/fx/픽셀-군주부숨-치명.png", n: 30, w: 256, h: 224, cols: 6, fps: 30, ax: 128, ay: 132, top: 110 },
+  lordCall:   { src: "assets/fx/픽셀-군주호령.png",      n: 33, w: 256, h: 224, cols: 6, fps: 30, ax: 128, ay: 124, top: 100 },   // 「B구역 군주」(「흑수들의 왕」 켜짐) — tools/픽셀연출/crown-command.js
+  lordCallX:  { src: "assets/fx/픽셀-군주호령-치명.png", n: 33, w: 256, h: 224, cols: 6, fps: 30, ax: 128, ay: 124, top: 100 },
+  thunder:   { src: "assets/fx/픽셀-금빛낙뢰.png",        n: 24, w: 256, h: 224, cols: 5, fps: 30, ax: 128, ay: 150 },  // 「모나크 백룡야행」 — tools/픽셀연출/gold-thunder.js(맞는 점이 칸 아래쪽, 벼락은 칸 위끝에서)
+  thunderX:  { src: "assets/fx/픽셀-금빛낙뢰-치명.png",   n: 24, w: 256, h: 224, cols: 5, fps: 30, ax: 128, ay: 150 }   // 같은 인격의 치명타 — 벼락 셋
 };
 /* host 의 한가운데(또는 opt.dx · dy 만큼 비킨 자리)에 시트를 틉니다. 그림을 다 받은 뒤에 첫 장부터
  * 시작하므로 느린 회선에서도 앞머리가 잘리지 않습니다. host 가 화면에서 사라지면 저절로 멈춥니다.
- *   opt.scale 배율(정수) · opt.delay 늦출 ms · opt.front 맨 위에 얹기(기본은 맨 밑에 깔기) */
+ *   opt.scale 배율(정수) · opt.delay 늦출 ms · opt.front 맨 위에 얹기(기본은 맨 밑에 깔기) · opt.flip 좌우 뒤집기(ax 도 함께 뒤집힘) */
 function pxFx(host, key, opt) {
   const m = PX_SHEETS[key];
   if (!m || !host) return;
@@ -6132,7 +6387,8 @@ function pxFx(host, key, opt) {
   el.style.cssText = "position:absolute;left:50%;top:50%;pointer-events:none;background-repeat:no-repeat;" +
     "image-rendering:crisp-edges;image-rendering:pixelated;z-index:" + (opt.front ? 6 : 0) + ";" +
     "width:" + m.w * k + "px;height:" + m.h * k + "px;" +
-    "margin-left:" + ((opt.dx || 0) - m.ax * k) + "px;margin-top:" + ((opt.dy || 0) - m.ay * k) + "px;" +
+    "margin-left:" + ((opt.dx || 0) - (opt.flip ? m.w - m.ax : m.ax) * k) + "px;margin-top:" + ((opt.dy || 0) - m.ay * k) + "px;" +
+    (opt.flip ? "transform:scaleX(-1);" : "") +
     "background-size:" + m.cols * m.w * k + "px auto;";
   const url = assetURL(m.src);
   let f = 0;
@@ -6356,6 +6612,80 @@ function atkTypeFx(box, frames, crit, dmg, echo) {
   setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 끝장 + R.fxHoldMs + R.fxFadeMs + 40);
 }
 
+/* ── 인격 고유 타격 연출 (사용자 지침 2026-12-18) ─────────────────
+ *  data/characters.js 의 인격 줄에 hitFx: "<키>" 를 달면, 그 인격을 낀 사람이 칠 때마다(평타 · 연계 · 일제사격 · 되갚음 · 반격)
+ *  ID_HIT_FX[키](box, crit, dmg) 를 공격 유형 그림(atkTypeFx) «대신» 띄웁니다(효과음은 유형 것 그대로). 그림은 pixelfx 시트(PX_SHEETS).
+ *  세기는 공격 유형 그림과 같은 피해량 계단(atkFxStep)을 따릅니다. 지원 작성위원은 SUPPORTS 줄에 hitFx 를 달면 붙고, 조력자는 붙지 않습니다.
+ *  새 연출을 더하려면 함수를 하나 짓고 아래 표에 한 줄 — 인격 줄에 그 키를 답니다. */
+/* 「B구역 군주」 — 흑수 연계(「흑수들의 왕」)가 걸렸는지에 따라 다른 시트(사용자 지침 2026-12-18). 칠 때마다 다시 봅니다 */
+function lordHitFx(box, crit, dmg) {
+  const on = activeSynergies().some(sy => sy.name === "흑수들의 왕");
+  return (on ? LORD_CALL : LORD_SMASH)(box, crit, dmg);
+}
+/* 「신해수랜드」 인격 — 평소엔 피 튀김, 연계 효과(「가시꽃」 등 _linkMult)로 강화된 한 방이면 핏빛 가시꽃(사용자 지침 2026-12-18) */
+const SHS_BLOOD = sheetHitFx("blood", "bloodX"), SHS_THORN = sheetHitFx("thorn", "thornX");
+function shinhaesuHitFx(box, crit, dmg, boost) { return (boost ? SHS_THORN : SHS_BLOOD)(box, crit, dmg); }
+const LORD_CALL = sheetHitFx("lordCall", "lordCallX"), LORD_SMASH = sheetHitFx("lordSmash", "lordSmashX");
+const ID_HIT_FX = {
+  salsu:   sheetHitFx("salsu", "salsuX"),        // 김하주 「살수 아티스트」 — 사용자가 Gemini 로 구워 온 시트(2026-12-18)
+  blood:   sheetHitFx("blood", "bloodX"),        // 「제4발톱」 인격의 기본(ID_HIT_FX_BY_TITLE) — 붉은 한 획 + 피 튀김 (치명타: 엇갈린 두 획)
+  harpoon: sheetHitFx("harpoon", "harpoonX"),    // 성시윤 「아라온호 선장」 — 얼음 작살 + 얼음꽃 (치명타 · 연계 호령: 작살 세 대 일제 사격)
+  blast:   sheetHitFx("blast", "blastX"),        // 「제2발톱」 — 송하민 「카포IIII」 · 지원 김승채 「솔다토」: 참격 뒤 벤 줄이 달아올라 폭발 (치명타: X자 + 더 큰 폭발)
+  hook:    sheetHitFx("hook", "hookX"),          // 「흑수 구」 — 그림자로 들어와 갈고리 검으로 잡아챔 (치명타: 양쪽 갈고리) · 흑수는 보랏빛 한 벌
+  spear:   sheetHitFx("spear", "spearX"),        // 「흑수 추」 — 장창이 꿰뚫고 빠짐 (치명타: 세 번 찌름)
+  gap:     sheetHitFx("gap", "gapX"),          // 「흑수 갑」 — 육각 방벽을 방패로 깨부숨
+  purpleChain: sheetHitFx("purpleChain", "purpleChainX"),   // 「제3발톱」 — 보라 사슬
+  blueSlash: sheetHitFx("blueSlash", "blueSlashX"),         // 「제1발톱」 — 푸른 참격
+  flame:   sheetHitFx("flame", "flameX"),                     // 로단 — 화염 폭발
+  shinhaesu: shinhaesuHitFx,                    // 「신해수랜드」 — 피 튀김, 연계로 강화되면 가시꽃
+  lord:    lordHitFx,                            // 「B구역 군주」 — 「흑수들의 왕」이 켜져 있으면 호령(금빛 호령 별 + 흑수 그림자), 아니면 부숨
+  thunder: sheetHitFx("thunder", "thunderX")     // 이경원 「모나크 백룡야행」 — 하늘에서 금빛 벼락 (치명타: 벼락 셋이 잇달아)
+};
+/* 인격 줄에 hitFx 가 없을 때 이름으로 거는 기본 연출 — 앞에서부터 첫 번째로 맞는 것(사용자 지침 2026-12-18: 「제4발톱」 인격은 피 튀김) */
+const ID_HIT_FX_BY_TITLE = [
+  { has: "제4발톱", fx: "blood" },
+  { has: "흑수 구", fx: "hook" },    // 「흑수 구 필두」(지원)도 함께 — 사용자 지침 2026-12-18
+  { has: "흑수 추", fx: "spear" }, { has: "흑수 갑", fx: "gap" }, { has: "신해수랜드", fx: "shinhaesu" },
+  { has: "제3발톱", fx: "purpleChain" }, { has: "제1발톱", fx: "blueSlash" }, { has: "로단", fx: "flame" },
+  { has: "B구역 군주", fx: "lord" }  // 8.5장 「B구역 군주 후보」도 함께
+];
+function idHitFxOf(who) {
+  if (!who || isAlly(who)) return null;
+  /* 지원 작성위원은 그 사람 줄(SUPPORTS)의 hitFx 를 씁니다 — 김승채 「제2발톱 솔다토」 */
+  const id = isSupport(who) ? supportBy(who) : (S && S.equip ? idByKey(S.equip[who]) : null);
+  if (!id) return null;
+  let key = id.hitFx;
+  /* when — 그 사람에게만 거는 조건(2장 복각: 공룡의날 인격은 3성일 때만 공룡풍선) */
+  if (!key) { const r = ID_HIT_FX_BY_TITLE.find(r => (id.title || "").indexOf(r.has) >= 0 && (!r.when || r.when(who))); if (r) key = r.fx; }
+  return (key && ID_HIT_FX[key]) || null;
+}
+/* 연출이 서는 자리 — 적 그림 가운데 조금 위(큰 피해 숫자와 같은 기준). 그림이 없으면 무대 가운데 */
+function hitFxOrigin(box) {
+  const br = box.getBoundingClientRect();
+  let x = br.width / 2, y = br.height * 0.45, h = br.height * 0.6;
+  const fig = document.getElementById("figure");
+  if (fig && fig.style.display !== "none") {
+    const fr = fig.getBoundingClientRect();
+    if (fr.width && fr.height) { x = fr.left - br.left + fr.width / 2; y = fr.top - br.top + fr.height * 0.42; h = fr.height; }
+  }
+  return { x, y, h };
+}
+/* 시트 한 장을 맞은 자리에 한 번 — 보통 타격은 key, 치명타는 critKey 시트(PX_SHEETS). 원본은 tools/픽셀연출/*.js → 픽셀연출-굽기.sh.
+ *   크기는 적 그림 높이에 맞춘 정수 배율 — 피해량 계단 3 이상(2000~)이면 한 치수 크게. 좌우는 칠 때마다 무작위로 뒤집습니다. */
+const SHEET_HIT_RULE = { fill: 0.9, minK: 2, maxK: 5, bigLv: 3 };
+function sheetHitFx(key, critKey) {
+  return function (box, crit, dmg) {
+    const R = SHEET_HIT_RULE, o = hitFxOrigin(box), br = box.getBoundingClientRect();
+    const k0 = crit && critKey ? critKey : key, m = PX_SHEETS[k0];
+    if (!m) return;
+    let k = Math.round(o.h * R.fill / m.h);
+    if (atkFxStep(dmg || 0) >= R.bigLv) k++;
+    if (m.top) k = Math.min(k, Math.floor(o.y / m.top));   // 맞는 점 위로 그림이 높이 서는 시트(top: 그림 윗끝까지의 칸 높이) — 무대 위로 잘리지 않게
+    k = Math.max(R.minK, Math.min(R.maxK, k));
+    pxFx(box, k0, { front: true, scale: k, dx: o.x - br.width / 2, dy: o.y - br.height / 2, flip: Math.random() < 0.5 });
+  };
+}
+
 /* ── 적이 피하는 연출 ─────────────────────────────────────────────
  *  적이 «피하는 턴»(FOES 의 evadeEvery)에는 아군 공격이 전부 빗나갑니다.
  *  맞은 것이 아니므로 흔들지도, 베는 그림을 얹지도 않습니다 — 숫자 자리에
@@ -6452,6 +6782,9 @@ function allyHitFx(who, dmg, opt) {
     fl.style.height = r.height + "px";
     document.body.appendChild(fl);
     setTimeout(() => fl.remove(), RULE.allyHitMs);
+    /* 적마다 붙인 타격 연출(FOES 의 hitFx — PX_SHEETS 열쇠) — 맞은 카드 위에 한 번. 강타 · 못박은 광역은 치명타판(열쇠X) */
+    const b = S.battle, fx = b && (b.hitFx || foeDef(b).hitFx || (FOES[b.id] || {}).hitFx);   // 페이즈 중이면 foeDef 가 페이즈 칸을 주므로 본래 적도 봅니다
+    if (fx) foeHitFxOnCard(r, fx, !!opt.heavy);
   }
 
   const el = document.createElement("div");
@@ -6463,6 +6796,21 @@ function allyHitFx(who, dmg, opt) {
                  (opt.miss ? "회피" : Math.floor(dmg).toLocaleString("ko-KR"));
   document.body.appendChild(el);
   setTimeout(() => el.remove(), RULE.allyHitMs);
+}
+
+/* 적의 타격 연출 — 파티 카드 자리에 따로 띄운 칸(fixed)에 시트를 한 번 틉니다(사용자 지침 2026-12-18 — 케빈 · 마왕 이경원의 금빛 낙뢰).
+ * 카드는 render() 마다 새로 그려져 카드 안에 붙이면 지워지므로, allyflash 처럼 화면 위에 띄웁니다.
+ * 맞는 점은 카드 한가운데 — 낙뢰처럼 맞는 점 위로 높이 서는 시트는 카드 위로 솟습니다. */
+function foeHitFxOnCard(r, key, heavy) {
+  const k0 = heavy && PX_SHEETS[key + "X"] ? key + "X" : key, m = PX_SHEETS[k0];
+  if (!m) return;
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;z-index:31;pointer-events:none;overflow:visible;" +
+    "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px;";
+  document.body.appendChild(host);
+  const k = Math.max(1, Math.min(2, Math.round(r.height * 1.4 / m.h)));
+  pxFx(host, k0, { front: true, scale: k, flip: Math.random() < 0.5 });
+  setTimeout(() => host.remove(), m.n / m.fps * 1000 + 600);
 }
 
 /* 쓰러지는 연출 — 깜빡이다 살짝 내려앉으며 사라진다.
@@ -8469,9 +8817,9 @@ function startBattleFight(scene, f) {
      * defeat() 가 이 값을 봅니다. */
     storyFrom: scene.storyFrom || 0,
     /* 길잡이가 다녀간 뒤라면 관리력을 가득 채우고 엽니다 (t:"rest" 참고) */
-    manage: (S.restManage || perkSum().manageFull) ? manageCap()
+    manage: (_advOpening = true, 0) + ((S.restManage || perkSum().manageFull) ? manageCap()
           : (scene.keepManage && S.carryManage != null) ? Math.min(manageCap(), S.carryManage)
-          : RULE.manageStart + advisorEffect().manage,
+          : RULE.manageStart + advisorEffect().manage) + (_advOpening = false, 0),
     turn: 0, cmds: {}, cur: null, mods: {},
     /* 고유 능력(액티브) 사용 횟수 — 이 전투(=이 적 개체) 동안만 삽니다.
      * 매번 새 S.battle 을 만드므로, 같은 적이 다시 나오면(거울 던전 반복 등장
@@ -8503,7 +8851,7 @@ function startBattleFight(scene, f) {
    "rampEvery", "rampPct", "rampMax", "rampLine",
    "heavyRampPct", "heavyRampMax",
    "rageAt", "rageHeavyEvery", "rageAoeEvery", "rageAtkPct", "rageLine", "rageWarn", "rageImg",
-   "firstEvery", "firstFrom", "firstLine", "firstWarn", "firstHeavy",
+   "firstEvery", "firstFrom", "firstLine", "firstWarn", "firstHeavy", "firstBind",
    "firstAoeEvery", "firstAoeFrom", "firstAoeFlat", "firstAoeLine", "firstAoeWarn",
    "staggerLine", "staggerEndLine",
    /* 그림도 이 전투에서만 갈아 끼울 수 있습니다 — 8-3 지와 2단계처럼 같은 적이 단계마다 다른 모습일 때(2026-11-20) */
@@ -8574,6 +8922,9 @@ function startBattleFight(scene, f) {
   if (scene.hint && !resume) say(scene.hint, "recall");
 
   if (!S.party.some(alive)) S.party.forEach(w => { if (w) S.hp[w] = maxHp(w); });
+  if (!resume) starLiftStart();  // 「우승」 — 공룡의날 실장과 함께면 3성으로 시작
+  /* 잠든 교육위원(wakeTurn)이 시너지 셈에서 빠져 최대 체력이 내려갔으면 지금 체력도 맞춥니다 — 깨어날 때 돌려받습니다(advisorWakeTick) */
+  S.party.forEach(w => { if (w && S.hp[w] != null && S.hp[w] > maxHp(w)) S.hp[w] = maxHp(w); });
   allyStaggerInit();             // 아군 흐트선 — 사람마다(ALLY_STAGGER_RULE 머리말). 들어설 때 이미 선 아래면 그 선은 쓴 것
 
   /* '계속'을 연타하다 전투에 들어온 것을 놓치지 않도록,
@@ -8617,6 +8968,32 @@ const FOE_CYCLE_KEYS = [
   "firstAoeEvery", "firstAoeFrom", "firstAoeFlat"
 ];
 /* 지금 이 전투가 읽을 적 정의 — 페이즈에 들어섰으면 그 페이즈를 얹은 사본, 아니면 FOES 그대로 */
+/* ── 교육위원 묶기 (firstBind — 어려움 2장 뒤틀린 바이퍼, 사용자 원고 2026-12-18) ─────────
+ *  선공 한 대가 맞으면, 세운 교육위원 가운데 아직 안 묶인 사람 하나를 무작위로 turns 차례 동안 묶습니다.
+ *  묶인 사람은 equippedAdvisors() 에서 빠집니다 — 효과가 꺼지고 시너지 셈에서도 빠집니다.
+ *  맞은 사람에게 교정이 걸려 있었으면 묶지 않습니다(foeTurn). 묶인 차례는 선공을 맞은 그 차례부터 셉니다.
+ *    firstBind: { turns: 3, line: "…" }   line 은 묶을 때 한마디(안 적으면 없음) */
+function advisorBind(b, o) {
+  const list = equippedAdvisors();
+  if (!list.length) return;
+  const a = list[Math.floor(Math.random() * list.length)];
+  const n = (o && o.turns) || 3;
+  if (!b.advBind) b.advBind = {};
+  b.advBind[advisorId(a)] = b.turn + n - 1;
+  if (o && o.line) say(o.line, "bad");
+  say("▶ " + withJosa(a.name, "이") + " 묶였다 — " + n + "차례 동안 힘을 쓰지 못한다.", "heavy");
+  render();
+}
+/* 차례가 열릴 때 — 묶인 차례가 끝난 사람을 풀어 줍니다 */
+function advisorBindTick(b) {
+  if (!b.advBind) return;
+  for (const k in b.advBind) {
+    if (b.advBind[k] >= b.turn) continue;
+    const a = advisorById(k);
+    delete b.advBind[k];
+    if (a) say(withJosa(a.name, "이") + " 풀려났다.", "good");
+  }
+}
 function foeDef(b) { return (b && b.phaseDef) || (b && FOES[b.id]) || {}; }
 function checkPhase(b) {
   const list = b.phases || (FOES[b.id] || {}).phases;
@@ -8730,6 +9107,8 @@ function beginTurn() {
   clearSpeaker();
   b.manage = Math.min(manageCap(), b.manage + (b.turn > 1 ? RULE.manageGain + advisorEffect().gain : 0));
   turnHead(b.turn + ((b.scene && b.scene.turnBase) || 0), b.name, b.hp, b.maxhp);
+  advisorBindTick(b);
+  advisorWakeTick(b);            // 전투마다 몇 차례 잠드는 교육위원(effect.wakeTurn)
   Object.keys(claw1Next).forEach(w =>
     say("　" + memberName(w) + " — 지령을 따랐다. 이번 차례 공격력 +" + Math.round(claw1Next[w] * 100) + "% (출근길의 지령)", "gain"));
   {
@@ -9478,7 +9857,7 @@ function openingVolley(next) {
       say((crit ? (memberName(w) + "의 치명적인 공격! — " + dmg + " 피해")
                 : (memberName(w) + "의 공격 — " + dmg + " 피해")) +
           " (" + (lk.label || "일제사격") + ")" + ty.tag, crit ? "crit" : "hit", { tags: true, who: w });
-      foeHit(0, dmg, crit, ty.type);
+      foeHit(0, dmg, crit, ty.type, w);
       staggerCheck(b);
       render();
       if (b.hp <= 0) {
@@ -9532,7 +9911,9 @@ function pickTarget(cands, done) {
 function skillUsesAllowed(v, who) {
   const base = (v && typeof v === "object" && v.uses) ? v.uses : 1;
   const bonus = who ? uniqueSkillBoostFor(who).uses : 0;
-  return Math.max(1, base + bonus);
+  /* 「붉은색 이름표」 — 조율이 걸릴 때마다 이 전투에서 더 쓰는 몫(tuneTrigger) */
+  const more = (who && S.battle && S.battle.persist && S.battle.persist[who + "_extraUses"]) || 0;
+  return Math.max(1, base + bonus + more);
 }
 function skillAvailable(who) {
   const skill = UNIQUE_SKILLS[who];
@@ -9611,6 +9992,7 @@ function useUniqueSkill(who) {
       b.mods[who + "_immune"] = v.pct;
       break;
   }
+  b.mods[who + "_usedSkill"] = true;          // 이번 차례 고유 능력을 썼다(「조율」 tuneTrigger 가 봄)
   say(withJosa(memberName(who), "이") + " 「" + skill.name + "」을 쓴다.", "good");
   if (paintOf(who)) applyPaint(who, false);   // 「칠하기」 — 고유 능력에 함께 걸립니다(브러쉬는 고유 능력 몫 skillAtk 만)
   /* 기프트 skillAtk(「깨끗한 비늘 브러쉬」) — 쓸 때마다 이 전투가 끝날 때까지 공격력 +n, 겹칩니다.
@@ -9703,7 +10085,8 @@ function askNext() {
   /* 관리자 능력 — 비용과 성능은 세워둔 보조 교육위원에 따라 달라진다 */
   const ae = advisorEffect();
   /* 첨삭 3(사용자 지침 2026-11-20 — 2 → 3, 큰 균형 조정). 값은 data/characters.js CREW.manager.skills 의 cost 를 읽습니다 */
-  const cRevive  = skillCost(managerSkillCost("revive", 3));
+  /* 교육위원 freeRevive — 공룡의날 인격이 쓰러진 뒤 첫 첨삭은 무료(freeReviveOnDown) */
+  const cRevive  = (b.persist && b.persist._freeRevive) ? 0 : skillCost(managerSkillCost("revive", 3));
   const cCorrect = skillCost(1);
   const cPush    = skillCost(1);
   const downed = S.party.filter(w => w && !alive(w) && !allyLoseOnDown(w));   // 작성위원이 아닌 조력자는 첨삭으로 못 일으킵니다
@@ -9716,7 +10099,10 @@ function askNext() {
     fn: () => {
       const t = downed[0];
       b.manage -= cRevive;
-      setHp(t, maxHp(t) * (RULE.reviveRatio + ae.revive));
+      if (b.persist) b.persist._freeRevive = false;
+      const rt = reviveTagFor(t);   // 「보라색 이름표」 — 그 비율로 일어서고 이 전투에서 방어 0
+      if (rt) b.persist[t + "_defZero"] = true;
+      setHp(t, maxHp(t) * (rt ? rt.ratio : (RULE.reviveRatio + ae.revive)));
       say(CREW.manager.codename + "의 첨삭 — " + withJosa(memberName(t), "이") + " 다시 일어선다.", "good");
       pxCard(t, "revive");
       askNext();
@@ -10032,6 +10418,7 @@ function resolveTurn() {
   buttons([{ label: "…", cls: "primary", disabled: true }]);   // 푸는 동안은 잠근다
 
   const same = () => S.battle === b;
+  tuneTrigger(b);                // 「조율」 — 방어나 고유 능력을 쓴 차례
   /* 선공 턴(b.foeFirst)에는 적이 먼저 치고 나서 이 목록을 다시 셉니다 —
    * 먼저 맞고 쓰러진 사람은 그 차례를 못 씁니다. 그래서 const 가 아닙니다. */
   let hitters = S.party.filter(w => w && alive(w) && b.cmds[w] === "attack");
@@ -10075,6 +10462,7 @@ function resolveTurn() {
     if (f2.heavyLine) b.heavyLine = f2.heavyLine;
     if (f2.img) { b.img = f2.img; showFoe(f2.img, f2.name, f2.imgScale || null); b.shown = f2.img; }
     if (f2.heavyImg) b.heavyImg = f2.heavyImg;
+    if (f2.hitFx) b.hitFx = f2.hitFx;   // 적의 타격 연출(allyHitFx) — 끼어든 쪽 것이 이깁니다
     if (f2.aoeImg) b.aoeImg = f2.aoeImg;
     if (f2.counterImg) b.counterImg = f2.counterImg;
     if (f2.takeImg) b.takeImg = f2.takeImg;
@@ -10146,7 +10534,7 @@ function resolveTurn() {
             " (" + (ls.label || "연계") + ")" +
             (retribBonus ? " (보복 전이 +" + Math.round(retribBonus * 100) + "%)" : "") + ty.tag,
             crit ? "crit" : "hit", { tags: true, who: target });
-        foeHit(0, dmg, crit, ty.type);
+        foeHit(0, dmg, crit, ty.type, target);
         staggerCheck(b);
         stackAfterHit(target);     // 연계 추가타도 «공격» — 히트 · 염화가 쌓입니다(원작 «원호공격으로 인한 발동에도»)
         checkJoinIn();
@@ -10249,7 +10637,7 @@ function resolveTurn() {
     { const hh = perkSum().hitHeal; if (hh) setHp(who, curHp(who) + maxHp(who) * hh); }   // 테마팩 특전 hitHeal
     stackAfterHit(who);            // 히트 · 염화 — 공격을 마칠 때마다 (stackRulesFor 머리말)
 
-    foeHit(0, dmg, crit, ty.type);
+    foeHit(0, dmg, crit, ty.type, who, linkMult !== 1);
     staggerCheck(b);               // 흐트선을 넘겼으면 흐트러뜨린다
     checkJoinIn();                 // 체력이 내려가면 난입할 것이 있는지 본다
     render();
@@ -10348,7 +10736,7 @@ function resolveTurn() {
       const cdmg = Math.max(1, Math.floor(rawDmg * b.mods[t + "_counter"] * ty.mult));
       b.hp -= cdmg;
       say(memberName(t) + "의 반격! — " + cdmg + " 피해" + ty.tag, "crit", { tags: true, who: t });
-      foeHit(0, cdmg, true, ty.type);
+      foeHit(0, cdmg, true, ty.type, t);
       staggerCheck(b);
       checkJoinIn();
       render();
@@ -10453,7 +10841,7 @@ function resolveTurn() {
         { const lc = lowHpCut(t); if (lc) dmg *= (1 - lc); }       // 화석 기프트 「키티파티」
         if (aoeFirstK) dmg = Math.min(dmg, preCut * (1 - aoeFirstK));
         if (!noStg) dmg *= allyStaggerMult(t);                    // 흐트러진 사람 — 약점처럼 (ALLY_STAGGER_RULE)
-        return Math.max(1, Math.floor(dmg));
+        return Math.max(immuneFloor(t), Math.floor(dmg));
       };
 
       const aoeEvade = flatAoe ? [] : targets.filter(회피함);
@@ -10491,7 +10879,7 @@ function resolveTurn() {
           say("　" + memberName(t) + "에게 " + dmg + " 피해" +
               (b.cmds[t] === "guard" ? " (방어)" : "") +
               (b.mods[t + "_guard"] ? " (교정)" : "") +
-              (b.mods[t + "_immune"] ? " (갑주)" : "") +
+              (b.mods[t + "_immune"] ? (b.mods[t + "_tuned"] ? " (조율)" : " (갑주)") : "") +
               (b.mods[t + "_fragile"] ? " (강공)" : "") +
               (stgNow ? " (흐트러짐)" : ""), "heavy");
           if (!alive(t)) say(withJosa(memberName(t), "이") + " 쓰러졌다.", "bad");
@@ -10625,11 +11013,11 @@ function resolveTurn() {
         }
         const stgNow = allyStaggerOn(t);
         dmg *= allyStaggerMult(t);                                 // 흐트러진 사람 — 약점처럼
-        dmg = Math.max(1, Math.floor(dmg));
+        dmg = Math.max(immuneFloor(t), Math.floor(dmg));
         setHp(t, curHp(t) - dmg);
         hits.push({ who: t, dmg: dmg, splash: !웅 });
         say("　" + memberName(t) + "에게 " + dmg + " 피해　" + (웅 ? "(웅크린 것이 듣지 않았다)" : "(여파)") +
-            (b.mods[t + "_immune"] ? " (갑주)" : "") +
+            (b.mods[t + "_immune"] ? (b.mods[t + "_tuned"] ? " (조율)" : " (갑주)") : "") +
             (b.mods[t + "_fragile"] ? " (강공)" : "") +
             (stgNow ? " (흐트러짐)" : ""), "heavy", { tags: true });   // 괄호를 태그 상자로(사용자 지침 2026-11-19)
         if (!alive(t)) say(withJosa(memberName(t), "이") + " 쓰러졌다.", "bad");
@@ -10687,11 +11075,11 @@ function resolveTurn() {
         if (b.mods[t + "_paintCut"]) dmg *= (1 - b.mods[t + "_paintCut"]);   // 「흘린 페인트」 — 칠한 차례
         if (hero) { heroTotal += Math.max(1, Math.floor(dmg * (1 - heroPct / 100))); return; }
         dmg *= allyStaggerMult(t);
-        dmg = Math.max(1, Math.floor(dmg));
+        dmg = Math.max(immuneFloor(t), Math.floor(dmg));
         setHp(t, curHp(t) - dmg);
         hits.push({ who: t, dmg: dmg });
         say("　" + memberName(t) + "에게 " + dmg + " 피해　(" + nm + ")" +
-            (b.mods[t + "_immune"] ? " (갑주)" : "") + (b.mods[t + "_fragile"] ? " (강공)" : "") +
+            (b.mods[t + "_immune"] ? (b.mods[t + "_tuned"] ? " (조율)" : " (갑주)") : "") + (b.mods[t + "_fragile"] ? " (강공)" : "") +
             (stgNow ? " (흐트러짐)" : ""), "heavy", { tags: true });
         if (!alive(t)) say(withJosa(memberName(t), "이") + " 쓰러졌다.", "bad");
         allyStaggerCheck(t);
@@ -10779,7 +11167,7 @@ function resolveTurn() {
     { const lc = lowHpCut(t); if (lc) dmg *= (1 - lc); }         // 화석 기프트 「키티파티」
     const stgNow = allyStaggerOn(t);
     dmg *= allyStaggerMult(t);                                     // 흐트러진 사람 — 약점처럼
-    dmg = Math.max(1, Math.floor(dmg));
+    dmg = Math.max(immuneFloor(t), Math.floor(dmg));
     setHp(t, curHp(t) - dmg);
 
     shakeScreen(heavy);
@@ -10793,7 +11181,7 @@ function resolveTurn() {
         (b.cmds[t] === "guard" ? " (방어)" : "") +
         (b.mods[t + "_guard"] ? " (교정)" : "") +
         (b.mods[t + "_taunt"] ? " (도발)" : "") +
-        (b.mods[t + "_immune"] ? " (갑주)" : "") +
+        (b.mods[t + "_immune"] ? (b.mods[t + "_tuned"] ? " (조율)" : " (갑주)") : "") +
         (b.mods[t + "_fragile"] ? " (강공)" : "") +
         (t === hero && heroPct ? " (책임)" : "") +
         (covered ? " (대신 받음)" : "") +
@@ -10802,6 +11190,11 @@ function resolveTurn() {
 
     if (!alive(t)) say(withJosa(memberName(t), "이") + " 쓰러졌다.", "bad");
     lockKillCheck(b, t);
+    /* 선공 한 대가 맞으면 교육위원 하나를 묶습니다(firstBind — 어려움 2장 뒤틀린 바이퍼). 교정이 걸린 사람이 맞았으면 지켜 냅니다 */
+    if (b.foeFirst && (b.firstBind || foeDef(b).firstBind)) {
+      if (b.mods[t + "_guard"]) say("교정이 막아 냈다 — 교육위원은 묶이지 않았다.", "good");
+      else advisorBind(b, b.firstBind || foeDef(b).firstBind);
+    }
     /* 흐트러짐 — 반격 · 책임 · 도발 · 대신 받기가 걸린 한 대는 흐트러뜨리지 않습니다(선은 남김) */
     allyStaggerCheck(t, t === hero || !!b.mods[t + "_taunt"] || !!covered ||
                         !!(b.mods[t + "_counter"] && alive(t)));
@@ -16023,6 +16416,8 @@ function mirrorFoeCopy(id, src, r, k, dk, base) {
     quote: f.quote || null,
     heavyLine: f.heavyLine || null,
     heavyImg: f.heavyImg || null,
+    /* 아군을 칠 때의 타격 연출(allyHitFx) — 빠뜨리면 거울에서만 연출이 사라집니다 */
+    hitFx: f.hitFx || null,
     aoeImg: f.aoeImg || null,
     counterImg: f.counterImg || null,
     takeImg: f.takeImg || null,
@@ -16063,6 +16458,7 @@ function mirrorFoeCopy(id, src, r, k, dk, base) {
     firstLine: f.firstLine || null,
     firstWarn: f.firstWarn || null,
     firstHeavy: !!f.firstHeavy,          // 강타 선공 — 빠뜨리면 거울에서 보통 선공이 됩니다(흑수 구 · 8장 짹G)
+    firstBind: f.firstBind || null,      // 선공이 맞으면 교육위원을 묶음(advisorBind)
     firstAoeEvery: f.firstAoeEvery || 0,
     firstAoeFrom: f.firstAoeFrom != null ? f.firstAoeFrom : null,
     firstAoeLine: f.firstAoeLine || null,

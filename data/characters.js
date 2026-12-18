@@ -333,10 +333,15 @@ const EXTRA_PORTRAITS = {
  *
  *      3성      기본 (실효 57.8)
  *      3.1성급  실효 63.5
- *      3.2성급  실효 69.3 — E.G.O 인격 전부
- *      3.3성급  실효 75.1 — 아라온호 선장(성시윤) · 모나크 백룡야행(이경원) ·
- *                           B구역 군주(유아인) · 흑수 구(wip 코드레드)
- *      3.4성급  실효 80.9 — 지금은 지원 작성위원 「이집티쿠스」 하나뿐입니다
+ *      3.2성급  실효 69.3 — E.G.O 인격 대부분(L사 E.G.O :: 로단만 3.4)
+ *      3.3성급  실효 75.1 — 인격 여덟: B구역 군주 · 제3발톱 작은형님(유아인) · 모나크 백룡야행 · 흑수 구(이경원) ·
+ *                           아라온호 선장 · 흑수 갑(성시윤) · 흑수 유(김태성) · 흑수 구(김하주)
+ *                           지원 작성위원 넷: 흑수 구 필두(짹G) · 공룡의날 래퍼(김강민) ·
+ *                           구C사 E.G.O :: 꿰뚫린 혀(원대한) · B구역 등업게시판(이종희)
+ *      3.4성급  실효 80.9 — 인격 넷: L사 E.G.O :: 로단 · 흑수 유 필두(이한범) · 흑수 추 필두(추민수) ·
+ *                           제2발톱 카포IIII(송하민)
+ *                           지원 작성위원 둘: 이집티쿠스(모니터) · C사 미군 특수부대(이재호)
+ *      (2026-12-18 기준. 늘 맞는 목록은 tier 값 그 자체입니다 — 이 줄은 훑어보기용)
  *
  *    ── 성급은 tier 에 적습니다 (2026-09-07~) ─────────────────
  *
@@ -613,9 +618,9 @@ const SINNERS = {
        * 지키되 이한범과 반대로 몰았습니다 — 이쪽은 버티는 쪽입니다. */
       { star: 2, tier: 2.0, title: "구C사 연구원",          atk: 18, def: 18, hp: 104, hidden: true, note: "실험일지는, 아직 덮지 않았다." },
       { star: 3, tier: 3.2, title: "LST E.G.O :: 악어괴인", atk: 33, def: 14, hp: 114, note: "괴인이라는 말도" },
-      { star: 3, tier: 3.3, title: "모나크 백룡야행", atkType: "slash",              atk: 35, def: 16, hp: 125, note: "다 찢어놓은 거야."  },
+      { star: 3, tier: 3.3, title: "모나크 백룡야행", atkType: "slash",              atk: 35, def: 16, hp: 125, note: "다 찢어놓은 거야.", hitFx: "thunder"  },   // hitFx — 칠 때 금빛 낙뢰(engine.js ID_HIT_FX)
       /* 3.2성급 — 6장에서 만난 케빈의 힘을 담은 E.G.O (7.5장, 사용자 지침 2026-08-31 ⑤) */
-      { star: 3, tier: 3.2, title: "L사 E.G.O :: 케빈", atk: 31, def: 14, hp: 122, note: "번개를 두른 손님." },
+      { star: 3, tier: 3.2, title: "L사 E.G.O :: 케빈", atk: 31, def: 14, hp: 122, note: "번개를 두른 손님.", hitFx: "thunder" },   // 타격 연출 — 6장 케빈과 같은 금빛 낙뢰(사용자 지침 2026-12-18)
       /* 3.3성급 · 유리대포 (7.5장 코드레드) — 김하주 「흑수 구」에 살짝 변주(사용자 지침 2026-10-14): 46 + 0.48×7 + 0.26×99 = 75.1 */
       { star: 3, tier: 3.3, title: "흑수 구", atkType: "slash", atk: 46, def: 7, hp: 99, note: "부서지기 전에, 먼저 부순다." }
     ]
@@ -637,7 +642,7 @@ const SINNERS = {
       { star: 2, tier: 2.0, title: "L사 비포팀",            atk: 18, def: 9,  hp: 77, note: "미리 준비하는 게 중요한건 상식이죠." },
       { star: 3, tier: 3.0, title: "공룡의날 실장",         atk: 23, def: 16, hp: 104, note: "축제를 시작하지." },
       { star: 3, tier: 3.2, title: "LST E.G.O :: 갑옷공룡", atkType: "blunt", atk: 25, def: 23, hp: 128, note: "갑옷만큼은 가장 단단하다" },
-      { star: 3, tier: 3.3, title: "아라온호 선장",         atk: 31, def: 19, hp: 134, note: "승선을, 환영한다." },
+      { star: 3, tier: 3.3, title: "아라온호 선장",         atk: 31, def: 19, hp: 134, note: "승선을, 환영한다.", hitFx: "harpoon" },   // hitFx — 칠 때 얼음 작살 연출(engine.js ID_HIT_FX)
       /* 3.1성급 — 실효 예산 63.5 (머리말 「잣대」 참고). 표준형 29/13/109 */
       { star: 3, tier: 3.1, title: "신해수랜드 집사",       atk: 29, def: 13, hp: 109, note: "여왕은 없어도, 격식은 남는다." },
       /* 8장 — 3.3 · 방어와 체력 위주 — 26 + 0.48×22 + 0.26×148 = 75.0. 공격 유형 타격(사용자 지침 2026-11-20).
@@ -671,7 +676,7 @@ const SINNERS = {
       /* 8장 — 3.4 · 전반적으로 높음 — 40 + 0.48×16 + 0.26×128 = 81.0. 공격 유형은 송하민 기본(참격).
        * 히트(오버히트 · 기프트로 얻은 공격)가 20 이상인 채 칠 때 한마디(engine.js stackLineFor).
        * 흐트러져도 다음 차례에 곧바로 풀립니다 · 전투당 1회(사용자 지침 2026-11-20) */
-      { star: 3, tier: 3.4, title: "제2발톱 카포IIII", atk: 40, def: 16, hp: 128, note: "걸맞는 곳이어야 할 거다.",
+      { star: 3, tier: 3.4, title: "제2발톱 카포IIII", atk: 40, def: 16, hp: 128, note: "걸맞는 곳이어야 할 거다.", hitFx: "blast",
         stack: { key: "heat", name: "히트", atk: 3 },          // 고유 효과 「히트」 — 「오버히트」 가 켜지면 ×1.5~2
         stackLine: { key: "heat", min: 20, text: "전탄, 격발." },
         staggerSkill: { recoverEnd: 1, line: "총알값 아까운 놈들은 아니군." } }
@@ -720,7 +725,7 @@ const SINNERS = {
       { star: 3, tier: 3.0, title: "남부 협회 3과 부장", atk: 25, def: 14, hp: 100, note: "바다라고 다를 건 없네."  },
       /* 공격·방어 위주로 재분배 — 3성 평균(26/12/100) 대비 atk +31%·def +33%,
        * hp 는 평균 그대로 — 사용자 지침 */
-      { star: 3, tier: 3.1, title: "살수 아티스트",      atk: 32, def: 15, hp: 94, note: "트위터 60만 좋아요", paint: true  },   // paint — 고유 효과 「칠하기」(engine.js PAINT_RULE)
+      { star: 3, tier: 3.1, title: "살수 아티스트",      atk: 32, def: 15, hp: 94, note: "트위터 60만 좋아요", paint: true, hitFx: "salsu"  },   // hitFx — 칠 때 이 인격만의 연출(engine.js ID_HIT_FX, 사용자가 구워 온 시트). 다른 제4발톱 인격은 피 튀김(ID_HIT_FX_BY_TITLE) · paint — 고유 효과 「칠하기」(engine.js PAINT_RULE)
       { star: 3, tier: 3.2, title: "영덕의 요리사", atkType: "slash",      atk: 21, def: 25, hp: 140, note: "담는 게 반이에요, 반."  },
       /* 3.2성급 — 제1발톱 지령의 첫 인격 (7.5장, 사용자 지침 2026-08-31 ⑤).
        * claw1Line — 지령을 따라 공격이 강화될 때 하는 한마디(engine.js 의 claw1LineFor). */
@@ -1429,7 +1434,7 @@ const SUPPORTS = [
     note: "계약은, 계약이다.",
     /* 흐트러져도 다음 차례에 곧바로 풀립니다 · 전투당 1회(사용자 지침 2026-11-20) */
     staggerSkill: { recoverEnd: 1, line: "입으로 베나." } },
-  { name: "김승채", title: "제2발톱 솔다토", star: 3, tier: 3.2,
+  { name: "김승채", title: "제2발톱 솔다토", star: 3, tier: 3.2, hitFx: "blast",   // hitFx — 칠 때 참격 뒤 폭발(engine.js ID_HIT_FX), 송하민 「제2발톱 카포IIII」와 같은 것
     atk: 31, def: 14, hp: 122,
     portrait: null,
     note: "제2발톱은, 낙오하지 않는다.",

@@ -296,12 +296,14 @@ const FOES = {
   /* 5장 */
   /* 조직원_임시.png — 나중에 직접 그린 것으로 갈아 끼울 자리입니다. TODO.md 참고. */
   cartel_thug: {
+    hitFx: "purpleChain",   // 아군을 칠 때 제3발톱 보라 사슬(engine.js allyHitFx). 사용자 지침 2026-12-18
     weak: ["pierce"],   // 공격 유형 (2026-10-27)
     name: "제3발톱 튼튼한 조직원", hp: 140, atk: 18, def: 6,
     img: "assets/enemy/조직원_임시.png",     // 임시 — 나중에 교체
     desc: "U사 뒷골목을 지키는 자들. 멸종한 것에는 관심이 없다."
   },
   cartel_capo: {
+    hitFx: "purpleChain",   // 아군을 칠 때 제3발톱 보라 사슬(engine.js allyHitFx). 사용자 지침 2026-12-18
     weak: ["pierce"], resist: ["blunt"],   // 공격 유형 (2026-10-27)
     name: "제3발톱 든든한 조직원", hp: 350, atk: 23, def: 8, boss: true,
     img: "assets/enemy/조직원_임시.png",     // 임시 — 나중에 교체
@@ -310,6 +312,7 @@ const FOES = {
     heavyLine: "형님, 제가 해보겠습니다!"      // 강타를 준비할 때 하는 말
   },
   lee_seojin_shark: {
+    hitFx: "purpleChain",   // 아군을 칠 때 제3발톱 보라 사슬(engine.js allyHitFx). 사용자 지침 2026-12-18
     bgm: "이서진",   // 제 곡 — 5장 본편은 그의 첫 대사부터 장면 bgm 이 먼저 틀고(data/story.js),
                      // 거울 테마팩에서는 전투가 시작될 때부터 (사용자 지침 2026-11-26)
     weak: ["pierce"], resist: ["blunt"],   // 공격 유형 (2026-10-27)
@@ -451,7 +454,8 @@ const FOES = {
     img: "assets/enemy/케빈.png",
     desc: "목 위가 없다. 그런데도 번개가 어디로 떨어질지 알고 있다.",
     intro: "머리가 있어야 할 자리에서 빛이 갈라진다.",
-    heavyLine: "기도라여! 죽도록 달릴 시간이다!"
+    heavyLine: "기도라여! 죽도록 달릴 시간이다!",
+    hitFx: "thunder"   // 아군을 칠 때 금빛 낙뢰(engine.js allyHitFx · PX_SHEETS) — 사용자 지침 2026-12-18
   },
   mawang_lee: {
     stagger: [],   // 흐트러지지 않습니다 — 6장 케빈에게 끼어든 뒤로 흐트선이 걷힙니다(사용자 지침 2026-11-15)
@@ -467,7 +471,8 @@ const FOES = {
     heavyImg: "assets/enemy/마왕 이경원 강타.png",
     desc: "다른 세계의 이경원. 세리자와의 유언이 불러낸 것.",
     intro: "번개가 멎는다. 그 자리에 이경원이 서 있다. 우리 쪽 이경원이 아니다.",
-    heavyLine: "괴수물이라는 걸 입에 담아서도 안돼…."
+    heavyLine: "괴수물이라는 걸 입에 담아서도 안돼….",
+    hitFx: "thunder"   // 케빈과 같은 금빛 낙뢰 — 「모나크 백룡야행」과 같은 사람
   },
 
   /* ── 6.5장 「괴수살인괴수」 ────────────────────────────────
@@ -607,6 +612,7 @@ const FOES = {
    * 넣어 «번거로움»을 조금 줘도 좋다). 같은 적을 그대로 반복해서 씁니다 —
    * 층마다 다른 개체로 새로 지을 필요는 없어 보입니다. */
   hyeolgwi: {
+    /* 피 튀김(hitFx)은 걸지 않습니다 — 신해수랜드의 다른 적과 달리(사용자 지침 2026-12-18) */
     weak: ["blunt"],   // 공격 유형 (2026-10-27)
     name: "혈귀", hp: 260, atk: 29, def: 12,
     img: "assets/enemy/혈귀.png",
@@ -619,6 +625,7 @@ const FOES = {
    * 수치도 함께 올렸습니다(490/35/14 → 700/41/16) — 이 장의 첫 보스라
    * 잡졸(혈귀 260)과 2층 박상원(880) 사이에 또렷한 칸을 하나 두려는 것입니다. */
   gimhuijae: {
+    hitFx: "blood",   // 아군을 칠 때 피 튀김(engine.js allyHitFx · PX_SHEETS, 강타는 치명타판) — 신해수랜드의 적, 사용자 지침 2026-12-18
     weak: ["slash"], resist: ["pierce"],   // 공격 유형 (2026-10-27)
     name: "신해수랜드의 기록관 김...", hp: 700, atk: 41, def: 16, boss: true,
     img: "assets/enemy/신해수랜드 기록관 김희재.png",
@@ -638,6 +645,7 @@ const FOES = {
    * 곧 이 전투의 길이가 됩니다. 겹치면 회복이 강타를 밀어냅니다
    * (engine.js beginTurn — 광역 > 회복 > 강타). */
   baksangwon: {
+    hitFx: "blood",   // 아군을 칠 때 피 튀김(engine.js allyHitFx · PX_SHEETS, 강타는 치명타판) — 신해수랜드의 적, 사용자 지침 2026-12-18
     weak: ["pierce"], resist: ["blunt"],   // 공격 유형 (2026-10-27)
     name: "신해수랜드 보건선생님 박상원", hp: 880, atk: 46, def: 18, boss: true,
     img: "assets/enemy/신해수랜드 보건선생님 박상원.png",
@@ -664,6 +672,7 @@ const FOES = {
    * 그대로 재등장합니다 — "적의 성능은 각본 전투와 동일"이라는 지침에 따라
    * 새 적을 안 만들고 같은 FOES 항목을 그대로 씁니다. */
   cha_minjun_bloodfiend: {
+    hitFx: "blood",   // 아군을 칠 때 피 튀김(engine.js allyHitFx · PX_SHEETS, 강타는 치명타판) — 신해수랜드의 적, 사용자 지침 2026-12-18
     weak: ["blunt"], resist: ["pierce"],   // 공격 유형 (2026-10-27)
     /* 수치를 크게 올렸습니다(사용자 지침 2026-09-11 — "너무 약한 거 아니야").
      * 980 은 세 사람이 붙으면 대여섯 턴이면 녹고, scriptedOut(0.20)까지
@@ -705,6 +714,7 @@ const FOES = {
    * 아래 ACHIEVEMENTS 의 「퍼레이드를 끝내러 왔다」도 달성 가능해졌습니다
    * (그 업적은 사용자 지침 2026-09-06 으로 익스트림 거울 던전만 셉니다). */
   shinhaesuland_gan: {
+    hitFx: "blood",   // 아군을 칠 때 피 튀김(engine.js allyHitFx · PX_SHEETS, 강타는 치명타판) — 신해수랜드의 적, 사용자 지침 2026-12-18
     weak: ["pierce"], resist: ["slash"],   // 공격 유형 (2026-10-27)
     /* 수치를 크게 올렸습니다(사용자 지침 2026-09-11 — "G안도 너무 약하네").
      * 1250 으로는 아래 광역(4턴부터)이 터지기도 전에 죽어서, 이 장의 «벽»
@@ -769,6 +779,7 @@ const FOES = {
    * 박상원 전투 전)에 { t:"party" } 중간 저장 자리를 새로 두었습니다
    * (아래 CHAPTERS 참고) — 지면 그 자리로 돌아갑니다. */
   shinhaesu_principal: {
+    hitFx: "blood",   // 아군을 칠 때 피 튀김(engine.js allyHitFx · PX_SHEETS, 강타는 치명타판) — 신해수랜드의 적, 사용자 지침 2026-12-18
     weak: ["blunt"], resist: ["slash"],   // 공격 유형 (2026-10-27)
     name: "신해수랜드의 교장 신해수", hp: 3750, atk: 156, def: 36, boss: true, noMirror: true,
     aoeEvery: 3,
@@ -855,6 +866,7 @@ const FOES = {
   },
 
   rodan_toy: {
+    hitFx: "flame",   // 아군을 칠 때 화염 폭발(engine.js allyHitFx). 사용자 지침 2026-12-18
 
     weak: ["pierce"], resist: ["blunt"],   // 공격 유형 (2026-10-27)
     /* 거울 던전 몫 — 스토리에서는 battle 줄이 1800/62/22 로 덮어씁니다.
@@ -1006,6 +1018,7 @@ const FOES = {
    * 달았습니다(사용자 지침 — "실제로도 차이를 두자"). 9턴마다
    * (쥬3피노와 같은 주기) 강타 대신 광역을 씁니다. */
   lee_seojin_codered: {
+    hitFx: "purpleChain",   // 아군을 칠 때 제3발톱 보라 사슬(engine.js allyHitFx). 사용자 지침 2026-12-18
     bgm: "이서진",   // 제 곡 — 7.5장 「코드레드」 본편은 그의 첫 대사부터, 거울 테마팩에서는 전투가 시작될 때부터
     weak: ["pierce"], resist: ["blunt"],   // 공격 유형 (2026-10-27)
     name: "제3발톱 큰형님 이서진", hp: 2500, atk: 78, def: 20, boss: true,   // 2026-10-14 — 기가노토사우루스 바로 아래로 (사용자 지침)
@@ -1183,7 +1196,8 @@ const FOES = {
     rageLine: "멎었던 번개가 한꺼번에 쏟아진다. 마왕이 더는 참지 않는다.",
     rageWarn: "공기가 타는 냄새가 난다.",
     aoeLine: "번개가 판 전체를 덮친다.",
-    aoeWarn: "하늘이 하얗게 질린다.  광역 공격을 준비하는 듯하다."
+    aoeWarn: "하늘이 하얗게 질린다.  광역 공격을 준비하는 듯하다.",
+    hitFx: "thunder"   // 6장 마왕 이경원과 같은 금빛 낙뢰(engine.js allyHitFx) — 사용자 지침 2026-12-18
   },
 
   /* 버티기 깨기 — 4턴마다 방어·교정으로 웅크린 사람을 전부 랜스로 꿰뚫습니다.
@@ -1301,6 +1315,7 @@ const FOES = {
    * 1페이즈 — 한 사람을 3턴 동안 상시 강타로 노림, 쓰러뜨리면 공격 +20.
    * 2페이즈(50%) — 쌓인 공격 그대로, 3턴마다 광역 · 광역마다 공격 +10. 주기는 2페이즈에 들어선 턴부터. */
   lee_changsu: {
+    hitFx: "blast",   // 아군을 칠 때 제2발톱 참격 폭발(engine.js allyHitFx — 카포IIII 인격과 같은 시트, 강타·광역은 치명타판). 사용자 지침 2026-12-18
     name: "제2발톱 카포IIII 이창수", hp: 3200, atk: 74, def: 20, boss: true,   // 공격 68 → 74(사용자 지침 2026-11-19 — 더 강해도 됨, 체력은 그대로)
     bgm: "이창수",   // 제 곡 — 거울 테마팩 어디서나 전투가 시작될 때부터. 8-4 본편은 그의 첫 대사부터
                      // 장면 bgm 이 먼저 틀어 두므로(data/story.js, 사용자 지침 2026-11-26) 여기서 끊기지 않고 이어집니다
@@ -1361,6 +1376,7 @@ const FOES = {
   /* 「호랑이를 잡는 법」 의 가운데 자리. 원작에 이름만 있어 기믹은 지어 넣었습니다 —
    * 솔다토(병사)답게 3턴마다 먼저 쏘는 총잡이. */
   claw2_soldato: {
+    hitFx: "blast",   // 아군을 칠 때 제2발톱 참격 폭발(engine.js allyHitFx — 이창수 · 카포IIII 인격과 같은 시트). 사용자 지침 2026-12-18
     name: "제2발톱 솔다토", hp: 900, atk: 50, def: 16, boss: true, noMirror: true,
     img: "assets/enemy/제2발톱 솔다토.png",
     desc: "제2발톱의 병사. 카포의 뒤를 지키고, 카포보다 먼저 쏜다.",
