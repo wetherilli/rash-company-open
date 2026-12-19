@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.6.2";
+const VERSION = "3.6.3";
 const VERSION_NAME = "마감전야";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -912,7 +912,7 @@ function importVaultFile(file) {
  *
  *  ■ 원장은 구름입니다
  *    · 켤 때   구름 것이 이 기기가 마지막으로 맞춘 것보다 새로우면 끌어와 «합치고» 새로고침합니다
- *    · 올리기  장을 마칠 때·거울을 마칠 때·[기록] 의 [올리기]. 장면마다는 올리지 않습니다 —
+ *    · 올리기  장을 마칠 때·거울을 마칠 때·마감전야가 끝날 때(이기든 지든)·[기록] 의 [올리기]. 장면마다는 올리지 않습니다 —
  *              콘첸트라트 서버는 쓰기마다 전역 잠금을 잡아, 자주 올리면 업무 앱이 느려집니다
  *    · 가져오기(vault.js 파일)는 연결 중이어도 그대로 됩니다. 가져온 파일을 먼저 올리고
  *              새로고침하므로 그 파일이 원장이 됩니다 (importVaultFile 참고)
@@ -1042,12 +1042,16 @@ const Cloud = {
   /* ── 개요구축 주간 랭킹 (사용자 지침 2026-12-08) ──
    *  마지막 도상까지 완주한 판의 결과 카드(outlineRecordBuild)를 올립니다. 서버(outlineRankPut)가 «그 주 본인 기록보다
    *  적은 턴일 때만» 바꿉니다. 닿지 못하면 가장 적은 턴의 카드 하나만 남겨 두었다가 다음에 켤 때 보냅니다. */
+  olRankKeep(rec) {
+    if (!rec || !rec.won || !(rec.turns > 0)) return;
+    let old = null;
+    try { old = JSON.parse(Store.get(KZ_OL_RANK_KEY) || "null"); } catch (e) { old = null; }
+    if (!old || !(old.turns <= rec.turns)) Store.set(KZ_OL_RANK_KEY, JSON.stringify(rec));
+  },
   async olRankPut(rec) {
     if (rec) {
       if (!rec.won || !(rec.turns > 0)) return null;
-      let old = null;
-      try { old = JSON.parse(Store.get(KZ_OL_RANK_KEY) || "null"); } catch (e) { old = null; }
-      if (!old || !(old.turns <= rec.turns)) Store.set(KZ_OL_RANK_KEY, JSON.stringify(rec));
+      this.olRankKeep(rec);
     }
     if (!this.on()) return null;
     let card = null;
@@ -26963,7 +26967,10 @@ function outlineEnd(won) {
   pushOutlineRecord(rec);   // 진짜 보관함 쪽에 — 최근 세 판(기록 창 · 내보내기 파일)
   saveVault();
   /* 완주한 판은 주간 랭킹에도(사용자 지침 2026-12-08) — 연결이 없거나 닿지 않으면 남겨 두었다가 다음에 */
-  if (rec.won) Cloud.olRankPut(rec).catch(() => {});
+  /* 보관함을 먼저 올립니다(사용자 지침 2026-12-19) — 안 올리면 업적 · 보상이 이 기기에만 남아, 다른 기기에서는 안 보이고
+   * 구름 것을 끌어올 때 보상이 덮였습니다. 랭킹은 그 뒤에 차례로(잠금이 겹치지 않게). 카드는 창이 먼저 닫혀도 남게 미리 적어 둡니다 */
+  Cloud.olRankKeep(rec);
+  Cloud.push().catch(() => {}).then(() => rec.won ? Cloud.olRankPut(rec) : null).catch(() => {});
   S.waiting = true;
   divider();
   say(won ? OUTLINE_RULE.name + " — " + outlineStageName(rec.stage) + "까지 모두 넘겼다." :
