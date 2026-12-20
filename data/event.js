@@ -60,6 +60,7 @@
  *                               star·title 은 그 사람 ids 줄과 «글자 그대로» 같아야 합니다.
  *                               이미 지닌 인격이면 뽑기에서 겹쳤을 때와 똑같이
  *                               그 사람 몫 인격 파편으로 돌려받습니다.
+ *               gift            E.G.O 기프트 — data/gifts.js 의 name 을 적습니다. 이미 지녔으면 원고료로 돌려받습니다.
  *      desc   한 줄 덧말. 없어도 됩니다
  *
  *  ■ 그 밖에
@@ -359,6 +360,7 @@ const EVENTS = [
     line:    "칠해진 것은 지워지지 않는다. 덧칠될 뿐.",
     banner:  "assets/scene/갈림길 낙서가 가득한 회의실.jpg",
     bonusTag: ["제4발톱", "아티스트"],
+    refund:  { money: 5 },        /* 털뭉치로 넘어갈 때 남은 물감 1개에 원고료 5(사용자 지침 2026-12-19) */
     days:    9,
     goods: [
       { id: "paint_box_select", name: "인격 파편 상자 (선택) 10개",
@@ -378,6 +380,39 @@ const EVENTS = [
       { id: "paint_id_ain",     name: "유아인 — 제4발톱 야수파 스튜던트",
         cost: 300, limit: 1,
         give: { id: { who: "yu_ain", star: 3, title: "제4발톱 야수파 스튜던트" } } }
+    ]
+  },
+  /* 털뭉치 — 물감 다음(사용자 지침 2026-12-19: 이름 · ★★ 유아인과 ★★ 튀김소보로를 150씩 · ★★★ 은 걸지 않음).
+   * 나머지 다섯 줄은 늘 서던 것 그대로입니다.
+   * 12-21 0시(물감이 닫히는 때)부터 7일 — 12-28 0시에 닫힙니다. */
+  {
+    id:      "fur",                /* 보관함에 남는 열쇠 — 바꾸지 마십시오 */
+    chapter: "합류할 수 없는",     /* data/story.js 의 2장 title 과 같아야 합니다 */
+    now:     true,                 /* 복각이라 맨 뒤 장이 아닙니다 */
+    cur:     "털뭉치",
+    desc:    "공룡탈 안쪽에서 빠진 것. 축제가 끝나면 바닥에 잔뜩 굴러다닌다.",
+    line:    "축제는 끝나도, 털은 남는다.",
+    banner:  "assets/scene/국립과학관 공룡홀.jpg",
+    from:    "2026-12-21",
+    days:    7,
+    bonusTag: ["공룡의날"],
+    goods: [
+      { id: "fur_box_select", name: "인격 파편 상자 (선택) 10개",
+        cost: 30, limit: 30, give: { fragBoxSelect: 10 } },
+      { id: "fur_box_random", name: "인격 파편 상자 (무작위) 5개",
+        cost: 10, limit: 30, give: { fragBoxRandom: 5 } },
+      { id: "fur_cap",        name: "엔케팔린 캡슐 1개",
+        cost: 10, limit: 6,  give: { enkCap: 1 } },
+      { id: "fur_codex",      name: "황금교본 5권",
+        cost: 10, limit: 5,  give: { codex: 5 } },
+      { id: "fur_money",      name: "원고료 5",
+        cost: 1,  limit: 0,  give: { money: 5 } },
+      { id: "fur_id_ain",     name: "유아인 — 공룡의날 부장",
+        cost: 150, limit: 1,
+        give: { id: { who: "yu_ain", star: 2, title: "공룡의날 부장" } } },
+      { id: "fur_gift_soboro", name: "E.G.O 기프트 ★★ 튀김소보로",
+        cost: 150, limit: 1,
+        give: { gift: "튀김소보로" } }
     ]
   }
 ];

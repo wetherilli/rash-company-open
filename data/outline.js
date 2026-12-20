@@ -93,15 +93,15 @@ const OUTLINE_RULE = {
   /* 누가 서는가 — 도상마다 한 줄(사용자 지침 2026-12-07). data/foes.js 의 열쇠.
    *  이야기에서 그 적이 나오는 무렵에 맞춰 나눴고, 수치는 steps 에서만 나오므로 어느 장의 적이든 섭니다.
    *  적은 겹쳐도 되고 두 도상에 걸쳐도 됩니다. 정예 칸에 본편 보스가 서도 됩니다(보스 표시가 떠도 괜찮음).
-   *  빼 둔 것 — 그림이 없는 적(바이퍼 · 뒤틀린 바이퍼 · 황저 · 심승휘 · 설익은 로포),
+   *  빼 둔 것 — 그림이 없는 적(심승휘 · 설익은 로포),
    *  본편 연출에 묶였거나 noMirror 인 적, 국면(phases)으로 가는 결전 보스(이창수 · 유아인),
    *  제 기준 수치에 기대는 쥬공티렉스. 김연준은 나중에 다른 모습의 보스로 따로 들어옵니다.
    *  도상이 표보다 많아지면 마지막 줄을 씁니다. tools/check.js 가 열쇠 · 그림을 짚습니다. */
   pools: [
-    /* 제1도상 — 0 ~ 2장 */
+    /* 제1도상 — 0 ~ 2장. 바이퍼 · 뒤틀린 바이퍼 · 황저는 2장 복각에서 그림이 생겨 넣음(사용자 지침 2026-12-19) */
     { battle: ["csa_fraud", "csa_grunt", "olympiad_rival", "hwangjeo_phantasm"],
-      elite:  ["creationist", "kim_junseong"],
-      boss:   ["won_daehan", "piercing_tongue"] },
+      elite:  ["creationist", "kim_junseong", "viper"],
+      boss:   ["won_daehan", "piercing_tongue", "viper_twisted", "hwangjeo"] },
     /* 제2도상 — 3 ~ 4장 */
     { battle: ["creationist", "geugya_remnant", "hwangjeo_phantasm"],
       elite:  ["kim_junseong", "cartel_thug"],

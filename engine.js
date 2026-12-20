@@ -11,8 +11,8 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.6.3";
-const VERSION_NAME = "마감전야";
+const VERSION = "3.7.0";
+const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
 const RULE = {
@@ -2707,28 +2707,19 @@ function foeDefNow(b) {
  *  두꺼운 적일수록 훨씬 크게 벌어집니다). 아군이 적을 때리는 넷 — 평타 · 연계 추가타 ·
  *  일제사격 · 반격 — 이 모두 때린 사람의 유형을 탑니다(atkTypeHit).
  *
- *  fx — 맞을 때 차례로 넘기는 그림 넉 장(foeHit · atkTypeFx, 원본 720px 은 temp/fx-원본/).
+ *  fx — 맞을 때 트는 픽셀 시트(PX_SHEETS 열쇠, 치명타판은 열쇠X). 사용자가 구워 온 것(2026-12-19 — 그 전에는 큰 그림 넉 장).
  *  유형이 없는 공격(조력자)은 예전 참격 한 장(slash.png)을 씁니다. */
 /* 경로와 아이콘 이름(icon)은 글자 그대로 적습니다 — 배포 거르개(tools/wip-그림.js)가 따옴표 안의 assets 경로 · 아이콘 이름만
  * «쓰는 그림» 으로 셉니다. 이름을 조립해 부르면 한 번도 안 나간 그림이 배포에서 빠집니다(2.19.0 첫 배포 때 그랬습니다). */
 const ATK_TYPES = {
-  pierce: { name: "관통", icon: "공격 유형 - 관통", fx: ["assets/fx/관통-1.png", "assets/fx/관통-2.png",      // 금 간 총알 구멍
-                               "assets/fx/관통-3.png", "assets/fx/관통-4.png"],
-            sfx: "assets/sound/효과음 관통.mp3" },                                   // 총성 셋 — 0 · 0.17 · 0.33초
-  slash:  { name: "참격", icon: "공격 유형 - 참격", fx: ["assets/fx/참격-1.png", "assets/fx/참격-2.png",      // 강철 손톱 자국
-                               "assets/fx/참격-3.png", "assets/fx/참격-4.png"],
-            sfx: "assets/sound/효과음 참격.mp3" },
-  blunt:  { name: "타격", icon: "공격 유형 - 타격", fx: ["assets/fx/타격-1.png", "assets/fx/타격-2.png",      // 찌그러진 강판
-                               "assets/fx/타격-3.png", "assets/fx/타격-4.png"],
-            sfx: "assets/sound/효과음 타격.mp3" }
+  pierce: { name: "관통", icon: "공격 유형 - 관통", fx: "basicPierce", sfx: "assets/sound/효과음 관통.mp3" },   // 총성 셋 — 0 · 0.17 · 0.33초
+  slash:  { name: "참격", icon: "공격 유형 - 참격", fx: "basicSlash",  sfx: "assets/sound/효과음 참격.mp3" },
+  blunt:  { name: "타격", icon: "공격 유형 - 타격", fx: "basicBlunt",  sfx: "assets/sound/효과음 타격.mp3" }
 };
 const ATK_TYPE_RULE = {
   weakMult:    1.5,     // 약점에 맞으면
   resistMult:  0.75,    // 내성에 맞으면
-  supportType: "slash", // 지원 작성위원 — 우선 모두 참격
-  fxFrameMs:   165,     // 그림 한 장이 머무는 시간 — 관통 효과음의 총성 셋(0 · 0.17 · 0.33초)에 구멍이 하나씩 맞게 (2.20.0)
-  fxHoldMs:    380,     // 마지막 장(다 그어진 자국)이 그대로 머무는 시간
-  fxFadeMs:    360      // 그 뒤 흐려지며 사라지는 시간
+  supportType: "slash"  // 지원 작성위원 — 우선 모두 참격
 };
 /* 이 사람이 지금 치는 유형 — 낀 인격 → 그 사람의 기본 → (지원이면) supportType. 없으면 null */
 function atkTypeOf(w) {
@@ -3142,7 +3133,7 @@ function arcCopy(a) {
   a = a || {};
   const stacks = {};
   for (const k in (a.stacks || {})) stacks[k] = Object.assign({}, a.stacks[k]);   // 인격 스택(히트 · 염화)도 함께
-  return { kills: a.kills || 0, retribution: Object.assign({}, a.retribution), stacks: stacks };
+  return { kills: a.kills || 0, retribution: Object.assign({}, a.retribution), gaze: Object.assign({}, a.gaze), stacks: stacks };   // gaze — 「관조」
 }
 /* 이 판에 이미 지닌 팩인가 — 넘긴 팩 · 영원 갈림길 특전 · 합성 특전의 재료 모두(heldPackIds).
  * 지금 들어서는 팩(current)은 빼고 봅니다 — openPackGate 가 지우지만, 고르기 전 자리라도 틀리지 않게 */
@@ -3843,6 +3834,7 @@ function eventGiveText(g) {
   if (g.syncModule)    out.push(SYNC_MODULE.name + " " + g.syncModule + "개");
   if (g.digBrush)      out.push(DIG_BRUSH + " " + g.digBrush + "개");
   if (g.advisor)       { const ad = advisorById(g.advisor); out.push("보조 교육위원 " + (ad ? stars(ad.star) + " " + titleName(ad) : g.advisor)); }
+  if (g.gift)          { const gf = giftById(g.gift); out.push("E.G.O 기프트 " + (gf ? stars(gf.star) + " " + gf.name : g.gift)); }
   return out.join("　·　") || "—";
 }
 /* 물건에 딸리는 설명 — 인격 파편 상자는 «보관함에 적힌 것과 똑같은 글» 을 씁니다.
@@ -3859,6 +3851,11 @@ function eventGoodsNote(g) {
     return "이미 지닌 인격입니다 — 바꾸면 " + SINNERS[p.who].name +
            " 인격 파편 " + dupRefund(p.id.star) + "개로 돌려받습니다.";
   if (p && p.id.note) return "“" + p.id.note + "”";
+  /* 기프트 — 무엇을 하는 물건인지, 이미 지녔으면 무엇으로 돌아오는지 */
+  const gf = g.gift ? giftById(g.gift) : null;
+  if (gf) return (S.giftsOwned && S.giftsOwned[giftId(gf)])
+    ? "이미 지닌 기프트입니다 — 대신 " + CURRENCY + " " + dupRefund(gf.star) + " 지급"
+    : gf.desc;
   return "";
 }
 /* 실제로 넣어 줍니다. 받은 것을 한 줄로 돌려줍니다. */
@@ -3882,6 +3879,20 @@ function eventGiveApply(g) {
       const n = dupRefund(p.id.star);
       addFrag(p.who, n);
       got.push("이미 지닌 인격이라 " + SINNERS[p.who].name + " 인격 파편 " + n + "개");
+    }
+  }
+  /* 기프트(사용자 지침 2026-12-19 — 털뭉치 교환소) — 우편(giveApply)과 같은 규칙: 이미 지녔으면 원고료로, 하나도 없었으면 바로 겁니다 */
+  if (g.gift) {
+    const gf = giftById(g.gift);
+    if (!gf) got.push("(기프트를 찾지 못했습니다: " + g.gift + ")");
+    else {
+      if (!S.giftsOwned) S.giftsOwned = {};
+      if (S.giftsOwned[giftId(gf)]) { S.money += dupRefund(gf.star); got.push("이미 지닌 기프트라 " + CURRENCY + " " + dupRefund(gf.star)); }
+      else {
+        S.giftsOwned[giftId(gf)] = true;
+        if (!giftOnList().length) { S.giftOn = [giftId(gf)]; S.gift = giftId(gf); }
+        got.push("E.G.O 기프트 " + stars(gf.star) + " " + gf.name);
+      }
     }
   }
   if (g.money) { S.money += g.money; got.push(CURRENCY + " " + g.money); }
@@ -4086,17 +4097,18 @@ function hardSteps()    { return (typeof HARD_STEPS !== "undefined" && HARD_STEP
 function hardUnlocked() { const r = hardRule(); return !!(r && S && S.cleared && S.cleared[r.unlock]); }
 function hardOn()       { return !!(S && S.hard) && hardUnlocked(); }
 function hardStepOf(id) { return (id && hardSteps()[id]) || null; }
-/* 그 장(묶음이면 묶음 열쇠로도) 어려움이 있는가 */
-function hardHas(c) {
-  if (!c) return false;
-  return !!(hardStepOf(c.id) || (c.part && hardStepOf(c.part)));
-}
+/* 그 장의 사다리(묶음이면 묶음 열쇠로도) — 열렸는지는 안 봅니다 */
+function hardStepAny(c) { return (c && (hardStepOf(c.id) || (c.part ? hardStepOf(c.part) : null))) || null; }
+/* 사다리마다 따로 건 문(step.unlock — 사용자 지침 2026-12-19: 2장 어려움은 8장을 마친 뒤). 안 적었으면 HARD_RULE.unlock 만 봅니다 */
+function hardStepOpen(step) { return !step.unlock || !!(S && S.cleared && S.cleared[step.unlock]); }
+/* 그 장을 «지금» 어려움으로 할 수 있는가 — 사다리가 있고 그 문이 열렸는가 */
+function hardHas(c) { const st = hardStepAny(c); return !!(st && hardStepOpen(st)); }
 /* 지금 돌고 있는 장의 사다리 — 거울 안에서는 없습니다 */
 function hardStepNow() {
   if (!hardOn() || !S || S.mirror) return null;
   const c = curChapter();
   if (!c) return null;
-  return hardStepOf(c.id) || (c.part ? hardStepOf(c.part) : null) || null;
+  return hardHas(c) ? hardStepAny(c) : null;
 }
 function hardCleared(id) { return !!(S && S.clearedHard && S.clearedHard[id]); }
 /* 어려움으로 아직 안 마친, «지금 들어갈 수 있는» 장이 하나라도 있는가.
@@ -4674,6 +4686,7 @@ function gazeOnDown(who) {
 function freeReviveOnDown(who) {
   const b = S.battle;
   if (!b || !b.persist || b.persist._freeRevive) return;
+  if (railGraveRule()) return;      // 첨삭이 잠긴 갈래(4호선 · 마감전야)에서는 알리지도 않습니다
   const a = equippedAdvisors().find(x => x.effect && x.effect.freeRevive);
   if (!a) return;
   const fr = a.effect.freeRevive;
@@ -6278,7 +6291,7 @@ document.addEventListener("visibilitychange", () => {
  * dmg · crit 를 넘기면 그 피해가 크면(RULE.bigHitMin 이상) 숫자도 크게 띄웁니다 —
  * 참격과 같은 순간에 뜨도록 여기서 함께 부릅니다(showBigDamage).
  *
- * type — 공격 유형(ATK_TYPES). 그 유형에 fx 그림이 있으면 넉 장을 차례로 넘깁니다
+ * type — 공격 유형(ATK_TYPES). 그 유형의 픽셀 시트를 맞은 자리에 틉니다
  * (atkTypeFx). 한 대마다 제 그림 요소 · 제 타이머를 따로 두므로, 셋이 잇달아 쳐서
  * 앞의 것이 아직 남아 있어도 서로 덮어쓰지 않고 겹쳐 보입니다 — 유형이 서로 달라도 같습니다. */
 function foeHit(delay, dmg, crit, type, who, boost) {   // boost — 연계 효과 배율이 걸린 한 방(인격 연출이 갈라 씀, ID_HIT_FX)
@@ -6299,7 +6312,7 @@ function foeHit(delay, dmg, crit, type, who, boost) {   // boost — 연계 효�
     /* 인격 고유 타격 연출이 있으면 공격 유형 그림(atkTypeFx)은 걷고 그것만 띄웁니다(사용자 지침 2026-12-18). 효과음은 유형 것 그대로 */
     const idfx = idHitFxOf(who);
     if (idfx) idfx(box, crit, dmg, !!boost);
-    else if (fx && fx.length) atkTypeFx(box, fx, crit, dmg);
+    else if (fx) atkTypeFx(box, type, crit, dmg);
     if (type && ATK_TYPES[type] && ATK_TYPES[type].sfx) playSfx(ATK_TYPES[type].sfx);   // 설정의 «효과음 크기» 로
     else {
       const s = document.createElement("img");
@@ -6314,9 +6327,6 @@ function foeHit(delay, dmg, crit, type, who, boost) {   // boost — 연계 효�
   }, delay || 0);
 }
 
-/* 공격 유형 그림 — 넉 장을 ATK_TYPE_RULE.fxFrameMs 마다 넘기고, 마지막 장을 fxHoldMs 동안 둔 뒤
- * fxFadeMs 에 걸쳐 흐려지며 사라집니다(한 대 약 1.2초).
- * 대마다 조금씩 돌리고 비켜 세워, 잇달아 친 자국이 한 자리에 포개지지 않게 합니다. */
 /* ── 픽셀 연출 (v2.28.0) ─────────────────────────────────────────
  *  pixelfx(https://github.com/patch-gg/pixelfx, MIT)의 이펙트를 스프라이트 시트로 구운 것을
  *  한 장씩 넘겨 틉니다. 시트는 tools/픽셀연출-굽기.sh 가 굽고, 거기서 찍어 주는
@@ -6350,6 +6360,13 @@ const PX_SHEETS = {
   clear:     { src: "assets/fx/픽셀-장종료.png",    n: 49, w: 176, h: 138, cols: 7, fps: 15, ax: 88,  ay: 114, maxk: 3, fit: 1 },   // 장을 처음 마칠 때 — 금빛 기둥이 솟고 반짝임(v2.28.14)
   smite:     { src: "assets/fx/픽셀-격파.png",      n: 43, w: 224, h: 176, cols: 6, fps: 15, ax: 112, ay: 148 },            // 보스 격파 — 빛이 내리꽂혀 적 발치에서 터짐(v2.28.14)
   /* 인격 고유 타격 연출(ID_HIT_FX, 2026-12-18) — 라슈 전용 이펙트 tools/픽셀연출/blood-slash.js */
+  /* 공격 유형의 기본 연출(ATK_TYPES 의 fx, 2026-12-19) — 사용자가 구워 옴(원본 코드 없음) */
+  basicPierce:  { src: "assets/fx/픽셀-기본관통.png",      n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
+  basicPierceX: { src: "assets/fx/픽셀-기본관통-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
+  basicSlash:   { src: "assets/fx/픽셀-기본참격.png",      n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
+  basicSlashX:  { src: "assets/fx/픽셀-기본참격-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
+  basicBlunt:   { src: "assets/fx/픽셀-기본타격.png",      n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
+  basicBluntX:  { src: "assets/fx/픽셀-기본타격-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
   salsu:     { src: "assets/fx/픽셀-살수아티스트.png",      n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },   // 「살수 아티스트」 — 사용자가 Gemini 로 구워 옴(원본 이펙트 없음 — 고칠 때는 다시 구워 받음)
   salsuX:    { src: "assets/fx/픽셀-살수아티스트-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },   // 같은 인격의 치명타
   blood:     { src: "assets/fx/픽셀-피튀김.png",      n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },   // 「제4발톱」 인격의 기본 — 한 획 + 피 튀김
@@ -6379,7 +6396,12 @@ const PX_SHEETS = {
   lordCall:   { src: "assets/fx/픽셀-군주호령.png",      n: 33, w: 256, h: 224, cols: 6, fps: 30, ax: 128, ay: 124, top: 100 },   // 「B구역 군주」(「흑수들의 왕」 켜짐) — tools/픽셀연출/crown-command.js
   lordCallX:  { src: "assets/fx/픽셀-군주호령-치명.png", n: 33, w: 256, h: 224, cols: 6, fps: 30, ax: 128, ay: 124, top: 100 },
   thunder:   { src: "assets/fx/픽셀-금빛낙뢰.png",        n: 24, w: 256, h: 224, cols: 5, fps: 30, ax: 128, ay: 150 },  // 「모나크 백룡야행」 — tools/픽셀연출/gold-thunder.js(맞는 점이 칸 아래쪽, 벼락은 칸 위끝에서)
-  thunderX:  { src: "assets/fx/픽셀-금빛낙뢰-치명.png",   n: 24, w: 256, h: 224, cols: 5, fps: 30, ax: 128, ay: 150 }   // 같은 인격의 치명타 — 벼락 셋
+  thunderX:  { src: "assets/fx/픽셀-금빛낙뢰-치명.png",   n: 24, w: 256, h: 224, cols: 5, fps: 30, ax: 128, ay: 150 },   // 같은 인격의 치명타 — 벼락 셋
+  /* 2장 복각 — 「공룡의날」(3성) 공룡 풍선 · 송하민 「공룡의날 시네마」 와 사진 고르기의 촬영 연출. 제미나이(원본 코드 없음) */
+  dinoPop:     { src: "assets/fx/픽셀-공룡풍선.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
+  dinoPopX:    { src: "assets/fx/픽셀-공룡풍선-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
+  cinemaSnap:  { src: "assets/fx/픽셀-시네마플래시.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
+  cinemaSnapX: { src: "assets/fx/픽셀-시네마플래시-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 }
 };
 /* host 의 한가운데(또는 opt.dx · dy 만큼 비킨 자리)에 시트를 틉니다. 그림을 다 받은 뒤에 첫 장부터
  * 시작하므로 느린 회선에서도 앞머리가 잘리지 않습니다. host 가 화면에서 사라지면 저절로 멈춥니다.
@@ -6391,7 +6413,7 @@ function pxFx(host, key, opt) {
   const k = opt.scale || 1;
   const el = document.createElement("div");
   el.style.cssText = "position:absolute;left:50%;top:50%;pointer-events:none;background-repeat:no-repeat;" +
-    "image-rendering:crisp-edges;image-rendering:pixelated;z-index:" + (opt.front ? 6 : 0) + ";" +
+    "image-rendering:crisp-edges;image-rendering:pixelated;z-index:" + (opt.z != null ? opt.z : opt.front ? 6 : 0) + ";" +
     "width:" + m.w * k + "px;height:" + m.h * k + "px;" +
     "margin-left:" + ((opt.dx || 0) - (opt.flip ? m.w - m.ax : m.ax) * k) + "px;margin-top:" + ((opt.dy || 0) - m.ay * k) + "px;" +
     (opt.flip ? "transform:scaleX(-1);" : "") +
@@ -6561,61 +6583,42 @@ function pxLogBurst() {
   pxFx(dot, "gain", { front: true, delay: 80 });
 }
 
-/* 피해량 계단 — 한 대의 피해가 클수록 자국 연출이 커집니다(사용자 지침 2026-12-14). 새 그림 없이:
- *   lv1 자국이 크게(punch 배) 박혔다가 제 크기로 · lv2 + 그림 칸 번쩍 · lv3 + 뒤집은 잔상 · lv4 + 그림 칸 흔들림(#app 흔들림과 따로)
- *   min 은 그 계단이 시작되는 피해. 아래 계단의 것을 모두 이어받습니다.
- *   치명타는 세기를 올리지 않고 금빛으로 물들이기만 합니다(.gold) — 치명타 피해가 크면 계단은 저절로 오릅니다.
- *   움직임을 줄인 기기(prefers-reduced-motion)에서는 튕김 · 흔들림을 뺍니다. */
+/* 피해량 계단 — 한 대의 피해가 클수록 기본 공격 연출이 커집니다(사용자 지침 2026-12-14, 시트로 바꾼 뒤에도 그대로 2026-12-19):
+ *   lv2 + 그림 칸 번쩍 · lv3 + 한 치수 크게(SHEET_HIT_RULE.bigLv) · 뒤집은 두 번째 시트 · lv4 + 그림 칸 흔들림(#app 흔들림과 따로)
+ *   min 은 그 계단이 시작되는 피해. 아래 계단의 것을 모두 이어받습니다. 치명타는 치명타판 시트와 금빛 번쩍으로 갈립니다.
+ *   움직임을 줄인 기기(prefers-reduced-motion)에서는 흔들림을 뺍니다. */
 /* 문턱은 사용자가 정한 값입니다(2026-12-14) — 거울 던전 영원 모드 · 마감전야 후반의 큰 한 방 기준 */
 const ATK_FX_STEPS = [
-  { min: 500,  punch: 1.25 },
-  { min: 1000, punch: 1.45, burst: true },
-  { min: 2000, punch: 1.6,  burst: true, echo: true },
-  { min: 5000, punch: 1.75, burst: true, echo: true, jolt: true }
+  { min: 500 },
+  { min: 1000, burst: true },
+  { min: 2000, burst: true, echo: true },
+  { min: 5000, burst: true, echo: true, jolt: true }
 ];
-const ATK_FX_STEP_RULE = { echoDelayMs: 90, echoRot: 24, burstMs: 320, joltMs: 260 };
+const ATK_FX_STEP_RULE = { echoDelayMs: 90, burstMs: 320, joltMs: 260 };
 function atkFxStep(dmg) {
   let lv = 0;
   ATK_FX_STEPS.forEach((st, i) => { if (dmg >= st.min) lv = i + 1; });
   return lv;
 }
-const ATK_FX_CACHE = {};
-function atkTypeFx(box, frames, crit, dmg, echo) {
-  frames.forEach(f => { if (!ATK_FX_CACHE[f]) { ATK_FX_CACHE[f] = new Image(); ATK_FX_CACHE[f].src = assetURL(f); } });
-  const lv = echo ? 0 : atkFxStep(dmg || 0), st = lv ? ATK_FX_STEPS[lv - 1] : null;
-  const el = document.createElement("img");
-  el.className = "typefx" + (crit ? " gold" : "") + (echo ? " echo" : "") + (lv ? " lv1" + (lv >= 2 ? " lv2" : "") + (lv >= 3 ? " lv3" : "") + (lv >= 4 ? " lv4" : "") : "");
-  if (st) el.style.setProperty("--punch", st.punch);
-  const rot = echo ? echo.rot : rnd(31) - 15, dx = echo ? echo.dx : rnd(13) - 6, dy = echo ? echo.dy : rnd(11) - 5;
-  el.style.setProperty("--rot", rot + "deg");
-  el.style.setProperty("--dx", dx + "%");
-  el.style.setProperty("--dy", dy + "%");
-  el.src = assetURL(frames[0]);
-  if (st) {
-    const C = ATK_FX_STEP_RULE, sign = Math.random() < 0.5 ? -1 : 1;
-    if (st.echo) setTimeout(() => { if (box.isConnected) atkTypeFx(box, frames, crit, 0, { rot: rot + sign * C.echoRot, dx: dx - sign * 4, dy: dy + 3 }); }, C.echoDelayMs);
-    if (st.burst) {
-      const fl = document.createElement("div");
-      fl.className = "hitburst" + (crit ? " gold" : "");
-      box.appendChild(fl);
-      setTimeout(() => { if (fl.parentNode) fl.parentNode.removeChild(fl); }, C.burstMs + 40);
-    }
-    if (st.jolt) {
-      box.classList.remove("hitjolt");
-      void box.offsetWidth;
-      box.classList.add("hitjolt");
-      setTimeout(() => box.classList.remove("hitjolt"), C.joltMs);
-    }
+function atkTypeFx(box, type, crit, dmg) {
+  const draw = ATK_TYPE_FX[type], lv = atkFxStep(dmg || 0), st = lv ? ATK_FX_STEPS[lv - 1] : null;
+  if (!draw) return;
+  draw(box, crit, dmg);
+  if (!st) return;
+  const C = ATK_FX_STEP_RULE;
+  if (st.echo) setTimeout(() => { if (box.isConnected) draw(box, crit, dmg); }, C.echoDelayMs);
+  if (st.burst) {
+    const fl = document.createElement("div");
+    fl.className = "hitburst" + (crit ? " gold" : "");
+    box.appendChild(fl);
+    setTimeout(() => { if (fl.parentNode) fl.parentNode.removeChild(fl); }, C.burstMs + 40);
   }
-  el.onerror = function () { if (this.parentNode) this.parentNode.removeChild(this); };
-  box.appendChild(el);
-  const R = ATK_TYPE_RULE, step = R.fxFrameMs;
-  const 끝장 = step * (frames.length - 1);                 // 마지막 장이 뜨는 때
-  el.style.setProperty("--fade", R.fxFadeMs + "ms");
-  for (let i = 1; i < frames.length; i++)
-    setTimeout(() => { if (el.parentNode) el.src = assetURL(frames[i]); }, step * i);
-  setTimeout(() => el.classList.add("out"), 끝장 + R.fxHoldMs);
-  setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 끝장 + R.fxHoldMs + R.fxFadeMs + 40);
+  if (st.jolt) {
+    box.classList.remove("hitjolt");
+    void box.offsetWidth;
+    box.classList.add("hitjolt");
+    setTimeout(() => box.classList.remove("hitjolt"), C.joltMs);
+  }
 }
 
 /* ── 인격 고유 타격 연출 (사용자 지침 2026-12-18) ─────────────────
@@ -6648,6 +6651,8 @@ const ID_HIT_FX = {
   flame:   sheetHitFx("flame", "flameX"),                     // 로단 — 화염 폭발
   shinhaesu: shinhaesuHitFx,                    // 「신해수랜드」 — 피 튀김, 연계로 강화되면 가시꽃
   lord:    lordHitFx,                            // 「B구역 군주」 — 「흑수들의 왕」이 켜져 있으면 호령(금빛 호령 별 + 흑수 그림자), 아니면 부숨
+  dino:    sheetHitFx("dinoPop", "dinoPopX"),    // 「공룡의날」 3성 — 초록 공룡 풍선이 부풀다 터짐 (치명타: 풍선 셋)
+  cinema:  sheetHitFx("cinemaSnap", "cinemaSnapX"),   // 송하민 「공룡의날 시네마」 — 초점틀 · 플래시
   thunder: sheetHitFx("thunder", "thunderX")     // 이경원 「모나크 백룡야행」 — 하늘에서 금빛 벼락 (치명타: 벼락 셋이 잇달아)
 };
 /* 인격 줄에 hitFx 가 없을 때 이름으로 거는 기본 연출 — 앞에서부터 첫 번째로 맞는 것(사용자 지침 2026-12-18: 「제4발톱」 인격은 피 튀김) */
@@ -6656,7 +6661,9 @@ const ID_HIT_FX_BY_TITLE = [
   { has: "흑수 구", fx: "hook" },    // 「흑수 구 필두」(지원)도 함께 — 사용자 지침 2026-12-18
   { has: "흑수 추", fx: "spear" }, { has: "흑수 갑", fx: "gap" }, { has: "신해수랜드", fx: "shinhaesu" },
   { has: "제3발톱", fx: "purpleChain" }, { has: "제1발톱", fx: "blueSlash" }, { has: "로단", fx: "flame" },
-  { has: "B구역 군주", fx: "lord" }  // 8.5장 「B구역 군주 후보」도 함께
+  { has: "B구역 군주", fx: "lord" }, // 8.5장 「B구역 군주 후보」도 함께
+  /* 3성일 때만(조율 · 우승 · 룡MBTI 주민증으로 끌어올린 동안도) — 2성이면 연출 없음(사용자 지침 2026-12-18) */
+  { has: "공룡의날", fx: "dino", when: w => starOf(w) >= 3 || starLiftOn(w) }
 ];
 function idHitFxOf(who) {
   if (!who || isAlly(who)) return null;
@@ -6682,7 +6689,7 @@ function hitFxOrigin(box) {
 /* 시트 한 장을 맞은 자리에 한 번 — 보통 타격은 key, 치명타는 critKey 시트(PX_SHEETS). 원본은 tools/픽셀연출/*.js → 픽셀연출-굽기.sh.
  *   크기는 적 그림 높이에 맞춘 정수 배율 — 피해량 계단 3 이상(2000~)이면 한 치수 크게. 좌우는 칠 때마다 무작위로 뒤집습니다. */
 const SHEET_HIT_RULE = { fill: 0.9, minK: 2, maxK: 5, bigLv: 3 };
-function sheetHitFx(key, critKey) {
+function sheetHitFx(key, critKey, jitter) {   // jitter — 맞은 자리에서 흩뜨리는 폭(적 그림 높이의 몫). 기본 공격만 씁니다
   const fn = function (box, crit, dmg) {
     const R = SHEET_HIT_RULE, o = hitFxOrigin(box), br = box.getBoundingClientRect();
     const k0 = crit && critKey ? critKey : key, m = PX_SHEETS[k0];
@@ -6691,18 +6698,23 @@ function sheetHitFx(key, critKey) {
     if (atkFxStep(dmg || 0) >= R.bigLv) k++;
     if (m.top) k = Math.min(k, Math.floor(o.y / m.top));   // 맞는 점 위로 그림이 높이 서는 시트(top: 그림 윗끝까지의 칸 높이) — 무대 위로 잘리지 않게
     k = Math.max(R.minK, Math.min(R.maxK, k));
-    pxFx(box, k0, { front: true, scale: k, dx: o.x - br.width / 2, dy: o.y - br.height / 2, flip: Math.random() < 0.5 });
+    const jig = () => Math.round((Math.random() - 0.5) * 2 * (jitter || 0) * o.h);
+    pxFx(box, k0, { front: true, scale: k, dx: o.x - br.width / 2 + jig(), dy: o.y - br.height / 2 + jig(), flip: Math.random() < 0.5, z: jitter ? 3 : null });   // 기본 공격은 피해 숫자 아래에 깝니다 — 늘 뜨는 것이라 숫자가 가리면 안 됩니다
   };
   fn.sheets = [key, critKey];   // 전투에 들어설 때 미리 받을 시트(preloadBattleFx)
   return fn;
 }
+
+/* 공격 유형의 기본 연출 — 인격 고유 연출이 없는 사람 모두(조력자 포함). 셋이 잇달아 쳐도 한 점에 포개지지 않게 조금씩 흩뜨립니다 */
+const ATK_TYPE_FX = {};
+Object.keys(ATK_TYPES).forEach(t => { const k = ATK_TYPES[t].fx; ATK_TYPE_FX[t] = sheetHitFx(k, k + "X", 0.05); });
 
 /* ── 전투 연출 미리 받기 (사용자 지침 2026-12-19) ─────────────────
  *  시트는 예전에 «처음 쓰일 때» 받아, 느린 회선에서는 첫 한 방의 연출이 숫자보다 늦게 떴습니다.
  *  전투를 여는 순간(startBattleFight) 이 판에 나올 것만 뒤에서 받아 펼쳐 둡니다 — 전투는 기다리지 않습니다.
  *    아군   편성한 사람마다 제 인격의 시트(ID_HIT_FX 의 sheets — 보통 · 치명타) · 조율의 카드 연출(tune.cardFx)
  *    적     hitFx(강타판 포함) — 이 전투 · 본래 적 · 페이즈 · 난입(joinIn)하는 적
- *    공통   공격 유형 그림(ATK_TYPES 의 fx)
+ *    공통   공격 유형 시트 셋(ATK_TYPES 의 fx — 보통 · 치명타)
  *  BATTLE_FX_KEEP 이 그림을 붙들고 있다가 다음 전투에서 갈아 끼웁니다(이전 판의 것은 놓아줍니다).
  *  새 타격 연출을 sheetHitFx 로 지으면 저절로 실립니다 — 함수를 따로 지으면 그 함수에 sheets 를 답니다(lordHitFx 처럼). */
 let BATTLE_FX_KEEP = {};
@@ -6716,6 +6728,7 @@ function battleFxSheets(b) {
     const id = isSupport(w) ? supportBy(w) : (S.equip ? idByKey(S.equip[w]) : null);
     if (id && id.tune) add(id.tune.cardFx);
   });
+  Object.keys(ATK_TYPES).forEach(t => add(ATK_TYPES[t].fx));
   const join = b.scene && b.scene.joinIn && FOES[b.scene.joinIn.foe];
   [b, FOES[b.id], join].forEach(o => {
     if (!o) return;
@@ -6734,7 +6747,6 @@ function preloadBattleFx(b) {
     if (im.decode) im.decode().catch(() => {});   // 펼쳐 두기까지 — 첫 장에서 멈칫하지 않게
   };
   battleFxSheets(b).forEach(k => take(PX_SHEETS[k].src));
-  Object.keys(ATK_TYPES).forEach(t => (ATK_TYPES[t].fx || []).forEach(take));
   BATTLE_FX_KEEP = keep;
 }
 
@@ -10294,6 +10306,8 @@ function achieveMatches(a, foeName, cleared) {
   if (w.titleHas) {
     if (!S.party.some(m => m && memberTitle(m).indexOf(w.titleHas) >= 0)) return false;
   }
+  /* 그 E.G.O 기프트를 장착하고 있어야 합니다 (「우승은 나야」) */
+  if (w.gift && !equippedGifts().some(g => g.name === w.gift)) return false;
   /* 그 시너지가 지금 «발동 중» 이어야 합니다 (이름으로 찾습니다) */
   /* 배열이면 그중 하나만 발동해도 됩니다(「숨겨진 길」 — 우생회 또는 제1발톱) */
   if (w.synergy) {
@@ -12125,7 +12139,9 @@ function openParty(done) {
         : '없음 — 비슷한 이름의 인격끼리 편성') + '</div>';
     }
 
-    h += '<div style="margin:18px 0 6px;color:var(--text);font-weight:700">작성위원</div>' +
+    /* 오른쪽 끝에 [덱 가이드] (사용자 지침 2026-12-19). 개요구축은 인격을 고르지 않아 걷습니다 */
+    h += '<div class="mghead partyhead"><span>작성위원</span>' +
+           (OUTLINE_LIVE || !deckGuideList().length ? '' : '<button id="pguide">덱 가이드</button>') + '</div>' +
          '<div class="hintbox"><ul class="hintlist">' +
            (OUTLINE_LIVE
              ? '<li><b>3명</b>을 고릅니다. 인격은 이 판에서 얻은 것 그대로 섭니다.</li>' +
@@ -12292,6 +12308,8 @@ function openParty(done) {
       closeModal(); render();
       if (done) done();
     };
+    const pguide = document.getElementById("pguide");
+    if (pguide) pguide.onclick = () => openDeckGuide(() => draw());
     const pids = document.getElementById("pids");
     if (pids) pids.onclick = () => openEquip(() => draw());
     $sheet.querySelectorAll(".slot[data-team]").forEach(el => {
@@ -12316,6 +12334,81 @@ function openParty(done) {
   };
   draw();
   tutorOnce("party");   /* 편성에 처음 들어왔을 때 한 번 */
+}
+
+/* ── 덱 가이드 (data/guides.js, 사용자 지침 2026-12-19) ─────────────
+ *  편성 창에서 엽니다. 읽기만 하는 창이라 편성은 건드리지 않습니다 — 닫으면 고르던 그대로 돌아갑니다.
+ *  인격 · 교육위원 · 기프트의 효과 글과 «보유» 는 각 표에서 그때그때 읽습니다. */
+let DECK_GUIDE_AT = null;
+function deckGuideList() {
+  return (typeof DECK_GUIDES !== "undefined" ? DECK_GUIDES : []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+}
+function deckGuideHTML(g) {
+  const have = ok => ok ? '<span class="have yes">보유</span>' : '<span class="have">미보유</span>';
+  const card = (ic, ok, nm, sub, why) =>
+    '<div class="slot ro hasic">' + ic + '<div><div class="nm">' + nm + '</div>' +
+      sub.filter(Boolean).map(x => '<div class="sub">' + x + '</div>').join("") +
+      (why ? '<div class="why">' + why + '</div>' : '') + '</div></div>';
+  const member = m => {
+    if (m.support) {
+      const sp = supportList().find(x => x.name === m.support && x.title === m.title);
+      if (!sp) return "";
+      /* 아직 얻지 못한 지원 작성위원은 편성 창처럼 이름을 가립니다 — 까닭 글도 이름을 적을 수 있어 함께 가립니다 */
+      if (!supportOwned(sp)) return card(iconHTML(supportIconName(sp), { dim: true }), false,
+        stars(sp.star) + " ？？？", ["지원 작성위원 · 업적으로 얻습니다"], "");
+      return card(iconHTML(supportIconName(sp)), true, sp.name + (m.role ? '<span class="role">' + m.role + "</span>" : "") + ' <span class="sub">지원</span>',
+        ['<span class="star">' + stars(sp.star) + "</span> " + sp.title, have(true)], m.why);
+    }
+    const s = SINNERS[m.who], id = s && s.ids.find(i => i.title === m.title);
+    if (!id) return "";
+    const ok = !!S.owned[idKey(m.who, id)];
+    return card(iconHTML(memberIconName(m.who)), ok,   /* 사람은 늘 아는 얼굴 — 인격이 없어도 흐리지 않습니다 */
+     
+      s.name + (m.role ? '<span class="role">' + m.role + "</span>" : ""),
+      ['<span class="star">' + stars(id.star) + "</span> " + id.title, have(ok)], m.why);
+  };
+  const advisor = a => {
+    const d = advisorList().find(x => x.name === a.name && x.title === a.title);
+    if (!d) return "";
+    const ok = !!S.advisorsOwned[advisorId(d)];
+    return card(iconHTML(advisorIconName(d), { dim: !ok }), ok, d.name,
+      ['<span class="star">' + stars(d.star) + "</span> " + d.title, d.desc, have(ok)], a.why);
+  };
+  const gift = x => {
+    const d = GIFTS.find(y => y.name === x.name);
+    if (!d) return "";
+    const ok = !!S.giftsOwned[giftId(d)];
+    const fuse = (typeof GIFT_FUSES !== "undefined" ? GIFT_FUSES : []).find(f => f.result === d.name);
+    return card(giftIconHTML(d, !ok), ok, d.name,
+      ['<span class="star">' + stars(d.star) + "</span> " + have(ok), d.desc,
+       ok ? "" : fuse ? "합성 — " + fuse.parts.join(" + ") : d.noGacha ? "업적으로 얻습니다" : ""], x.why);
+  };
+  const part = (t, inner) => inner ? '<div class="mghead">' + t + "</div>" + inner : "";
+  const grid = (list, fn) => list && list.length ? '<div class="grid">' + list.map(fn).join("") + "</div>" : "";
+  return '<div class="dg"><div class="dgline">' + g.line + "</div>" +
+    part("기본 편성", grid(g.team, member)) +
+    part("굴리는 법", "<ol>" + g.how.map(x => "<li>" + x + "</li>").join("") + "</ol>") +
+    part("추천 교육위원", grid(g.advisors, advisor)) +
+    part("추천 E.G.O 기프트", grid(g.gifts, gift)) +
+    part("바꿔 넣을 사람", grid(g.subs, member)) +
+    part("조심할 것", g.care && g.care.length ? bulletBox(g.care) : "") + "</div>";
+}
+function openDeckGuide(back) {
+  const list = deckGuideList();
+  const g = list.find(x => x.id === DECK_GUIDE_AT) || list[0];
+  DECK_GUIDE_AT = g.id;
+  $modal.classList.add("on");
+  $sheet.innerHTML = "<h2>덱 가이드</h2>" +
+    '<div class="dgtabs">' + list.map(x =>
+      '<button data-dg="' + x.id + '"' + (x === g ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + ">" +
+        (x.core ? "<small>" + x.core + "</small>" : "") + x.name + "</button>").join("") + "</div>" +
+    deckGuideHTML(g) +
+    '<div class="modalfoot"><button id="dgback">편성으로</button></div>';
+  $sheet.querySelectorAll("[data-dg]").forEach(el => {
+    el.onclick = () => { DECK_GUIDE_AT = el.dataset.dg; openDeckGuide(back); };
+  });
+  document.getElementById("dgback").onclick = () => back();
+  $modal.scrollTop = 0;
 }
 
 /* 인격 장착 — 사람이 많고 인격은 더 많아서, 접어 둔 채로 엽니다.
@@ -15010,7 +15103,8 @@ function openChapterSelect(back, view) {
    * 일반일 때는 아무것도 바뀌지 않습니다(빈 덩이를 돌려줍니다). */
   const hardSkin = (c, id, open) => {
     if (!hardOn()) return null;
-    if (!hardHas(c)) return { cls: " hardnone", open: false, sub: hardRule().none };
+    const st = hardStepAny(c);
+    if (!hardHas(c)) return { cls: " hardnone", open: false, sub: (st && st.lockNote) || hardRule().none };
     return { cls: " hardon" + (hardCleared(id) ? " harddone" : ""), open: open,
              sub: hardRule().name + ' — ' + (hardCleared(id) ? '클리어' : '진행 가능') };
   };
@@ -16479,6 +16573,7 @@ function mirrorFoeCopy(id, src, r, k, dk, base) {
     takeImg: f.takeImg || null,
     evadeImg: f.evadeImg || null,
     breakImg: f.breakImg || null,
+    firstImg: f.firstImg || null,      /* 선공 차례의 그림 — 빠뜨리면 거울에서만 평소 그림으로 칩니다 */
     noHeavy: !!f.noHeavy,
     /* 공격 유형의 약점 · 내성 — 수치가 아니라 성질이라 그대로 옮깁니다(빠뜨리면 거울에서만 약점이 사라집니다) */
     weak: f.weak ? f.weak.slice() : null,
@@ -16505,6 +16600,8 @@ function mirrorFoeCopy(id, src, r, k, dk, base) {
     counterMult: f.counterMult || 0,
     counterLine: f.counterLine || null,
     counterWarn: f.counterWarn || null,
+    counterIdleAoe: f.counterIdleAoe || 0,      // 반격 차례의 전원 피해(북극티렉스 「얼음 폭풍」)
+    counterIdleName: f.counterIdleName || null,
     evadeEvery: f.evadeEvery || 0,
     evadeFrom: f.evadeFrom != null ? f.evadeFrom : null,
     evadeLine: f.evadeLine || null,
@@ -16562,6 +16659,7 @@ function mirrorFoeCopy(id, src, r, k, dk, base) {
     lineCycle: !!f.lineCycle,               // 배열 대사를 차례대로(2026-11-20)
     aoeMult: f.aoeMult != null ? f.aoeMult : null,
     aoeMultStep: f.aoeMultStep || 0,
+    aoeBreakNth: f.aoeBreakNth || 0,        // n 번째 광역을 버티기 깨기로(쥬공티렉스 셋째 광역)
     aoeAtkGain: f.aoeAtkGain || 0,
     /* 설명 줄은 비워 둡니다 (사용자 지침 2026-11-14 — "이런 쓸데없는 문구 지워").
      * 예전에는 거울 적마다 전투 머리에 「유리창에 비쳐 나온 것. 본래와는 다른 세기로
@@ -17683,7 +17781,8 @@ function resumeMirror() {
    * 함께 실려 있으면 그대로 이어받습니다(사용자 지침 2026-09-02 — 중간
    * 저장에서 빠져 있던 것을 고침). 옛 저장(이 칸이 없던 판)은 0부터. */
   S.arc = S.railSave.arc ? { kills: S.railSave.arc.kills || 0,
-                              retribution: Object.assign({}, S.railSave.arc.retribution) }
+                              retribution: Object.assign({}, S.railSave.arc.retribution),
+                              gaze: Object.assign({}, S.railSave.arc.gaze) }
                           : { kills: 0, retribution: {} };
 
   /* 테마팩 갈래 — 저장해 둔 라운드·이미 깬 팩만 들고 선택 화면으로
@@ -18450,7 +18549,7 @@ function copyText(text, okMsg, btn) {
     setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 1200);
   };
   const fail = () => {
-    const msg = "복사에 실패했습니다 — 카드를 길게 눌러 직접 골라 복사해 주세요.";
+    const msg = "복사에 실패했습니다. 화면을 캡처해 주세요.";
     btn ? alert(msg) : say(msg, "bad");
   };
   if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -18857,7 +18956,12 @@ function openRecord(back) {
  *
  *  기간은 «보낸 날 0시 ~ days 일 뒤 0시» 입니다. 기기 시계를 봅니다.
  */
-function mailList() { return (typeof MAILS !== "undefined" && MAILS) ? MAILS : []; }
+/* 보낸 날(from) 0시가 되기 전의 우편은 아예 없는 것으로 칩니다 — 미리 걸어 둘 수 있게(사용자 지침 2026-12-19) */
+function mailSent(m) {
+  const p = String(m.from || "").split("-").map(Number);
+  return p.length !== 3 || p.some(isNaN) || Date.now() >= new Date(p[0], p[1] - 1, p[2]).getTime();
+}
+function mailList() { return (typeof MAILS !== "undefined" && MAILS) ? MAILS.filter(mailSent) : []; }
 function mailRule() { return (typeof MAIL_RULE !== "undefined" && MAIL_RULE)
                              ? MAIL_RULE : { name: "우편함", days: 7 }; }
 function mailTaken(m) { return !!(S && S.mailTaken && S.mailTaken[m.id]); }
@@ -23825,7 +23929,7 @@ function eternalForkResume(rule) {
   rs.current = base.id;
   rs.currentEnh = true;
   const pack = Object.assign({}, base, { name: deepEnhName(base) });
-  if (d.arc) S.arc = { kills: d.arc.kills || 0, retribution: Object.assign({}, d.arc.retribution) };
+  if (d.arc) S.arc = { kills: d.arc.kills || 0, retribution: Object.assign({}, d.arc.retribution), gaze: Object.assign({}, d.arc.gaze) };
   S.party = ownParty();
   const al = d.ally && allyByName(d.ally);
   if (al && S.party.indexOf(allyId(al)) < 0) S.party.push(allyId(al));
@@ -24128,7 +24232,8 @@ function deepMixDonors(floor) {
 }
 /* src 하나가 빌려 입을 것 n 가지 — [[기믹 key, 빌려 준 적], …] */
 function deepMixPick(src, n, donorList) {
-  const f = FOES[src] || {};
+  /* 거울에서만 더 얹는 결(mirrorAdd)도 제 것으로 칩니다 — 황저의 광역 · 회피를 빌린 것이 덮지 않게 */
+  const f = Object.assign({}, FOES[src], (FOES[src] || {}).mirrorAdd);
   const donors = donorList.filter(d => d !== src);
   const kinds = DEEP_MIX_KINDS.filter(k => !f[k.on] && donors.some(d => FOES[d][k.on]));
   const out = [];
@@ -24982,6 +25087,222 @@ function rail4Restart() {
  *    것이 그래서입니다. 엔진에 무엇을 더 붙이더라도 이 표시는 맨 끝에 둡니다.
  */
 /* @wip anchor: EXT */
+
+/* ── 2장만을 위한 장면 · 사진 고르기 (복각 v3.7.0) ────────────────────────────────────
+ *  새 장면 종류는 SCENE_EXT 에 답니다. ⚠ 새 장면은 **스토리 넘기기가 멈추는 자리**가 됩니다 —
+ *  읽기만 하는 것은 SKIP_READ 에 보탭니다(아래 masked). 건너뛰는 장면(jump · photoSnap ·
+ *  photoReview)은 일부러 안 보탭니다 — 넘기기가 갈래를 줄줄이 다 지나가 버립니다.
+ *
+ *  ■ 사진 고르기 (원고 「카메라 – 공룡의날 <라거슈타트 대폭발>」)
+ *    { t:"photoPick", round, title, shots:[{ who, text, score, go }] }
+ *      상자 안에 보기 넷(번호 · 사람 아이콘 · 사진 이름), 손잡이에는 사람 아이콘과 이름만 + 1~4 단축키(글쇠 있는 기기).
+ *      고르면 점수를 S.flags 에 몰래 쌓고(점수는 평가 때까지 안 보입니다) go 라벨로 건너뜁니다.
+ *      round 1 이 점수를 0 에서 다시 셉니다 — S.flags 는 중간 저장(storyCheckpoint)에 함께 실립니다.
+ *    { t:"photoSnap", to } — 그 사진 대화의 끝. 촬영 연출(아래 ch2SnapFx) 뒤 to 라벨로.
+ *    { t:"photoReview" }   — 점수로 평가 갈래를 고릅니다(250↑ 완벽함 · 200↑ · 100↑ · 100 미만,
+ *                            김태성 사진만 셋이면 그 갈래가 먼저). 완벽함이면 S.flags.ch2PhotoPerfect.
+ *    { t:"jump", to }      — 라벨로 건너뜁니다(평가 갈래 끝).
+ *  ■ 끝의 ??? — { t:"masked", who, name, text }
+ *      어려움이면 name(제2발톱 카포 콰트로 이창수)과 초상, 아니면 «???» 와 검은 실루엣. */
+
+const CH2_PHOTO = { perfect: 250, good: 200, ok: 100, taeseong: 3 };
+function ch2Goto(id) {
+  const i = SCENES.findIndex(x => x.t === "label" && x.id === id);
+  if (i >= 0) S.sc = i + 1;
+  else console.warn("[2장] 라벨이 없습니다: " + id);
+}
+function ch2PhotoIcon(who) {
+  if (SINNERS[who]) return memberIconName(who);
+  if (who === "manager") return NOTE_CREW_ICON.manager;
+  const a = advisorList().find(x => x.name === who);
+  return a ? advisorIconName({ name: a.name, star: 3 }) : null;
+}
+SCENE_EXT.jump = function (s) { ch2Goto(s.to); return next(); };
+
+SCENE_EXT.photoPick = function (s) {
+  if (!S.flags) S.flags = {};
+  if (s.round === 1) { S.flags.ch2Photo = 0; S.flags.ch2PhotoTae = 0; }
+  S.waiting = true;
+  ch2PhotoCss();
+  divider();
+  /* 거울 던전 갈림길(drawPackGate)처럼 아이콘 중심의 카드 — 카드를 눌러도, 손잡이를 눌러도 고릅니다(사용자 지침 2026-12-18).
+   * 제목 · 안내 줄은 상자 밖, 불릿 없이. 제목은 크게. 카드에는 큰 아이콘 · 사람 이름, 넓은 화면에서만 사진 이름. */
+  const head = document.createElement("div");
+  head.className = "phhead";
+  head.textContent = s.title;
+  $log.appendChild(head);
+  const sub = document.createElement("div");
+  sub.className = "phsub";
+  sub.textContent = "전부를 찍을 순 없다. 무엇을 찍을까?";
+  $log.appendChild(sub);
+  const box = document.createElement("div");
+  box.className = "phgate";
+  box.style.gridTemplateColumns = "repeat(" + s.shots.length + ",minmax(0,1fr))";
+  s.shots.forEach((sh, i) => {
+    const c = document.createElement("div");
+    c.className = "slot phcard";
+    c.innerHTML = '<span class="phno">' + (i + 1) + '</span>' + iconHTML(ch2PhotoIcon(sh.who)) +
+                  '<div class="nm"></div><div class="sub pp-wide"></div>';
+    c.querySelector(".nm").textContent = nameOf(sh.who);
+    c.querySelector(".sub").textContent = sh.text;
+    c.onclick = () => { const bt = $actions.querySelectorAll("button")[i]; if (bt) bt.click(); };
+    box.appendChild(c);
+  });
+  $log.appendChild(box);
+  $log.scrollTop = $log.scrollHeight;
+  buttons(s.shots.map((sh, i) => ({
+    label: nameOf(sh.who), key: String(i + 1),
+    fn: () => {
+      S.flags.ch2Photo = (S.flags.ch2Photo || 0) + (sh.score || 0);
+      if (sh.who === "kim_taeseong") S.flags.ch2PhotoTae = (S.flags.ch2PhotoTae || 0) + 1;
+      say("▶ 사진 — " + sh.text, "sys");
+      S.waiting = false;
+      ch2Goto(sh.go);
+      next();
+    }
+  })));
+  /* 넓은 화면에는 사진 이름, 좁은 화면(640px 이하)에는 사람 이름(사용자 지침 2026-12-18) — 둘 다 넣고 CSS 가 하나를 감춥니다 */
+  ch2PhotoCss();
+  $actions.querySelectorAll("button").forEach((el, i) => {
+    const sh = s.shots[i];
+    const tn = [...el.childNodes].find(n => n.nodeType === 3);
+    if (tn) tn.replaceWith(Object.assign(document.createElement("span"), { className: "pp-wide", textContent: sh.text }),
+                           Object.assign(document.createElement("span"), { className: "pp-narrow", textContent: nameOf(sh.who) }));
+    el.insertAdjacentHTML("afterbegin", iconMiniOr(ch2PhotoIcon(sh.who)));
+  });
+};
+
+function ch2PhotoCss() {
+  if (document.getElementById("ch2photo-css")) return;
+  const st = document.createElement("style");
+  st.id = "ch2photo-css";
+  st.textContent = ".pp-narrow{display:none}@media (max-width:640px){.pp-wide{display:none!important}.pp-narrow{display:inline}}" +
+    /* 사진 고르기 카드(photoPick) — 갈림길 카드의 결 */
+    "#log .phhead{font-size:19px;font-weight:700;color:var(--gold);letter-spacing:.06em;margin:10px 0 2px;}" +
+    "#log .phsub{color:var(--muted);font-size:13px;margin-bottom:8px;}" +
+    "#log .phgate{display:grid;gap:8px;margin:0 0 6px;}" +
+    "#log .phcard{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px;padding:12px 8px 11px;}" +
+    "#log .phcard:hover{border-color:var(--gold);}" +
+    "#log .phcard .ic{width:44px;height:44px;}" +
+    "#log .phcard .ic img{width:100%;height:100%;image-rendering:pixelated;}" +
+    "#log .phcard .nm{font-size:14px;font-weight:700;}" +
+    "#log .phcard .sub{font-size:12px;line-height:1.4;color:var(--text-2);word-break:keep-all;}" +
+    "#log .phcard .phno{position:absolute;top:5px;left:7px;font-size:11px;color:var(--dim);}" +
+    "@media (max-width:640px){#log .phhead{font-size:17px;}#log .phgate{gap:5px;}#log .phcard{padding:9px 3px 8px;gap:4px;}" +
+    "#log .phcard .ic{width:36px;height:36px;}#log .phcard .nm{font-size:12.5px;}#log .phcard .phno{top:3px;left:5px;font-size:10px;}}";
+  document.head.appendChild(st);
+}
+
+/* 촬영 — 「공룡의날 시네마」 의 타격 연출(픽셀-시네마플래시-치명)을 이야기 그림 칸 전체로 편 것(사용자 지침 2026-12-19).
+ *  뷰파인더 모서리가 그림 칸 끝에서 좁혀 들며 초점 → 육각 조리개가 닫힘 → 열리며 시트의 섬광 · 색종이 → 장면이 그대로 사진 한 장(흰 틀)이 됨.
+ *  예전의 흰 번쩍임(flashScreen)은 안 씁니다. 숫자는 30fps 의 장 번호입니다. 그림 칸이 없으면 «찰칵.» 만. */
+const CH2_SNAP = { fps: 30, lock: 9, shut: 12, snap: 15, sheetFrom: 5, hold: 40, end: 48,
+  navy: "#2b3a78", cyan: "#5fe0ea", white: "#f4fbff", pink: "#ff4f8b", yellow: "#ffe14d", dark: "#0d0f1c" };
+function ch2SnapFx(box) {
+  const R = CH2_SNAP, m = PX_SHEETS.cinemaSnapX, br = box.getBoundingClientRect();
+  if (!br.width || !br.height || !RULE.gachaFxMs) return;
+  const img = new Image();
+  img.onload = () => {
+    if (!box.isConnected) return;
+    const k = Math.max(1, Math.min(3, Math.round(br.height / 130)));        // 도트 한 칸의 화면 크기
+    const W = Math.ceil(br.width / k), H = Math.ceil(br.height / k), cy = H >> 1;
+    /* 찍히는 사람 — 초상이 서 있으면 그쪽으로 틀이 옮겨 갑니다(틀이 그림 칸 밖으로 안 나가게). 없으면 한가운데 */
+    const pwEnd = Math.min(W * 0.9, H * 1.45) / 2, who = [...box.querySelectorAll(".figwrap img")].map(e => e.getBoundingClientRect()).filter(r => r.width).pop();
+    const aimX = who ? Math.max(pwEnd + 6, Math.min(W - pwEnd - 6, (who.left + who.width / 2 - br.left) / k)) : W / 2;
+    let cx = Math.round(W / 2);
+    const cv = document.createElement("canvas"), g = cv.getContext("2d");
+    cv.width = W; cv.height = H;
+    cv.style.cssText = "position:absolute;left:0;top:0;width:" + W * k + "px;height:" + H * k + "px;" +
+      "pointer-events:none;z-index:6;image-rendering:crisp-edges;image-rendering:pixelated;";
+    const ease = t => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3), mix = (p, q, t) => p + (q - p) * t;
+    const rect = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+    /* 모서리 넷 — 어두운 테두리를 먼저 깔아 밝은 배경에서도 보이게 */
+    const corners = (hw, hh, len, c) => [[R.dark, 1], [c, 0]].forEach(([col, o]) =>
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => {
+        const x = cx + sx * hw, y = cy + sy * hh;
+        rect(col, (sx < 0 ? x : x - len) - o, (sy < 0 ? y : y - 3) - o, len + o * 2, 3 + o * 2);
+        rect(col, (sx < 0 ? x : x - 3) - o, (sy < 0 ? y : y - len) - o, 3 + o * 2, len + o * 2);
+      }));
+    const cross = c => [[R.dark, 1], [c, 0]].forEach(([col, o]) => {
+      rect(col, cx - 11 - o, cy - 1 - o, 7 + o * 2, 2 + o * 2); rect(col, cx + 4 - o, cy - 1 - o, 7 + o * 2, 2 + o * 2);
+      rect(col, cx - 1 - o, cy - 11 - o, 2 + o * 2, 7 + o * 2); rect(col, cx - 1 - o, cy + 4 - o, 2 + o * 2, 7 + o * 2);
+    });
+    const hex = (r, rot) => { for (let i = 0; i < 6; i++) { const t = rot + i * Math.PI / 3; g[i ? "lineTo" : "moveTo"](cx + Math.cos(t) * r, cy + Math.sin(t) * r); } g.closePath(); };
+    /* 조리개 — 육각 구멍 밖을 어둡게 */
+    const iris = (r, rot) => {
+      g.fillStyle = R.dark; g.beginPath(); g.rect(0, 0, W, H); if (r > 1) hex(r, rot); g.fill("evenodd");
+      if (r > 1) { g.strokeStyle = R.cyan; g.lineWidth = 3; g.beginPath(); hex(r, rot); g.stroke(); }
+    };
+    const far = Math.hypot(W, H) * 0.95, hh1 = H * 0.3, hw1 = Math.min(W * 0.4, hh1 * 1.5);
+    const draw = f => {
+      g.clearRect(0, 0, W, H);
+      g.globalAlpha = 1;
+      cx = Math.round(mix(W / 2, aimX, f < R.snap ? ease(f / R.lock) : 1));
+      if (f < R.snap) {
+        const t = ease(f / R.lock), on = f >= R.lock;
+        corners(mix(W / 2 - 5, hw1, t), mix(H / 2 - 5, hh1, t), Math.max(8, H * 0.12), on ? R.white : R.cyan);
+        cross(on ? R.pink : R.white);
+        if (f % 8 < 5) { rect(R.dark, cx + hw1 - 15, cy - hh1 + 7, 8, 8); rect(R.pink, cx + hw1 - 14, cy - hh1 + 8, 6, 6); }   // 녹화 불
+        if (f >= R.lock) iris(f < R.shut ? mix(far, 0, (f - R.lock + 1) / (R.shut - R.lock + 1))
+                                        : mix(0, far, (f - R.shut) / (R.snap - R.shut)), f * 0.16);
+        return;
+      }
+      /* 찍힌 장면 — 흰 틀이 그림 칸 끝에서 살짝 안으로 들어와 멈춥니다 */
+      const t = ease((f - R.snap) / 7), out = f > R.hold ? 1 - (f - R.hold) / (R.end - R.hold) : 1;
+      g.globalAlpha = Math.max(0, out);
+      const pw = mix(W, pwEnd, t), ph = mix(H * 0.6, H * 0.42, t), e = Math.max(3, Math.round(H * 0.03)), low = e * 2.4;
+      g.save(); g.translate(cx, cy); g.rotate(-0.035 * t);
+      g.fillStyle = "rgba(13,15,28," + (0.62 * t).toFixed(2) + ")";
+      g.beginPath(); g.rect(-W, -H, W * 2, H * 2); g.rect(-pw, -ph, pw * 2, ph * 2); g.fill("evenodd");
+      g.fillStyle = R.white;
+      g.beginPath(); g.rect(-pw, -ph, pw * 2, ph * 2); g.rect(-pw + e, -ph + e, pw * 2 - e * 2, ph * 2 - e - low); g.fill("evenodd");
+      g.restore();
+      /* 섬광과 색종이 — 시네마 시트의 뒷부분. 찍히는 순간만 그림 칸 안이 희게 뜹니다 */
+      const i = R.sheetFrom + (f - R.snap);
+      if (f - R.snap < 3) { g.globalAlpha = [0.4, 0.2, 0.08][f - R.snap]; rect(R.white, 0, 0, W, H); g.globalAlpha = 1; }
+      if (i < m.n) g.drawImage(img, (i % m.cols) * m.w, Math.floor(i / m.cols) * m.h, m.w, m.h, cx - m.ax, cy - m.ay, m.w, m.h);
+    };
+    let f = 0;
+    draw(0);
+    box.appendChild(cv);
+    const tm = setInterval(() => {
+      if (!cv.isConnected) { clearInterval(tm); return; }
+      if (++f >= R.end) { clearInterval(tm); cv.remove(); return; }
+      draw(f);
+    }, 1000 / R.fps);
+    cv._draw = fr => { clearInterval(tm); draw(fr); };
+  };
+  img.src = assetURL(m.src);
+}
+SCENE_EXT.photoSnap = function (s) {
+  const box = document.querySelector(".scenebox");
+  if (box) ch2SnapFx(box);
+  say("찰칵.", "sys");
+  ch2Goto(s.to);
+  return cont();
+};
+
+SCENE_EXT.photoReview = function () {
+  const f = S.flags || {}, sc = f.ch2Photo || 0, R = CH2_PHOTO;
+  const tier = (f.ch2PhotoTae || 0) >= R.taeseong ? "taeseong"
+             : sc >= R.perfect ? "perfect" : sc >= R.good ? "good" : sc >= R.ok ? "ok" : "bad";
+  divider();
+  say("사진 점수 " + sc + "점" + (tier === "perfect" ? " — 완벽함" : ""), "sys");
+  if (tier === "perfect") { S.flags.ch2PhotoPerfect = true; saveVault(); checkAchievements(null, "ch2PhotoPerfect"); }
+  ch2Goto("ch2rv_" + tier);
+  return next();
+};
+
+SCENE_EXT.masked = function (s) {
+  const pt = portraitOf(s.who);
+  if (hardStepNow()) { speak(s.name, s.text, pt); return cont(); }
+  speak("???", s.text, pt);
+  const im = $stage.querySelector(".figwrap.left img");
+  if (im) im.style.filter = "brightness(0)";
+  return cont();
+};
+SKIP_READ.masked = 1;
+
 /* ── 카드 갈림길 (8장 8-2, 사용자 지침 2026-10-25) ───────────────────
  *  장에 route 를 적고, 장면에 아래 넷을 둡니다.
  *
@@ -26433,6 +26754,7 @@ function outlineGiftFits(g, ros) {
       (!l.who || !SINNERS[l.who] || m.name === SINNERS[l.who].name) && (!l.needTitle || m.title.indexOf(l.needTitle) >= 0)));
   }
   if (e.tag) return hit(M, [].concat(e.tag));
+  if (e.startLift) return hit(M, [e.startLift]);      // 「룡MBTI 주민증」 — 공룡의날 인격이 있을 때만
   if (e.who) return named(M, e.who);
   if (e.synergy) {
     const sy = (typeof SYNERGIES !== "undefined" ? SYNERGIES : []).find(x => x.name === e.synergy || [].concat(x.tag).indexOf(e.synergy) >= 0);

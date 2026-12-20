@@ -420,7 +420,7 @@ const SINNERS = {
     brief: "[보안 검열] 구S사 소속 최연소 수석 연구원 출신으로 외부 날개(I사, G사 등)에 대해 타 수감자들에 비해 우수한 지식을 가지고 있습니다. 일상적인 대화는 아마 우리가 뽑은 관리자님의 수준에선 힘들 것으로 판단됩니다. 그렇다고 노골적으로 대화를 피하는 것 또한 불안 요소가 있습니다. 간혹 본 수감자의 침묵 상태가 길더라도 일련의 사고들을 뇌 속에서 처리 중이므로 너그럽게 기다려 주시는 걸 권장합니다.",
     ids: [
       { star: 1, tier: 1.0, title: "L사 작성위원",        atk: 12, def: 5,  hp: 55, note: "가장 검은" },
-      { star: 2, tier: 2.0, title: "공룡의날 빵 먹는 자", atk: 15, def: 9,  hp: 82, note: "공룡의 날의 감초" },
+      { star: 2, tier: 2.0, title: "공룡의날 빵 먹는 자", atk: 15, def: 9,  hp: 82, note: "공룡의 날의 감초", bread: true },
       { star: 2, tier: 2.0, title: "S사 콘테스트 참가자",   atk: 17, def: 8,  hp: 80, note: "S사의 마지막을" },
       { star: 2, tier: 2.0, title: "동탄 골목대장", atkType: "slash",        atk: 20, def: 7,  hp: 72, note: "동탄 뒷골목의 암살자" },
       { star: 2, tier: 2.0, title: "남부협회 암살자", atkType: "slash", atk: 22, def: 8,  hp: 70, note: "어둠 속을 지배하는 재능을 살렸다" },
@@ -451,6 +451,7 @@ const SINNERS = {
       { star: 2, tier: 2.0, title: "L사 비포팀",             atk: 18, def: 9,  hp: 78, note: "L사의 앞길을 준비하는 자" },
       /* 2.3성급 — 실효 예산 53.7. 우승자다운 자리입니다 */
       { star: 2, tier: 2.0, title: "공룡의날 올림피아드 우승자", atk: 26, def: 8,  hp: 92, note: "이정도는 기본이지.",
+        champ: { with: "공룡의날 실장", lines: ["나는 메달을 쓸어오면 되는 거군.", "네가 맡는데, 걱정은 안돼."] },   // 「우승」 — engine.js starLiftStart
         was: "올림피아드 우승자" },   /* v1.0.2 에서 제목이 바뀜 — 옛 보관함이 잃지 않도록 */
       { star: 2, tier: 2.0, title: "우생회 행동대장",        atk: 21, def: 9,  hp: 80, note: "우생회의 망치이자 못." },
       /* 1장 복각 — 원고는 「2.3성급」이라 적었지만 ★2 에는 사다리를 두지 않습니다(위 「눈금」).
@@ -640,7 +641,8 @@ const SINNERS = {
       { star: 3, tier: 3.0, title: "제3발톱 작은형님", atkType: "blunt",       atk: 25, def: 12, hp: 104, note: "뭐부터 부수면 되지?"   },
       { star: 2, tier: 2.0, title: "L사 부작성위원장",          atk: 15, def: 11, hp: 90, note: "꽤나 중책을..." },
       { star: 2, tier: 2.0, title: "L사 비포팀",            atk: 18, def: 9,  hp: 77, note: "미리 준비하는 게 중요한건 상식이죠." },
-      { star: 3, tier: 3.0, title: "공룡의날 실장",         atk: 23, def: 16, hp: 104, note: "축제를 시작하지." },
+      { star: 3, tier: 3.0, title: "공룡의날 실장",         atk: 23, def: 16, hp: 104, note: "축제를 시작하지.",
+        tune: { tag: "공룡의날", cardFx: "dinoPop", lines: ["뒤는, 맡겨주세요.", "부스 쪽은 걱정 마세요,"] } },   // 「조율」 — engine.js tuneTrigger
       { star: 3, tier: 3.2, title: "LST E.G.O :: 갑옷공룡", atkType: "blunt", atk: 25, def: 23, hp: 128, note: "갑옷만큼은 가장 단단하다" },
       { star: 3, tier: 3.3, title: "아라온호 선장",         atk: 31, def: 19, hp: 134, note: "승선을, 환영한다.", hitFx: "harpoon" },   // hitFx — 칠 때 얼음 작살 연출(engine.js ID_HIT_FX)
       /* 3.1성급 — 실효 예산 63.5 (머리말 「잣대」 참고). 표준형 29/13/109 */
@@ -679,7 +681,11 @@ const SINNERS = {
       { star: 3, tier: 3.4, title: "제2발톱 카포IIII", atk: 40, def: 16, hp: 128, note: "걸맞는 곳이어야 할 거다.", hitFx: "blast",
         stack: { key: "heat", name: "히트", atk: 3 },          // 고유 효과 「히트」 — 「오버히트」 가 켜지면 ×1.5~2
         stackLine: { key: "heat", min: 20, text: "전탄, 격발." },
-        staggerSkill: { recoverEnd: 1, line: "총알값 아까운 놈들은 아니군." } }
+        staggerSkill: { recoverEnd: 1, line: "총알값 아까운 놈들은 아니군." } },
+      /* 2장 복각 — 3.4성급 · 42 + 0.48×14 + 0.26×124 = 81.0(카포IIII 와 같은 자리). 「관조」 는 engine.js gazeOnDown */
+      { star: 3, tier: 3.4, title: "공룡의날 시네마", atk: 42, def: 14, hp: 124,
+        note: "카메라를 든다는 것은, 피사체로부터 거리를 두는 것.", hitFx: "cinema",
+        gaze: { tag: "공룡의날", atk: 20, lines: ["담았어요.", "사진은 충분하네요.", "렐상도 좋아할거에요."] } }
     ]
   },
 
@@ -1164,7 +1170,15 @@ const ADVISORS = [
   { name: "도규민", title: "제2발톱 솔다토", star: 2, portrait: null,
     effect: { tag: "제2발톱", atk: -0.10, def: 0.25 },
     flavor: "앞에 서는 건 솔다토의 일이다.",
-    desc: "제2발톱 인격 공격 −10%, 방어 +25%." }
+    desc: "제2발톱 인격 공격 −10%, 방어 +25%." },
+  /* 원고 끝 «추가» — freeRevive 는 engine.js freeReviveOnDown.
+   * «매 전투가 시작되고 2턴까지 비활성화» 는 모든 능력에 겁니다(사용자 지침 2026-12-18) — wakeTurn: 3.
+   * 1 · 2차례에는 세우지 않은 것과 같고, 3차례 머리에서 깨어나며 시작 관리력 +2 를 그때 얹습니다(engine.js advisorWakeTick). */
+  { name: "이서진", title: "공룡의날 연락두절", star: 3, portrait: "assets/enemy/이서진.png",
+    effect: { manage: 2, manageMax: 2, gain: 1, freeRevive: { tag: "공룡의날", from: 3 }, wakeTurn: 3 },
+    flavor: "전원이 꺼져 있어, 음성사서함으로 연결됩니다.",
+    desc: "시작 관리력 +2·최대 +2, 턴마다 +1. 공룡의날 인격이 쓰러지면 다음 첨삭이 무료. 매 전투 2턴까지 비활성화(3턴째에 관리력 +2).",
+    note: "관리력은 파티 전체에 걸립니다" },
 ];
 
 /* ── 유리창 한마디 ───────────────────────────────
@@ -1461,7 +1475,13 @@ const SUPPORTS = [
   { name: "이종희", title: "B구역 등업게시판", star: 3, tier: 3.3,
     atk: 34, def: 15, hp: 130,
     portrait: null,
-    note: "군대 가기 전에 이 일도 때려쳐야지." }
+    note: "군대 가기 전에 이 일도 때려쳐야지." },
+  /* 업적 「우승은 나야」로 옵니다 — 사용자 지침 2026-12-20 «공격적인 스탯 분배의 2.3성». ★2 에는 사다리가 없어 tier 는 2.0 으로 적고
+   * 수치만 ×1.3 자리(실효 53.7 = 30 + 0.48×7 + 0.26×78)로 지었습니다. 「공룡의날」 시너지에 걸립니다. */
+  { name: "조윤슬", title: "공룡의날 대리", star: 2, tier: 2.0,
+    atk: 30, def: 7, hp: 78,
+    portrait: null,
+    note: "이번 축제는, 제가 먼저 나설게요." }
 ];
 
 /* 지원 작성위원 규칙 */

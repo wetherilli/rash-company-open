@@ -43,6 +43,7 @@
  *      party       그 작성위원이 편성에 있어야 합니다. 여럿이면 배열(모두 필요).
  *      titleHas    편성된 누군가의 인격 이름에 그 말이 들어 있어야 합니다.
  *      synergy     그 이름의 편성 시너지가 지금 발동 중이어야 합니다.
+ *      gift        그 이름의 E.G.O 기프트를 장착하고 있어야 합니다(강화한 것도 침).
  *
  *    cat     (적지 않아도 됩니다) 업적 창의 분류 탭 — 편성 · 시너지 · 거울 · 철도 · 기타.
  *            보통은 when 에서 저절로 정해집니다(engine.js achieveCat): synergy → 시너지,
@@ -392,6 +393,14 @@ const ACHIEVEMENTS = [
     when: { kill: "이창수", where: ["mirrorExtreme", "mirrorDeep"] },
     give: { support: "제1발톱 전령|김태민" }
   },
+  /* 사용자 지침(2026-12-20) — 이름 · 조건 · 보상 모두. 뒤틀린 바이퍼는 테마팩 「축제를 망치는 자」 의 둘째 자리. */
+  {
+    name: "우승은 나야",
+    desc: "「이한범의 지질망치」를 장착한 채로, 익스트림 난이도 이상의 거울 던전에서 뒤틀린 바이퍼를 쓰러뜨린다.",
+    reward: "지원 작성위원 ★★ 공룡의날 대리 조윤슬",
+    when: { kill: "뒤틀린 바이퍼", where: ["mirrorExtreme", "mirrorDeep"], gift: "이한범의 지질망치" },
+    give: { support: "공룡의날 대리|조윤슬" }
+  },
   /* 사용자 지침(2026-11-20) — 어비스 거울 던전에서 «B구역» 시너지를 켠 채 지와 처치, 보상 E.G.O 기프트 선택권.
    * «B구역» 이 든 시너지는 「흑수들의 왕」(tag 흑수 · B구역) 하나라 그것으로 겁니다. 지와는 어비스 4층 팩 「죽음의 문답」 의 큰보스.
    * 이름도 사용자 지침. */
@@ -503,5 +512,13 @@ const ACHIEVEMENTS = [
     when: Object.assign({ where: "outline", clear: "outline:clear" }, { noReroll: true }),
     give: OL_ACH_GIVE,
     cat: "기타"
-  }
+  },
+  {
+    /* 원고 끝 «추가 업적». 사진 평가가 완벽함이면 SCENE_EXT.photoReview 가 checkAchievements(null, "ch2PhotoPerfect") 를 부릅니다 */
+    name: "완벽한 포트폴리오",
+    desc: "2장에서 사진 목록에 완벽함 평가를 받는다.",
+    reward: "E.G.O 기프트 ★★★ 룡MBTI 주민증",
+    when: { clear: "ch2PhotoPerfect" },
+    give: { gift: "룡MBTI 주민증" }
+  },
 ];

@@ -332,7 +332,9 @@ const MIRROR_PACKS = [
      * 전용 팩 「지하실의 혼종」에서만 만납니다(업적 「포장지 덜 뜯었는데?」가 그 길입니다). */
     foes: ["csa_grunt", "ramen_twisted", "piercing_tongue"],
     perk: { name: "식지 않은 참깨라면", desc: "전투에 이겼을 때의 회복이 25%에서 50%로 는다.", effect: { winHeal: 0.50 } } },
-  { id: "pack03", name: "축제를 망치는 자", bg: "assets/scene/공룡의날 광장.jpg",
+  { id: "pack03", name: "축제를 망치는 자", bg: "assets/scene/올림피아드 환상체 난입.jpg",
+    /* bgs — 자리마다 다른 배경(engine.js packBG · 사용자 지침 2026-12-19) */
+    bgs: ["assets/scene/과학관 복도 낙서.jpg", "assets/scene/올림피아드 뒤틀림.jpg", "assets/scene/올림피아드 환상체 난입.jpg"],
     foes: ["hwangjeo_phantasm", "viper_twisted", "hwangjeo"],
     perk: { name: "축제의 여운", desc: "전원의 치명타 확률 +20%p, 치명타 배율 +0.3.", effect: { crit: 0.20, critMult: 0.3 } } },
   { id: "pack04", name: "우생회의 그림자", bg: "assets/scene/P사 우생회.jpg",

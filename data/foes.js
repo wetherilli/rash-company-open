@@ -204,16 +204,22 @@ const FOES = {
   viper: {
     weak: ["slash"],   // 공격 유형 (2026-10-27)
     name: "공룡애호가 바이퍼", hp: 190, atk: 16, def: 5,
-    img: null,
+    img: "assets/enemy/공룡애호가 바이퍼.png",
     desc: "올림피아드에서 이한범에 패배한 공룡덕후. 패배를 인정할 수 없다."
   },
   viper_twisted: {
     weak: ["slash"], resist: ["blunt"],   // 공격 유형 (2026-10-27)
-    name: "뒤틀린 바이퍼", hp: 330, atk: 20, def: 6, boss: true,
-    img: null,
+    name: "뒤틀린 바이퍼", hp: 430, atk: 22, def: 6, boss: true,   // 330/20 → 430/22(사용자 지침 2026-12-20). 바꾸면 data/hard.js ch2 boss 배수도
+    img: "assets/enemy/뒤틀린 바이퍼.png",
+    heavyImg: "assets/enemy/뒤틀린 바이퍼_강타.png",   // 강타 준비(일반 2장)
+    firstImg: "assets/enemy/뒤틀린 바이퍼_강타.png",   // 교육위원을 묶는 선공 차례(어려움 · 거울 · 마감전야)
+    aoeImg:   "assets/enemy/뒤틀린 바이퍼.png",        // 광역은 평소 그림 — 안 적으면 강타 그림이 섭니다(사용자 지침 2026-12-20)
     desc: "황금교본을 흡수하고 커다란 뱀의 모습으로 변했다.",
     intro: "꿈틀거리는 모습이 부담스럽다.",
-    heavyLine: "네가 가져갈 건 내 허물 뿐이다!"      // 강타를 준비할 때 하는 말
+    heavyLine: "네가 가져갈 건 내 허물 뿐이다!",      // 강타를 준비할 때 하는 말
+    /* 거울에 설 때는 어려움의 결(data/hard.js HARD_STEPS.ch2.foes.viper_twisted)과 같게(사용자 지침 2026-12-18). 한쪽을 고치면 다른 쪽도 */
+    mirrorAdd: { noHeavy: true, aoeEvery: 3, firstEvery: 3, firstFrom: 2, firstBind: { turns: 3 },
+      firstWarn: "고개를 낮추고 똬리를 튼다 — 물리면 교육위원이 묶인다. 교정으로 막을 수 있다." }
   },
   hwangjeo_phantasm: {
     weak: ["pierce"],   // 공격 유형 (2026-10-27)
@@ -223,11 +229,28 @@ const FOES = {
   },
   hwangjeo: {
     weak: ["pierce"], resist: ["slash"],   // 공격 유형 (2026-10-27)
-    name: "파문당한 제2발톱 솔다토 황저", hp: 380, atk: 22, def: 7, boss: true,
-    img: null,
+    name: "파문당한 제2발톱 솔다토 황저", hp: 480, atk: 24, def: 7, boss: true,   // 380/22 → 480/24(사용자 지침 2026-12-20). 바꾸면 data/hard.js ch2 boss 배수도
+    img: "assets/enemy/파문당한 제2발톱 솔다토 황저.png",
+    heavyImg: "assets/enemy/파문당한 제2발톱 솔다토 황저_강타.png",   // 강타 준비 · 광역 차례(aoeImg 를 따로 안 적으면 이 그림)
     desc: "황금교본으로 H사를 뒤집고 모두를 퍼리 애호가로 만들겠다고 선언했다.",
     intro: "교본을 이렇게도 쓸 수 있다니.",
-    heavyLine: "모두를 퍼리로 만들어버려야 해!"      // 강타를 준비할 때 하는 말
+    heavyLine: "모두를 퍼리로 만들어버려야 해!",      // 강타를 준비할 때 하는 말
+    /* 거울에서도 어려움의 결(data/hard.js HARD_STEPS.ch2.foes.hwangjeo)과 같게(사용자 지침 2026-12-19). 한쪽을 고치면 다른 쪽도 */
+    mirrorAdd: {
+      aoeEvery: 4, aoeMult: 0.7, aoeMultStep: 0.2,
+      aoeWarn: "벽의 그림들을 깨운다 — 한꺼번에 튀어나올 것 같다.",
+      phases: [
+        { at: 0.3,
+          warn: "품속에서 마지막 낙서 뭉치를 꺼내 든다.",
+          line: "아직이야… 아직 그림이 남았어!",
+          heavyEvery: 2,
+          evadeEvery: 4, evadeFrom: 3,
+          evadeWarn: "그림 속으로 몸을 숨긴다 — 이번 차례의 공격은 모두 빗나간다.",
+          firstEvery: 4, firstFrom: 4, firstHeavy: true,
+          firstWarn: "그림 속에서 틈을 노린다 — 먼저 튀어나와 강하게 칠 것 같다.",
+          aoeEvery: 4, aoeFrom: 5, aoeMult: 0.7, aoeMultStep: 0.2 }   // 광역 예고 문구는 위 aoeWarn 이 그대로 이어집니다
+      ]
+    }
   },
 
   /* 3장 */

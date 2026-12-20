@@ -1084,7 +1084,52 @@ const GIFTS = [
         effect: { resistMult: 1.0, weakAdd: 0.30, crit: 0.15, critMult: 0.5, all: { atk: 0.30 } } }
     ],
     effect: { resistMult: 1.0, weakAdd: 0.20, crit: 0.10, critMult: 0.5, all: { atk: 0.20 } }
-  }
+  },
+  /* 원고 끝 «추가» — ★★ 둘은 뽑기에 들고 강화가 됩니다(사용자 지침 2026-12-18 — 강화 단계의 수치는 제가 정한 것) */
+  {
+    star: 2, name: "튀김소보로",
+    flavor: "줄을 선 보람이 있다.",
+    desc: "성시윤 인격의 고유 능력 사용 횟수 +2",
+    up: [
+      { desc: "성시윤 인격의 고유 능력 사용 횟수 +3", effect: { who: "성시윤", skillUses: 3 } },
+      { desc: "성시윤 인격의 고유 능력 사용 횟수 +4", effect: { who: "성시윤", skillUses: 4 } }
+    ],
+    effect: { who: "성시윤", skillUses: 2 }
+  },
+  {
+    star: 2, name: "푸른색 이름표",
+    flavor: "작성위원들의 기본 소양. 오늘도 부스는 활기차다!",
+    desc: "모든 인격 방어력 +5% · 「공룡의 날」 시너지 효과 50% 강화",
+    up: [
+      { desc: "모든 인격 방어력 +7.5% · 「공룡의 날」 시너지 효과 75% 강화",
+        effect: { all: { def: 0.075 }, synergy: "공룡의날", mult: 1.75 } },
+      { desc: "모든 인격 방어력 +10% · 「공룡의 날」 시너지 효과 100% 강화",
+        effect: { all: { def: 0.10 }, synergy: "공룡의날", mult: 2.0 } }
+    ],
+    effect: { all: { def: 0.05 }, synergy: "공룡의날", mult: 1.5 }
+  },
+  {
+    /* 업적 「완벽한 포트폴리오」 보상(사용자 지침 2026-12-18) — 뽑기에 없고 강화 불가.
+     * startLift · tuneBoost 는 engine.js giftStartLiftFor · tuneTrigger */
+    star: 3, noGacha: true, noUp: true, name: "룡MBTI 주민증",
+    flavor: "당신은 에우로파사우루스형입니다.",
+    desc: "공룡의날 인격이 모두 3성으로 전투를 시작 · 「조율」이 걸릴 때마다 대상의 능력치 +5%(이 전투 동안 겹침)",
+    effect: { startLift: "공룡의날", tuneBoost: 0.05 }
+  },
+  {
+    /* 조합 — 공룡의날 무전기 + 로포의 입간판 + 푸른색 이름표(GIFT_FUSES). reviveTag 는 engine.js reviveTagFor */
+    star: 4, noGacha: true, noUp: true, name: "보라색 이름표",
+    flavor: "...이번에도 활기차다.",
+    desc: "공룡의날 인격들의 공격력 +20%, 방어력 +20% · 공룡의날 인격을 첨삭하면 체력 10%로 일어서고, 그 전투에서 방어력 0",
+    effect: { tag: "공룡의날", atk: 0.20, def: 0.20, reviveTag: { tag: "공룡의날", ratio: 0.10 } }
+  },
+  {
+    /* 조합 — 공룡의날 무전기 + 로포의 입간판 + 튀김소보로(GIFT_FUSES). tuneUses 는 engine.js tuneTrigger */
+    star: 4, noGacha: true, noUp: true, name: "붉은색 이름표",
+    flavor: "준비는 충분하다. 힘껏 도와주지.",
+    desc: "공룡의날 인격들의 공격력 +20%, 방어력 +20% · 「조율」이 걸릴 때마다 성시윤이 그 전투에서 고유 능력을 한 번 더 씀",
+    effect: { tag: "공룡의날", atk: 0.20, def: 0.20, tuneUses: 1 }
+  },
 ];
 
 /* 뽑기 확률과 값 — v2.26.5 부터 «인격 배정과 똑같이» 갑니다 (사용자 지침 2026-11-06).
@@ -1145,7 +1190,9 @@ const GIFT_FUSES = [
   { result: "앙갚음 장부",
     parts: ["제3발톱식 너클", "제3발톱 의리사슬", "I사 특수부대 장비"], codex: 15 },
   { result: "초승달의 기억",
-    parts: ["스카우터", "명경지수", "달의 기억"], codex: 15 }
+    parts: ["스카우터", "명경지수", "달의 기억"], codex: 15 },
+  { result: "보라색 이름표", parts: ["공룡의날 무전기", "로포의 입간판", "푸른색 이름표"], codex: 15 },
+  { result: "붉은색 이름표", parts: ["공룡의날 무전기", "로포의 입간판", "튀김소보로"], codex: 15 },
 ];
 
 /* 보조 교육위원은 황금교본으로 뽑습니다(기프트는 v2.26.5 부터 원고료). 1성은 없습니다. */
