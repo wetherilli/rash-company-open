@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.7.2";
+const VERSION = "3.7.3";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -20642,7 +20642,11 @@ const PALETTES = [
     sw: ["#4a0e0b", "#170f0e", "#ffd83d", "#ffeae5"] },
   /* 설원 — 8장을 마치면 열립니다(사용자 지침 2026-11-20). 밝은 바탕 · 얼음 청색 강조, 「북극해」(어두운 남색)와 겹치지 않게 */
   { key: "snow",    name: "설원",           sub: "싸늘한 공기가 그리움을 불러오는 듯하다.", light: true, need: "ch8",
-    sw: ["#eaf0f5", "#fafcfe", "#1f6f9f", "#17222d"] }
+    sw: ["#eaf0f5", "#fafcfe", "#1f6f9f", "#17222d"] },
+  /* 축제의 날 — 2장을 마치면 열립니다(사용자 지침 2026-12-21). 짙은 녹색 바탕 · 분홍 강조.
+   * 기본 「먹과 붓」을 쓰던 사람은 2장을 마친 상태면 한 번 이 테마로 갈아 줍니다(paletteFestaOnce) */
+  { key: "festa",   name: "축제의 날",      sub: "초록 잔디 위로 분홍 풍선이 떠오른다.", need: "ch2",
+    sw: ["#0b1510", "#1a2d22", "#ff7eb6", "#eaf5ec"] }
 ];
 function paletteBy(key) { return PALETTES.find(p => p.key === key) || null; }
 function paletteOpen(p) {
@@ -20673,7 +20677,19 @@ function applyPalette(key) {
   else document.documentElement.removeAttribute("data-tone");
 }
 /* 유리창에 들어올 때마다 한 번 — 잠긴 테마가 걸려 있으면 기본으로 물립니다 */
+/* 「축제의 날」 한 번 갈아 주기(사용자 지침 2026-12-21) — 테마가 기본(「먹과 붓」 · 고른 적 없음)이고
+ * 2장을 마친 사람은 이 기기에서 한 번만 「축제의 날」로 바꿉니다. 2장을 나중에 마친 사람도 마친 뒤 유리창에서 한 번.
+ * 다시 「먹과 붓」으로 돌려 놓은 사람을 또 바꾸지 않도록 FESTA_ONCE_KEY 로 한 번만 봅니다. */
+const FESTA_ONCE_KEY = "rash_company_palette_festa_v1";
+function paletteFestaOnce() {
+  if (Store.get(FESTA_ONCE_KEY) || !(S && S.cleared && S.cleared.ch2)) return;
+  Store.set(FESTA_ONCE_KEY, "1");
+  if (paletteNow() !== "ink") return;
+  Store.set(PALETTE_KEY, "festa");
+  say("색 테마가 「축제의 날」로 바뀌었습니다　—　[설정] 의 «색 테마» 칸에서 다시 고를 수 있습니다.", "sys");
+}
 function paletteCheck() {
+  paletteFestaOnce();
   const p = paletteBy(paletteNow());
   if (p && !paletteOpen(p)) { Store.del(PALETTE_KEY); applyPalette("ink"); }
   else applyPalette(paletteNow());
@@ -21034,7 +21050,7 @@ function openSettings(back) {
     const slot = (key, name, sub, red) =>
       '<div class="slot" data-go="' + key + '"><div class="nm"' + (red ? ' style="color:var(--red)"' : '') + '>' + name + '</div>' +
       '<div class="sub">' + sub + '</div></div>';
-    /* 색 테마는 기본으로 접어 둡니다 — 열한 가지라 펴 두면 «다른 설정» 이 한참 아래로 밀립니다
+    /* 색 테마는 기본으로 접어 둡니다 — 열 가지가 넘어 펴 두면 «다른 설정» 이 한참 아래로 밀립니다
      * (사용자 지침 2026-10-17). 고르면 다시 그리므로 펼친 것은 SET_PAL_OPEN 에 들고, [닫기] 로 나가면 다시 접힙니다. */
     const cur = paletteBy(paletteNow()) || PALETTES[0];
     let h = '<h2>설 정</h2>' + aboutHTML() +

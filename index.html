@@ -2597,6 +2597,12 @@
   :root[data-tone="light"] button.mailon{ color:var(--gold); }
   :root[data-tone="light"] #log .good{ color:#3f7a2c; }
   :root[data-tone="light"] .csneed:not(.miss){ color:#3f7a2c; }
+  :root[data-palette="festa"]{   /* 축제의 날 — 짙은 녹색 바탕 · 분홍 강조(2장을 마치면, 사용자 지침 2026-12-21) */
+    --bg:#0b1510; --sheet:#0e1a13; --panel:#13221a; --panel-2:#1a2d22; --line:#26402f; --line-2:#355a42;
+    --text:#eaf5ec; --text-2:#d3e6d7; --text-3:#b0ccb6; --muted:#98b59f; --dim:#7d9a85; --off:#4d6655;
+    --gold:#ff7eb6; --gold-hi:#ffc6de; --gold-mid:#c95d8d; --gold-bg:#2e1a26; --gold-line:#55304a; --gold-line-2:#8a4170;
+    --red:#ff6b8a; --hi:#ffffff;
+  }
   :root[data-tone="light"] #log .crit{ color:#8a6000; }
   :root[data-tone="light"] #log .recall{ color:#6a5a9a; }
   :root[data-tone="light"] #log.recalling{ background:#ece8f4; }
@@ -2674,28 +2680,28 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.7.2"></script>
-<script src="data/vault.js?v=3.7.2"></script>
-<script src="data/characters.js?v=3.7.2"></script>
-<script src="data/skills.js?v=3.7.2"></script>
-<script src="data/allies.js?v=3.7.2"></script>
-<script src="data/gifts.js?v=3.7.2"></script>
-<script src="data/pickup.js?v=3.7.2"></script>
-  <script src="data/hard.js?v=3.7.2"></script>
-<script src="data/achievements.js?v=3.7.2"></script>
-<script src="data/mail.js?v=3.7.2"></script>
-<script src="data/notice.js?v=3.7.2"></script>
-<script src="data/patch.js?v=3.7.2"></script>
-<script src="data/event.js?v=3.7.2"></script>
-<script src="data/reward.js?v=3.7.2"></script>
-<script src="data/tutorial.js?v=3.7.2"></script>
-<script src="data/foes.js?v=3.7.2"></script>
-<script src="data/story.js?v=3.7.2"></script>
-<script src="data/mirrorpacks.js?v=3.7.2"></script>
-<script src="data/outline.js?v=3.7.2"></script>
-<script src="data/guides.js?v=3.7.2"></script>
-<script src="data/bgm.js?v=3.7.2"></script>
-<script src="engine.js?v=3.7.2"></script>
+<script src="data/access.js?v=3.7.3"></script>
+<script src="data/vault.js?v=3.7.3"></script>
+<script src="data/characters.js?v=3.7.3"></script>
+<script src="data/skills.js?v=3.7.3"></script>
+<script src="data/allies.js?v=3.7.3"></script>
+<script src="data/gifts.js?v=3.7.3"></script>
+<script src="data/pickup.js?v=3.7.3"></script>
+  <script src="data/hard.js?v=3.7.3"></script>
+<script src="data/achievements.js?v=3.7.3"></script>
+<script src="data/mail.js?v=3.7.3"></script>
+<script src="data/notice.js?v=3.7.3"></script>
+<script src="data/patch.js?v=3.7.3"></script>
+<script src="data/event.js?v=3.7.3"></script>
+<script src="data/reward.js?v=3.7.3"></script>
+<script src="data/tutorial.js?v=3.7.3"></script>
+<script src="data/foes.js?v=3.7.3"></script>
+<script src="data/story.js?v=3.7.3"></script>
+<script src="data/mirrorpacks.js?v=3.7.3"></script>
+<script src="data/outline.js?v=3.7.3"></script>
+<script src="data/guides.js?v=3.7.3"></script>
+<script src="data/bgm.js?v=3.7.3"></script>
+<script src="engine.js?v=3.7.3"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {
