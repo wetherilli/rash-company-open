@@ -2332,11 +2332,17 @@ const CHAPTERS = [
     ]
   },
   {
-    id: "ch7", no: "7장", title: "호감이 끝나는", lead: "cha_minjun", skip: true,
+    id: "ch7_1", no: "7-1", title: "돌아간 학교", part: "ch7", lead: "cha_minjun", skip: true,
     img: "assets/scene/신해수랜드 대치중.jpg",
     place: "P사",
-    glassNote: "기괴한 노래가 흘러나온다.",
-    summary: "여섯 번째 황금교본. 되돌아간 학교, 그리고 끝나지 않은 마음.",
+    /* 7장을 세 부분으로 나눴습니다(사용자 지침 2026-12-21 — 8장처럼 7-1 · 7-2 · 7-3).
+     *   7-1 학교 앞 → 1층 → 2층            · 7-2 보건실 → 교장실(신해수) → 3층
+     *   7-3 차민준 첫 전투 → 4층 설득전 → G안 → 결말
+     * 신해수에게 지면 보건실 편성 자리로 되감기므로 보건실부터 7-2 입니다(편성 자리와 그 전투가 한 부분에).
+     * 옛 보관함의 "ch7" 클리어 · 이어하기 자리는 engine.js 의 CHAPTER_SPLITS 가 옮깁니다. */
+    group: { no: "7장", title: "호감이 끝나는",
+      summary: "여섯 번째 황금교본. 되돌아간 학교, 그리고 끝나지 않은 마음.",
+      glassNote: "기괴한 노래가 흘러나온다." },
     require: ["cha_minjun"],
     scenes: [
 
@@ -2436,6 +2442,13 @@ const CHAPTERS = [
       /* 잡담 — 이경원·김하주(사용자 지침 2026-08-31, 원작에 없는 자리) */
       { t: "d", who: "lee_gyeongwon", text: "…이런 데, 익숙해지고 싶지 않은데." },
       { t: "d", who: "kim_haju", text: "집에 가고 싶다." },
+    ]
+  },
+  {
+    id: "ch7_2", no: "7-2", title: "교장실", part: "ch7", lead: "cha_minjun", skip: true,
+    img: "assets/scene/신해수랜드 보건실.jpg",
+    require: ["cha_minjun"],
+    scenes: [
       { t: "place", img: "assets/scene/신해수랜드 보건실.jpg", name: "보건실" },
       { t: "n", text: "보건실이 눈에 들어온다." },
       { t: "d", who: "kim_taeseong", text: "그럼 우리 보건실에서 쉬었다가 갈까요?" },
@@ -2558,6 +2571,15 @@ const CHAPTERS = [
       { t: "n", text: "차민준의 눈은 붉게 빛나고, 머리카락은 이글거렸으며," },
       { t: "n", text: "랜스의 끝은 날카롭게 벼려져있었다." },
 
+    ]
+  },
+  {
+    id: "ch7_3", no: "7-3", title: "자연과학의 층", part: "ch7", lead: "cha_minjun", skip: true,
+    img: "assets/scene/신해수랜드 3층.jpg",
+    /* 장 require 를 두지 않습니다 — 첫 장면에서 차민준을 편성에서 빼므로(banParty), 들어올 때
+     * 차민준을 세우라고 하면 바로 다시 빼는 꼴이 됩니다. 4층에서 unban 과 함께 require 가 다시 섭니다. */
+    scenes: [
+      { t: "place", img: "assets/scene/신해수랜드 3층.jpg", name: "신해수남고 3층" },
       /* ── 차민준 · 첫 번째 전투(각본, 못 이김) ──────────────────
        * 사용자 지침(2026-09-01) — 차민준이 이 전투 직전에 적으로 돌아서므로
        * 편성할 수 없습니다. engine.js 의 banParty (t:"party" 의 ban 필드)로

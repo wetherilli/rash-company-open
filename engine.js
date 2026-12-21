@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.7.0";
+const VERSION = "3.7.1";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -1354,7 +1354,7 @@ function newState() {
   for (const who in SINNERS)                     // 1성은 전원 기본 보유
     SINNERS[who].ids.forEach(id => { if (id.star === 1) owned[idKey(who, id)] = true; });
 
-  const v = loadVault();
+  const v = splitFixVault(loadVault());   // 나중에 쪼갠 장(7장)의 옛 기록을 부분으로(chapterSplits)
   /* 모르는 열쇠도 버리지 않고 담아 둡니다.
    * 이름이 바뀌었는데 was 를 아직 안 적어 둔 경우, 나중에 적으면 그때 되살아납니다.
    * 못 알아보는 열쇠는 아무 데도 안 걸리므로 그대로 있어도 해롭지 않습니다. */
@@ -14699,7 +14699,16 @@ function openExchangePick(who, back) {
 /* =====================================================================
  *  저장 / 시작
  * ===================================================================== */
-function readSave() { return Store.get(SAVE_KEY); }
+function readSave() {
+  const raw = Store.get(SAVE_KEY);
+  if (!raw) return raw;
+  /* 옛 기록의 자리를 지금 차례로 옮겨 다시 적어 둡니다(splitFixSpot) — 읽는 쪽이 여럿이라 여기 한 곳에서 */
+  try {
+    const spot = JSON.parse(raw);
+    if (splitFixSpot(spot)) { const fixed = JSON.stringify(spot); Store.set(SAVE_KEY, fixed); return fixed; }
+  } catch (e) {}
+  return raw;
+}
 /* 「이어하기」가 무엇을 이어 읽는지 — 장이면 그 장 번호·제목과 몇 번째
  * 장면인지, 거울 던전·거울굴절철도면 그 갈래 이름을 적습니다. 저장이
  * 없거나 읽지 못하면 null(운전석이 이 자리엔 카드를 세우지 않습니다).
@@ -14751,6 +14760,7 @@ function save(silent) {
     /* «자리» 만 적습니다. 모은 것은 보관함이 임자입니다 (load 의 주석 참고) */
     const c = {};
     SAVE_KEEPS.forEach(k => { if (S[k] !== undefined) c[k] = S[k]; });
+    if (!S.mirror && CHAPTERS[S.ch]) c.chId = CHAPTERS[S.ch].id;   // 차례가 밀려도 자리를 찾게(splitFixSpot)
     /* 예전에는 글로 폈다가 풀고 다시 폈습니다(stringify → parse → stringify) — 결과가 같은 글이라
      * 한 번만 폅니다. 편성 창을 여닫는 것처럼 자리가 그대로면 쓰기도 건너뜁니다. */
     const raw = JSON.stringify(c);
@@ -14840,6 +14850,13 @@ function load() {
     for (const w in (S.equip || {}))
       if (S.equip[w] && !S.owned[S.equip[w]]) S.equip[w] = firstOwned(w, S.owned);
     S.battle = null; S.waiting = false;
+    /* 묶음의 뒤 부분을 읽던 기록이면 앞 부분은 이미 지난 것입니다 — 옛 7장 기록을 부분으로 옮기면
+     * 앞 부분의 클리어 표시가 없어, 7-3 을 마쳐도 7-2 가 잠긴 채 남습니다(splitFixSpot) */
+    const curC = CHAPTERS[S.ch];
+    if (curC && curC.part) {
+      if (!S.cleared) S.cleared = {};
+      groupParts(curC.part).forEach(i => { if (i < S.ch) S.cleared[CHAPTERS[i].id] = true; });
+    }
     SCENES = buildScenes(CHAPTERS[S.ch]);   // 기록은 본편만 남는다
     preloadScenes(SCENES, S.sc);            // 읽던 자리부터 남은 그림을 미리 받아 둡니다
     clearLog();
@@ -14896,6 +14913,93 @@ function isSide(c) { return !!(c && c.side); }
  *  묶음의 이름·그림·소개는 첫 부분에 group 으로 적습니다.
  *      group: { no: "8장", title: "이야기 제목", img, banner, summary, pitch, glassNote }   (title 에 주인공 이름을 적지 않습니다)
  *  안 적은 칸은 첫 부분의 것을 빌립니다. */
+/* ── 나중에 쪼갠 장의 옛 기록 옮기기 (사용자 지침 2026-12-21 — 7장을 7-1 · 7-2 · 7-3 으로) ──
+ *  처음부터 부분으로 나온 8장과 달리, 7장은 한 장(id "ch7")으로 나갔다가 나중에 쪼갰습니다.
+ *  옛 기록에는 그 한 장으로 적힌 것들이 남아 있어 그대로 두면 어긋납니다 —
+ *
+ *    · 보관함 S.cleared.ch7 만 있고 ch7_3 이 없다 → 7.5장 · 8-1 이 «앞 본편» 으로 ch7_3 을 봐 잠김
+ *    · 이어하기 자리 { ch: 차례 번호, sc } → 7장 뒤의 장은 차례가 부분 수만큼 밀림
+ *    · storySave.chId "ch7" · storyGain 의 "once:ch7:…:장면 번호" → 부분 id 와 부분 안의 번호로
+ *
+ *  그래서 쪼갠 장마다 한 줄 적어 둡니다. old = 옛 장 id(이제 묶음 id), parts = 부분 id 차례,
+ *  added = 쪼개며 부분 머리에 새로 넣은 장면 수(옛 장면 번호를 옮길 때 그만큼 건너뜁니다).
+ *  새 장을 처음부터 부분으로 만들 때는 여기에 적지 않습니다.
+ *  CHAPTERS 를 읽으므로 상수가 아니라 함수로 둡니다(newState 가 이 줄보다 먼저 돌 수 있습니다). */
+function chapterSplits() {
+  return [
+    { old: "ch7", parts: ["ch7_1", "ch7_2", "ch7_3"], added: { ch7_3: 1 } }   // 7-3 머리의 3층 장소 한 줄
+  ];
+}
+/* 옛 장의 장면 번호 → { id: 부분 id, sc: 부분 안의 번호 } */
+function splitLocate(sp, sc) {
+  sc = +sc || 0;
+  let off = 0;
+  for (let k = 0; k < sp.parts.length; k++) {
+    const id = sp.parts[k];
+    const c = CHAPTERS.find(x => x.id === id);
+    if (!c) return null;
+    const add = (sp.added && sp.added[id]) || 0;
+    const n = buildScenes(c).length - add;
+    if (sc < off + n || k === sp.parts.length - 1)
+      return { id, sc: sc - off <= 0 ? 0 : sc - off + add };   // 부분 첫 자리면 새로 넣은 머리 장면부터
+    off += n;
+  }
+  return null;
+}
+/* 보관함(loadVault 가 편 것)을 고칩니다 — newState 가 읽기 전에 */
+function splitFixVault(v) {
+  if (!v || typeof CHAPTERS === "undefined") return v;
+  chapterSplits().forEach(sp => {
+    ["cleared", "clearedHard"].forEach(f => {
+      if (v[f] && v[f][sp.old]) sp.parts.forEach(id => { v[f][id] = true; });
+    });
+    if (v.storySave && v.storySave.chId === sp.old) {
+      const at = splitLocate(sp, v.storySave.sc);
+      if (at) { v.storySave.chId = at.id; v.storySave.sc = at.sc; } else v.storySave = null;
+    }
+    const g = v.storyGain;
+    if (g) Object.keys(g).forEach(key => {
+      const m = key.match(/^once:([^:]+)((?::hard)?):([^:]+):(\d+)$/);
+      if (!m || m[1] !== sp.old) return;
+      const at = splitLocate(sp, +m[4]);
+      if (at) g["once:" + at.id + m[2] + ":" + m[3] + ":" + at.sc] = true;
+    });
+  });
+  return v;
+}
+/* 이어하기 기록 — 차례 번호(ch)만 적힌 옛 기록이면 지금 차례로 옮기고 chId 를 붙입니다.
+ * chId 가 있으면 그것으로 차례를 다시 찾습니다(앞으로 장이 끼어들어도 자리가 안 밀리게). */
+function splitFixSpot(spot) {
+  if (!spot || spot.mirror || typeof spot.ch !== "number") return false;
+  if (spot.chId) {
+    const i = CHAPTERS.findIndex(c => c.id === spot.chId);
+    if (i >= 0 && i !== spot.ch) { spot.ch = i; return true; }
+    if (i >= 0) return false;
+    const sp = chapterSplits().find(x => x.old === spot.chId);
+    if (!sp) return false;
+    const at = splitLocate(sp, spot.sc);
+    if (!at) return false;
+    spot.ch = CHAPTERS.findIndex(c => c.id === at.id); spot.sc = at.sc; spot.chId = at.id;
+    return true;
+  }
+  /* 옛 차례: 쪼갠 장의 부분들을 한 칸으로 셉니다 */
+  const sps = chapterSplits();
+  let k = 0;
+  for (let j = 0; j < CHAPTERS.length; j++) {
+    const c = CHAPTERS[j];
+    if (sps.some(x => x.parts.indexOf(c.id) > 0)) continue;
+    if (k++ !== spot.ch) continue;
+    const sp = sps.find(x => x.parts[0] === c.id);
+    if (sp) {
+      const at = splitLocate(sp, spot.sc);
+      if (!at) return false;
+      spot.ch = CHAPTERS.findIndex(x => x.id === at.id); spot.sc = at.sc; spot.chId = at.id;
+    } else { spot.ch = j; spot.chId = c.id; }
+    return true;
+  }
+  return false;
+}
+
 function partOf(c) { return (c && c.part) || null; }
 function groupParts(gid) {
   const out = [];
@@ -24195,16 +24299,18 @@ function deepOpen() {
  *  data/mirrorpacks.js 의 DEEP_MIX_LINES 에서 고릅니다. 알림 줄(…Warn · takeHit)도 안 빌려
  *  엔진의 기본 알림이 섭니다. 아래 lines 가 그 칸들입니다(fields 에서 빠지고 여기서 채웁니다). */
 const DEEP_MIX_KINDS = [
+  /* aoeMult · aoeMultStep — 쓸 때마다 세지는 광역(황저)도 함께 빌립니다(사용자 지침 2026-12-21) */
   { key: "aoe",      name: "광역",       on: "aoeEvery",
-    fields: ["aoeEvery", "aoeFrom"] },
+    fields: ["aoeEvery", "aoeFrom", "aoeMult", "aoeMultStep"] },
   { key: "heal",     name: "회복",       on: "healEvery",
     fields: ["healEvery", "healFrom", "healAtk"] },
   { key: "counter",  name: "되받아치기", on: "counterEvery",
     fields: ["counterEvery", "counterFrom", "counterMult"] },
   { key: "evade",    name: "회피",       on: "evadeEvery",
     fields: ["evadeEvery", "evadeFrom"] },
+  /* firstBind — 선공이 맞으면 교육위원을 묶음(뒤틀린 바이퍼, 사용자 지침 2026-12-21) */
   { key: "first",    name: "선공",       on: "firstEvery",
-    fields: ["firstEvery", "firstFrom", "firstHeavy"] },
+    fields: ["firstEvery", "firstFrom", "firstHeavy", "firstBind"] },
   { key: "firstAoe", name: "선공 광역",  on: "firstAoeEvery",
     fields: ["firstAoeEvery", "firstAoeFrom"] },
   { key: "take",     name: "데려가기",   on: "takeEvery",
@@ -24217,8 +24323,16 @@ const DEEP_MIX_KINDS = [
    * (제가 광역 대사를 이미 가졌으면 제 것을 그대로 둡니다 — deepMixApply) */
   { key: "rage",     name: "격분",       on: "rageAt",
     fields: ["rageAt", "rageHeavyEvery", "rageAoeEvery", "rageAtkPct"],
-    alsoLine: "aoe" }
+    alsoLine: "aoe" },
+  /* 페이즈 — 체력이 그 비율 아래로 내려가면 결이 바뀝니다(황저의 30% · 8장 이창수 · 그리워하는 유아인 50%,
+   * 사용자 지침 2026-12-21). 빌려 준 쪽의 페이즈에서 «기믹 칸(FOE_CYCLE_KEYS)과 at» 만 옮기고 글 · 그림은 버립니다.
+   * checkPhase 는 페이즈에 들면 제 주기를 모두 걷고 페이즈 것으로 갈아 끼우므로, 빌려 입은 쪽이 그때까지
+   * 가진 주기(제 것 · 다른 빌린 것)를 바탕에 깔고 그 위에 페이즈 것을 덮습니다 — deepMixApply 의 끝. */
+  { key: "phase",    name: "페이즈",     on: "phases", fields: [] }
 ];
+/* 빌려 주는 쪽의 모습 — 거울에서만 더 얹는 결(mirrorAdd)까지 봅니다. 황저 · 뒤틀린 바이퍼의 고유 패턴은
+ * mirrorAdd 에만 있어, 바탕(FOES)만 보던 때에는 한 번도 빌려 주지 못했습니다(사용자 지침 2026-12-21). */
+function deepMixView(d) { return Object.assign({}, FOES[d], (FOES[d] || {}).mirrorAdd); }
 function deepMixDonors(floor) {
   const out = [];
   /* 영원(6층~)은 빌려 입는 수가 늘어나므로 철도 밖의 모든 팩에서 빌립니다 */
@@ -24235,11 +24349,12 @@ function deepMixPick(src, n, donorList) {
   /* 거울에서만 더 얹는 결(mirrorAdd)도 제 것으로 칩니다 — 황저의 광역 · 회피를 빌린 것이 덮지 않게 */
   const f = Object.assign({}, FOES[src], (FOES[src] || {}).mirrorAdd);
   const donors = donorList.filter(d => d !== src);
-  const kinds = DEEP_MIX_KINDS.filter(k => !f[k.on] && donors.some(d => FOES[d][k.on]));
+  const has = (d, k) => { const v = deepMixView(d)[k.on]; return Array.isArray(v) ? v.length > 0 : !!v; };
+  const kinds = DEEP_MIX_KINDS.filter(k => !f[k.on] && donors.some(d => has(d, k)));
   const out = [];
   while (out.length < n && kinds.length) {
     const k = kinds.splice(rnd(kinds.length), 1)[0];
-    const can = donors.filter(d => FOES[d][k.on]);
+    const can = donors.filter(d => has(d, k));
     out.push([k.key, can[rnd(can.length)]]);
   }
   return out;
@@ -24280,9 +24395,11 @@ function deepMixLines(src) {
 function deepMixApply(id, list) {
   const f = FOES[id];
   if (!f || !list || !list.length) return;
+  let phaseFrom = null;
   list.forEach(([k, d]) => {
-    const kind = deepMixKind(k), src = FOES[d];
+    const kind = deepMixKind(k), src = FOES[d] && deepMixView(d);
     if (!kind || !src) return;
+    if (kind.key === "phase") { phaseFrom = src; return; }   // 다른 것을 다 입은 뒤에(아래)
     kind.fields.forEach(x => { if (src[x] != null) f[x] = src[x]; });
     /* 대사 — 빌려 준 쪽 것이 아니라 제 말투의 기본 대사(DEEP_MIX_LINES). 제 것이 있으면 둡니다. */
     const lines = deepMixLines(f.src || id);
@@ -24294,6 +24411,19 @@ function deepMixApply(id, list) {
   /* 기믹은 전부 «보스일 때만» 섭니다(beginTurn 의 b.boss). 잡졸이 빌려 입으면 보스 판정을 주되
    * 강타는 막습니다 — 빌린 짓만 하고, 3턴 강타까지 얹지는 않습니다. */
   if (!f.boss) { f.boss = true; f.noHeavy = true; }
+  /* 페이즈 — 지금 가진 주기를 바탕에 깔고 빌린 페이즈의 기믹 칸을 덮습니다(DEEP_MIX_KINDS 의 phase).
+   * 페이즈에 들 때 한마디는 제 말투의 기본 대사, 알림 줄은 엔진 기본(«결이 바뀌었다»). */
+  if (phaseFrom && phaseFrom.phases && phaseFrom.phases.length) {
+    const own = {};
+    FOE_CYCLE_KEYS.forEach(x => { if (f[x] != null) own[x] = f[x]; });
+    const pl = deepMixLines(f.src || id).phase;
+    f.phases = phaseFrom.phases.map(ph => {
+      const out = Object.assign({ at: ph.at }, own);
+      FOE_CYCLE_KEYS.forEach(x => { if (ph[x] != null) out[x] = ph[x]; });
+      if (pl && pl.length) out.line = pl[rnd(pl.length)];
+      return out;
+    });
+  }
   f.deepMix = list.map(x => x.slice());
   /* 설명 줄에 빌린 버릇 · 빌려 준 적 이름을 적지 않습니다(사용자 지침 2026-12-07 — 아직 못 만난 이름이 드러나서) */
 }
