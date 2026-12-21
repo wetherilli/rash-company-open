@@ -2332,7 +2332,7 @@ const CHAPTERS = [
     ]
   },
   {
-    id: "ch7_1", no: "7-1", title: "돌아간 학교", part: "ch7", lead: "cha_minjun", skip: true,
+    id: "ch7_1", no: "7-1", title: "대치", part: "ch7", lead: "cha_minjun", skip: true,
     img: "assets/scene/신해수랜드 대치중.jpg",
     place: "P사",
     /* 7장을 세 부분으로 나눴습니다(사용자 지침 2026-12-21 — 8장처럼 7-1 · 7-2 · 7-3).
@@ -2445,7 +2445,7 @@ const CHAPTERS = [
     ]
   },
   {
-    id: "ch7_2", no: "7-2", title: "교장실", part: "ch7", lead: "cha_minjun", skip: true,
+    id: "ch7_2", no: "7-2", title: "심부", part: "ch7", lead: "cha_minjun", skip: true,
     img: "assets/scene/신해수랜드 보건실.jpg",
     require: ["cha_minjun"],
     scenes: [
@@ -2574,7 +2574,7 @@ const CHAPTERS = [
     ]
   },
   {
-    id: "ch7_3", no: "7-3", title: "자연과학의 층", part: "ch7", lead: "cha_minjun", skip: true,
+    id: "ch7_3", no: "7-3", title: "축제", part: "ch7", lead: "cha_minjun", skip: true,
     img: "assets/scene/신해수랜드 3층.jpg",
     /* 장 require 를 두지 않습니다 — 첫 장면에서 차민준을 편성에서 빼므로(banParty), 들어올 때
      * 차민준을 세우라고 하면 바로 다시 빼는 꼴이 됩니다. 4층에서 unban 과 함께 require 가 다시 섭니다. */
