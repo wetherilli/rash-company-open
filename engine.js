@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.7.3";
+const VERSION = "3.7.4";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -4533,7 +4533,7 @@ function clearArcForChanged(before) {
  * 죽든(단일 표적·광역·강타 다 setHp를 거칩니다) 한 곳에서 잡힙니다. */
 /* ── 2장 복각 「공룡의 날」 고유 효과 (사용자 원고 2026-12-18) ─────────────────────
  *  인격 줄에 적는 칸 —
- *    tune:  { tag, lines:[…] }          「조율」(성시윤 「공룡의날 실장」) — 방어나 고유 능력을 쓴 차례에,
+ *    tune:  { tag, lines:[…] }          「조율」(성시윤 「공룡의날 실장」) — 고유 능력을 쓴 차례에(방어로는 안 걸림, 사용자 지침 2026-12-21),
  *                                        이름에 tag 가 든 다른 아군 하나를 무작위로 골라 이 전투 동안 3성으로 끌어올립니다.
  *                                        이미 3성이면 그 차례 그 사람이 받는 피해를 모두 막습니다(_immune 1).
  *    champ: { with, lines:[…] }         「우승」(이한범) — 제목이 with 인 인격(「공룡의날 실장」)이 편성에 있으면 전투를 3성으로 시작.
@@ -4606,17 +4606,42 @@ function starLiftStart() {
   });
 }
 const pickLine = a => (a && a.length) ? a[Math.floor(Math.random() * a.length)] : null;
+/* 「조율」 대상 고르기 — 고유 능력(갑주)을 «누른 순간» 정합니다(사용자 지침 2026-12-21). 방어로는 걸리지 않습니다.
+ * 그때부터 대상 카드에 강화 연출(tune.cardFx)이 터지고 «조율» 꼬리표가 섭니다(renderParty).
+ * 실제 효과는 예전처럼 resolveTurn 머리의 tuneTrigger 가 이 대상에게 겁니다. 명령은 되돌릴 수 없어 한 번 정하면 그대로입니다. */
+function tunePick(b, w) {
+  const id = personaOf(w);
+  if (!b || !id || !id.tune || !alive(w)) return null;
+  const pool0 = S.party.filter(x => x && x !== w && alive(x) && memberTitle(x).indexOf(id.tune.tag) >= 0);
+  if (!pool0.length) return null;
+  /* 노려진 사람을 먼저 — 이번 차례 적이 노리는 사람(b.aim)이 대상 안에 있으면 그 사람으로(사용자 지침 2026-12-21).
+   * 광역 · 여파 있는 버티기 깨기처럼 전원이 노려진 차례는 가를 것이 없어 예전처럼 무작위입니다. */
+  const aimedPool = pool0.filter(x => x === b.aim);
+  const pool = aimedPool.length ? aimedPool : pool0;
+  const t = pool[Math.floor(Math.random() * pool.length)];
+  b.mods[w + "_tunePick"] = t;
+  render();
+  if (id.tune.cardFx) pxCard(t, id.tune.cardFx);     // 대상 카드에 강화 연출(공룡풍선)
+  return t;
+}
+/* 이번 차례 「조율」 대상으로 정해진 사람인가 — 카드 꼬리표 */
+function tunePicked(who) {
+  const b = S.battle;
+  return !!(b && b.mods && (S.party || []).some(w => w && b.mods[w + "_tunePick"] === who));
+}
 /* 「조율」 — resolveTurn 머리에서 한 번 */
 function tuneTrigger(b) {
   (S.party || []).forEach(w => {
     const id = personaOf(w);
     if (!id || !id.tune || !alive(w)) return;
-    const c = b.cmds[w];
-    if (c !== "guard" && !b.mods[w + "_usedSkill"]) return;   // 방어, 또는 이번 차례 고유 능력(useUniqueSkill 이 적음)
-    const pool = S.party.filter(x => x && x !== w && alive(x) && memberTitle(x).indexOf(id.tune.tag) >= 0);
-    if (!pool.length) return;
-    const t = pool[Math.floor(Math.random() * pool.length)];
-    { const ln = pickLine(id.tune.lines); if (ln) battleSay(w, ln); }
+    if (!b.mods[w + "_usedSkill"]) return;   // 이번 차례 고유 능력을 썼을 때만(useUniqueSkill 이 적음) — 방어로는 안 걸립니다(사용자 지침 2026-12-21)
+    /* 누를 때 정해 둔 대상(tunePick). 그 사이 쓰러졌거나 정해 둔 것이 없으면 지금 다시 고릅니다 */
+    let t = b.mods[w + "_tunePick"];
+    const fresh = !(t && alive(t));
+    if (fresh) t = tunePick(b, w);
+    if (!t) return;
+    /* 대사를 읽을 틈 — 흑수 연계처럼(선창 · 대답 사이 RULE.dialogueGapMs 둘). resolveTurn 이 이 틈을 기다렸다가 치기 시작합니다 */
+    { const ln = pickLine(id.tune.lines); if (ln) { battleSay(w, ln); battleHold(b, RULE.dialogueGapMs * 2); } }
     if (starOf(t) < 3 && !starLiftOn(t)) {
       starLiftApply(t, () => { b.persist[t + "_star3"] = true; });
       say("「조율」 — " + withJosa(memberName(t), "이") + " 이 전투 동안 3성으로 올라선다.", "good");
@@ -4625,7 +4650,6 @@ function tuneTrigger(b) {
       b.mods[t + "_tuned"] = true;
       say("「조율」 — " + withJosa(memberName(t), "은") + " 이번 차례 받는 피해를 모두 막는다.", "good");
     }
-    if (id.tune.cardFx) pxCard(t, id.tune.cardFx);     // 대상 카드에 강화 연출(공룡풍선)
     /* 기프트 effect.tuneBoost — 조율이 걸릴 때마다 대상의 능력치 +n(겹침, 이 전투 동안) */
     let tb = 0;
     equippedGifts().forEach(g => { if (g.effect && g.effect.tuneBoost) tb += g.effect.tuneBoost; });
@@ -4636,8 +4660,10 @@ function tuneTrigger(b) {
     const tid = personaOf(t);
     if (tid && tid.champ) {
       b.mods[t + "_double"] = true;
-      const ln = pickLine(tid.champ.lines); if (ln) battleSay(t, ln);
-      if (b.cmds[t] === "attack") say("「우승」 — " + withJosa(memberName(t), "이") + " 이번 차례 한 번 더 친다.", "good");
+      /* 호응 대사는 조율의 대상이 됐을 때가 아니라 «연계기(추가타)를 쓸 때» 만 합니다(사용자 지침 2026-12-21) —
+       * 아군이 치는 차례(swing)의 겹살 자리에서 대사 → 읽을 틈(RULE.dialogueGapMs) → 추가타.
+       * 공격하지 않는 차례에는 추가타가 없으니 대사도 없습니다. */
+      if (b.cmds[t] === "attack") b.mods[t + "_champSay"] = true;
     }
     let n = 0;
     equippedGifts().forEach(g => { if (g.effect && g.effect.tuneUses) n += g.effect.tuneUses; });
@@ -4676,6 +4702,8 @@ function gazeOnDown(who) {
     S.arc.gaze = S.arc.gaze || {};
     S.arc.gaze[w] = (S.arc.gaze[w] || 0) + (id.gaze.atk || 0);
     const ln = pickLine(id.gaze.lines), sum = S.arc.gaze[w];
+    /* 대사를 읽을 틈 — 지금(쓰러진 그 자리에서) 걸어 두어야 바로 뒤에 잡히는 다음 걸음(holdMs)이 기다립니다(사용자 지침 2026-12-21) */
+    if (ln && S.battle) battleHold(S.battle, RULE.dialogueGapMs * 2);
     setTimeout(() => {
       if (ln) battleSay(w, ln);
       say("「관조」 — " + memberName(w) + "의 공격력 +" + id.gaze.atk + "　(이번 갈래 +" + sum + ")", "gain");
@@ -5005,7 +5033,7 @@ function abilityLinesOf(src) {
   }
   /* 2장 복각 「공룡의 날」 고유 효과(tuneTrigger 머리말) */
   if (src.tune)
-    out.push("고유 효과 <b>「조율」</b> — 방어나 고유 능력을 쓴 차례에, 다른 「" + src.tune.tag + "」 인격 하나를 무작위로 골라" +
+    out.push("고유 효과 <b>「조율」</b> — 고유 능력을 쓴 차례에, 다른 「" + src.tune.tag + "」 인격 하나를 골라(노려진 사람이 있으면 그 사람)" +
              "\n이 전투 동안 3성으로 끌어올립니다(능력치 상승). 이미 3성이면 그 차례 그 사람이 받는 피해를 모두 막습니다.");
   if (src.champ)
     out.push("고유 효과 <b>「우승」</b> — 「" + src.champ.with + "」이 편성에 있으면 전투를 3성으로 시작합니다." +
@@ -5014,7 +5042,8 @@ function abilityLinesOf(src) {
     out.push("고유 효과 <b>「빵」</b> — 체력이 절반 이하가 되면 한 번, 체력을 모두 되찾습니다(전투당).");
   if (src.gaze)
     out.push("고유 효과 <b>「관조」</b> — 「" + src.gaze.tag + "」 인격이 쓰러질 때마다 이번 갈래에서 공격력 +" + src.gaze.atk + "." +
-             "\n자신이 쓰러지면 얻은 공격력을 잃습니다.");
+             "\n자신이 쓰러지면 얻은 공격력을 잃습니다." +
+             "\n고유 능력 「도발」이 「관조」로 바뀝니다 — 노려지는 대상을 자신이 아닌 다른 아군(「" + src.gaze.tag + "」 동료 먼저)으로 바꾸고, 그 아군이 이번 차례 받는 피해가 " + GAZE_SKILL_MULT + "배가 됩니다.");
   /* 연계 반격(LINK_GUARDS — 제3발톱 「장부」) · 일제 사격(LINK_VOLLEYS — 북부 총기 협회 「일제사격」) —
    * 표가 tag(제목)로 가르므로 그 말이 든 인격 · 지원 작성위원의 고유 효과로 소개합니다(사용자 지침 2026-12-09) */
   const ttl = String(src.title || "");
@@ -7073,6 +7102,8 @@ function renderParty() {
       /* 고른 명령(공격 · 방어)은 글자로 달지 않습니다 — 카드에 칼 · 방패 연출(.pxmark)이 걸려 그것으로 보입니다(사용자 지침 2026-11-13) */
       if (b && b.mods) {
         if (b.mods[who + "_guard"]) mark += ' <span class="corrtag">' + two("교정", "교") + '</span>';
+        if (tunePicked(who)) mark += ' <span class="corrtag">' + two("조율", "조") + '</span>';
+        if (b.mods[who + "_gazeMark"]) mark += ' <span class="aimtag">' + two("관조 ×" + b.mods[who + "_gazeMark"], "×" + b.mods[who + "_gazeMark"]) + '</span>';   // 「관조」로 돌려진 사람   // 이번 차례 「조율」 대상(tunePick)
         if (b.mods[who + "_push"])  mark += ' <span class="pushtag">' + two("독촉", "독") + '</span>';
         /* 「기세」(varyMult) — 위 effStats(who) 가 이미 이 턴 몫을 굴려 두었습니다 */
         const vm = b.mods[who + "_vary"];
@@ -7111,7 +7142,8 @@ function renderParty() {
     const idHTML = ally
       ? (ally.cardTitle || ally.title) + (ally.idText ? ' 「' + ally.idText + '」' : "")
       : '<span class="star">' +
-          (sup ? stars(sup.star) : (id ? stars(id.star) : "")) + '</span> ' +
+          /* 「조율」 · 「우승」 · 「룡MBTI 주민증」으로 이 전투 동안 3성인 사람은 ★★★ 로(사용자 지침 2026-12-21, starLiftOn) */
+          (sup ? stars(sup.star) : (id ? stars(starLiftOn(who) ? 3 : id.star) : "")) + '</span> ' +
         (sup ? sup.title : (id ? id.title : "인격 없음"));
     /* 작성위원 아이콘 — 지원은 성급 십자, 조력자는 같은 사람의 교육위원 명찰 */
     const allyIc = ally ? allyIconName(ally) : null;
@@ -10003,11 +10035,33 @@ const COUNTER_LINES = {
   base:   ["고작 그정도로 까분거야?", "되갚아줄게."],
   artist: ["황홀경이군.", "피로 물들었군."]           // 「살수 아티스트」를 끼고 있을 때
 };
-function useUniqueSkill(who) {
+/* ── 송하민 「공룡의날 시네마」 — 고유 능력 「도발」이 「관조」로 (사용자 지침 2026-12-21) ──────────
+ *  관조 고유 효과(gaze)를 지닌 인격을 끼면, 도발 손잡이가 「관조」로 바뀝니다. 누르면 다른 아군 하나가 저절로 골라지고
+ *  — 「공룡의날」(gaze.tag) 동료가 먼저, 없으면 남은 아군 가운데서(사용자 지침 2026-12-21) — 적이 노리는 대상을 그 사람으로
+ *  돌립니다. 그 사람은 이번 차례 받는 피해가 GAZE_SKILL_MULT 배.
+ *  쓸 수 있는 횟수 · 광역 차례에 못 쓰는 것은 도발과 같습니다(skillAvailable). 송하민 자신은 그 차례 공격하지 않습니다. */
+const GAZE_SKILL_MULT = 3;
+function gazeSkillOn(who) { const id = personaOf(who); return who === "song_hamin" && !!(id && id.gaze); }
+/* 손잡이 · 설명 줄에 쓰는 이름과 설명 — 관조로 바뀐 도발이면 그쪽 */
+function skillShown(who, skill) {
+  if (gazeSkillOn(who)) return { name: "관조",
+    desc: () => "노려지는 대상을 다른 아군으로(공룡의날 동료 먼저) — 그 아군이 이번 차례 받는 피해 " + GAZE_SKILL_MULT + "배 · 같은 적에게 한 번" };
+  return { name: skill.name, desc: skill.desc };
+}
+function useUniqueSkill(who, gazeTo) {
   const b = S.battle;
   const avail = skillAvailable(who);
   if (!avail) return askNext();
   const { skill, v } = avail;
+  /* 「관조」 — 누구에게 돌릴지 저절로 고릅니다: 공룡의날(gaze.tag) 동료 먼저, 없으면 남은 아군 */
+  if (gazeSkillOn(who) && !gazeTo) {
+    const others = S.party.filter(x => x && x !== who && alive(x));
+    if (!others.length) return askNext();
+    const tag = personaOf(who).gaze.tag;
+    const dino = others.filter(x => memberTitle(x).indexOf(tag) >= 0);
+    const pool = dino.length ? dino : others;
+    gazeTo = pool[rnd(pool.length)];
+  }
   b.skillUsed[who] = (b.skillUsed[who] || 0) + 1;
 
   /* ── 고유 능력을 «쓰는» 그 순간에 걸리는 것들 (1장 복각 2026-11-14) ──
@@ -10035,6 +10089,11 @@ function useUniqueSkill(who) {
       break;
     case "song_hamin":                     // 도발 — 표적을 자신으로, 받는 피해 v% 감소
       b.cmds[who] = "taunt";
+      if (gazeTo) {                        // 「관조」(시네마) — 표적을 고른 아군으로, 그 사람이 받는 피해 ×GAZE_SKILL_MULT
+        b.mods[gazeTo + "_gazeMark"] = GAZE_SKILL_MULT;
+        b.aim = gazeTo;
+        break;
+      }
       b.mods[who + "_taunt"] = v;
       b.aim = who;
       break;
@@ -10059,7 +10118,10 @@ function useUniqueSkill(who) {
       break;
   }
   b.mods[who + "_usedSkill"] = true;          // 이번 차례 고유 능력을 썼다(「조율」 tuneTrigger 가 봄)
-  say(withJosa(memberName(who), "이") + " 「" + skill.name + "」을 쓴다.", "good");
+  tunePick(b, who);                           // 「조율」 — 갑주를 누른 순간 대상을 정해 카드에 보입니다
+  { const nm = skillShown(who, skill).name;
+    say(withJosa(memberName(who), "이") + " 「" + nm + "」" + josa(nm, "을") + " 쓴다." +
+        (gazeTo ? "　" + withJosa(memberName(gazeTo), "이") + " 노려진다 — 이번 차례 받는 피해 " + GAZE_SKILL_MULT + "배." : ""), "good"); }
   if (paintOf(who)) applyPaint(who, false);   // 「칠하기」 — 고유 능력에 함께 걸립니다(브러쉬는 고유 능력 몫 skillAtk 만)
   /* 기프트 skillAtk(「깨끗한 비늘 브러쉬」) — 쓸 때마다 이 전투가 끝날 때까지 공격력 +n, 겹칩니다.
    * b.persist 는 턴이 넘어가도 남고 새 전투마다 비므로 «그 전투에서» 가 저절로 됩니다(effStats 가 읽음). */
@@ -10091,7 +10153,8 @@ function renderUniqueSkillInfo(who) {
   if (!S.battle || !skill || level < 1) { box.innerHTML = paint; return; }
   const v = skillTierValue(skill, level);
   /* 능력 이름 앞에 그 작성위원 아이콘(사용자 지침 2026-11-13) — 누구의 능력인지 한눈에 */
-  box.innerHTML = '<span class="uskill">' + iconMini(memberIconName(who)) + '<b>' + skill.name + '</b> ' + skill.desc(v, level) + '</span>' + paint;
+  const shown = skillShown(who, skill);   // 시네마 송하민이면 「관조」
+  box.innerHTML = '<span class="uskill">' + iconMini(memberIconName(who)) + '<b>' + shown.name + '</b> ' + shown.desc(v, level) + '</span>' + paint;
 }
 
 function askNext() {
@@ -10138,7 +10201,7 @@ function askNext() {
   /* 작성위원 고유 능력 — 방어 바로 옆, 편성된 그 사람에게만 뜬다 */
   const skillNow = skillAvailable(who);
   if (skillNow) {
-    list.push({ label: skillNow.skill.name, cls: "skill", key: "t",
+    list.push({ label: skillShown(who, skillNow.skill).name, cls: "skill", key: "t",
                 fn: () => useUniqueSkill(who) });
   } else if (paintOf(who)) {
     /* 「칠하기」 — 쓸 액티브 고유 능력이 없는 제4발톱 · 아티스트 인격은 이 칸에 섭니다(PAINT_RULE) */
@@ -10486,7 +10549,7 @@ function resolveTurn() {
   buttons([{ label: "…", cls: "primary", disabled: true }]);   // 푸는 동안은 잠근다
 
   const same = () => S.battle === b;
-  tuneTrigger(b);                // 「조율」 — 방어나 고유 능력을 쓴 차례
+  tuneTrigger(b);                // 「조율」 — 고유 능력을 쓴 차례
   /* 선공 턴(b.foeFirst)에는 적이 먼저 치고 나서 이 목록을 다시 셉니다 —
    * 먼저 맞고 쓰러진 사람은 그 차례를 못 씁니다. 그래서 const 가 아닙니다. */
   let hitters = S.party.filter(w => w && alive(w) && b.cmds[w] === "attack");
@@ -10715,6 +10778,19 @@ function resolveTurn() {
     /* 겹살 — 같은 사람이 한 번 더 친다(공격력은 이미 깎인 채로) */
     if (b.mods[who + "_double"] && !b.mods[who + "_doubleDone"]) {
       b.mods[who + "_doubleDone"] = true;
+      /* 「우승」 — 조율로 얻은 추가타면 호응 대사를 먼저 하고 읽을 틈을 둔 뒤 칩니다(tuneTrigger 의 _champSay) */
+      if (b.mods[who + "_champSay"]) {
+        b.mods[who + "_champSay"] = false;
+        return setTimeout(() => {
+          if (!same()) return;
+          const cid = personaOf(who);
+          const ln = cid && cid.champ && pickLine(cid.champ.lines);
+          if (ln) battleSay(who, ln);
+          say("「우승」 — " + withJosa(memberName(who), "이") + " 한 번 더 친다.", "good");
+          render();
+          setTimeout(() => { if (same()) swing(); }, holdMs(RULE.dialogueGapMs));
+        }, holdMs(RULE.allyStepMs));
+      }
       return setTimeout(swing, holdMs(RULE.allyStepMs));   // i는 그대로 — 같은 사람을 다시
     }
     const linkNext = () => checkLinkBonus(who, () => { i++; setTimeout(swing, holdMs(RULE.allyStepMs)); });
@@ -10905,6 +10981,7 @@ function resolveTurn() {
         if (b.mods[t + "_guard"]) dmg *= Math.max(0.05, RULE.correctCut - advisorEffect().correct);
         if (b.mods[t + "_immune"]) dmg *= (1 - b.mods[t + "_immune"]);
         if (b.mods[t + "_fragile"]) dmg *= b.mods[t + "_fragile"];
+    if (b.mods[t + "_gazeMark"]) dmg *= b.mods[t + "_gazeMark"];   // 「관조」(시네마 송하민) — 이번 차례 받는 피해 ×3
         if (b.mods[t + "_paintCut"]) dmg *= (1 - b.mods[t + "_paintCut"]);   // 「흘린 페인트」 — 칠한 차례
         { const lc = lowHpCut(t); if (lc) dmg *= (1 - lc); }       // 화석 기프트 「키티파티」
         if (aoeFirstK) dmg = Math.min(dmg, preCut * (1 - aoeFirstK));
@@ -10942,13 +11019,14 @@ function resolveTurn() {
           const dmg = hitOne(t);
           setHp(t, curHp(t) - dmg);
           /* 무엇이 덜었는지 하나 — 교정 > 방어. 교정이면 숫자를 파랗게(allyHitFx 의 blue) */
-          hits.push({ who: t, dmg, blue: !!b.mods[t + "_guard"],
-                      tag: b.mods[t + "_guard"] ? "교정" : b.cmds[t] === "guard" ? "방어" : "광역" });
+          const tunedNow = !!(b.mods[t + "_immune"] && b.mods[t + "_tuned"]);   // 「조율」 — 교정처럼 파랗게
+          hits.push({ who: t, dmg, blue: tunedNow || !!b.mods[t + "_guard"],
+                      tag: tunedNow ? "조율" : b.mods[t + "_guard"] ? "교정" : b.cmds[t] === "guard" ? "방어" : "광역" });
           say("　" + memberName(t) + "에게 " + dmg + " 피해" +
               (b.cmds[t] === "guard" ? " (방어)" : "") +
               (b.mods[t + "_guard"] ? " (교정)" : "") +
               (b.mods[t + "_immune"] ? (b.mods[t + "_tuned"] ? " (조율)" : " (갑주)") : "") +
-              (b.mods[t + "_fragile"] ? " (강공)" : "") +
+              (b.mods[t + "_fragile"] ? " (강공)" : "") + (b.mods[t + "_gazeMark"] ? " (관조)" : "") +
               (stgNow ? " (흐트러짐)" : ""), "heavy");
           if (!alive(t)) say(withJosa(memberName(t), "이") + " 쓰러졌다.", "bad");
           lockKillCheck(b, t);
@@ -11074,6 +11152,7 @@ function resolveTurn() {
         rawBreak.push([t, Math.max(1, Math.floor(dmg))]);         // 반격 몫의 바탕(갑주 · 강공 등 경감 전)
         if (b.mods[t + "_immune"])  dmg *= (1 - b.mods[t + "_immune"]);
         if (b.mods[t + "_fragile"]) dmg *= b.mods[t + "_fragile"];
+    if (b.mods[t + "_gazeMark"]) dmg *= b.mods[t + "_gazeMark"];   // 「관조」(시네마 송하민) — 이번 차례 받는 피해 ×3
         if (b.mods[t + "_paintCut"]) dmg *= (1 - b.mods[t + "_paintCut"]);   // 「흘린 페인트」 — 칠한 차례
         if (hero) {                                                // 책임 — 흐트러짐은 받는 사람 쪽에서 한 번
           heroTotal += Math.max(1, Math.floor(dmg * (1 - heroPct / 100)));
@@ -11083,10 +11162,10 @@ function resolveTurn() {
         dmg *= allyStaggerMult(t);                                 // 흐트러진 사람 — 약점처럼
         dmg = Math.max(immuneFloor(t), Math.floor(dmg));
         setHp(t, curHp(t) - dmg);
-        hits.push({ who: t, dmg: dmg, splash: !웅 });
+        hits.push({ who: t, dmg: dmg, splash: !웅, tuned: !!(b.mods[t + "_immune"] && b.mods[t + "_tuned"]) });
         say("　" + memberName(t) + "에게 " + dmg + " 피해　" + (웅 ? "(웅크린 것이 듣지 않았다)" : "(여파)") +
             (b.mods[t + "_immune"] ? (b.mods[t + "_tuned"] ? " (조율)" : " (갑주)") : "") +
-            (b.mods[t + "_fragile"] ? " (강공)" : "") +
+            (b.mods[t + "_fragile"] ? " (강공)" : "") + (b.mods[t + "_gazeMark"] ? " (관조)" : "") +
             (stgNow ? " (흐트러짐)" : ""), "heavy", { tags: true });   // 괄호를 태그 상자로(사용자 지침 2026-11-19)
         if (!alive(t)) say(withJosa(memberName(t), "이") + " 쓰러졌다.", "bad");
         allyStaggerCheck(t);
@@ -11102,7 +11181,8 @@ function resolveTurn() {
       }
       render();
       foeSfx("breaks");
-      hits.forEach(h => allyHitFx(h.who, h.dmg, { heavy: !h.splash, tag: h.who === hero ? "책임" : h.splash ? "여파" : "버티기 깨기" }));
+      hits.forEach(h => allyHitFx(h.who, h.dmg, { heavy: !h.splash, blue: h.tuned,
+        tag: h.tuned ? "조율" : h.who === hero ? "책임" : h.splash ? "여파" : "버티기 깨기" }));
       피함연출();
       return counterChain(rawBreak);
     }
@@ -11140,14 +11220,15 @@ function resolveTurn() {
         raws.push([t, Math.max(1, Math.floor(dmg))]);           // 반격 몫의 바탕 — 몰아치는 잔 피해에도 반격(사용자 지침 2026-12-14)
         if (b.mods[t + "_immune"])  dmg *= (1 - b.mods[t + "_immune"]);
         if (b.mods[t + "_fragile"]) dmg *= b.mods[t + "_fragile"];
+    if (b.mods[t + "_gazeMark"]) dmg *= b.mods[t + "_gazeMark"];   // 「관조」(시네마 송하민) — 이번 차례 받는 피해 ×3
         if (b.mods[t + "_paintCut"]) dmg *= (1 - b.mods[t + "_paintCut"]);   // 「흘린 페인트」 — 칠한 차례
         if (hero) { heroTotal += Math.max(1, Math.floor(dmg * (1 - heroPct / 100))); return; }
         dmg *= allyStaggerMult(t);
         dmg = Math.max(immuneFloor(t), Math.floor(dmg));
         setHp(t, curHp(t) - dmg);
-        hits.push({ who: t, dmg: dmg });
+        hits.push({ who: t, dmg: dmg, tuned: !!(b.mods[t + "_immune"] && b.mods[t + "_tuned"]) });
         say("　" + memberName(t) + "에게 " + dmg + " 피해　(" + nm + ")" +
-            (b.mods[t + "_immune"] ? (b.mods[t + "_tuned"] ? " (조율)" : " (갑주)") : "") + (b.mods[t + "_fragile"] ? " (강공)" : "") +
+            (b.mods[t + "_immune"] ? (b.mods[t + "_tuned"] ? " (조율)" : " (갑주)") : "") + (b.mods[t + "_fragile"] ? " (강공)" : "") + (b.mods[t + "_gazeMark"] ? " (관조)" : "") +
             (stgNow ? " (흐트러짐)" : ""), "heavy", { tags: true });
         if (!alive(t)) say(withJosa(memberName(t), "이") + " 쓰러졌다.", "bad");
         allyStaggerCheck(t);
@@ -11163,7 +11244,7 @@ function resolveTurn() {
       }
       render();
       foeSfx("aoe");
-      hits.forEach(h => allyHitFx(h.who, h.dmg, { tag: h.hero ? "책임" : nm }));
+      hits.forEach(h => allyHitFx(h.who, h.dmg, { blue: h.tuned, tag: h.tuned ? "조율" : h.hero ? "책임" : nm }));
       회피연출(피함);
       return raws;
     };
@@ -11229,6 +11310,7 @@ function resolveTurn() {
     if (b.mods[t + "_taunt"]) dmg *= (1 - b.mods[t + "_taunt"] / 100);
     if (b.mods[t + "_immune"]) dmg *= (1 - b.mods[t + "_immune"]);
     if (b.mods[t + "_fragile"]) dmg *= b.mods[t + "_fragile"];
+    if (b.mods[t + "_gazeMark"]) dmg *= b.mods[t + "_gazeMark"];   // 「관조」(시네마 송하민) — 이번 차례 받는 피해 ×3
     if (b.mods[t + "_paintCut"]) dmg *= (1 - b.mods[t + "_paintCut"]);   // 「흘린 페인트」 — 칠한 차례
     if (t === hero && heroPct) dmg *= (1 - heroPct / 100);
     if (tookFor) dmg *= (1 - tookFor);
@@ -11250,7 +11332,7 @@ function resolveTurn() {
         (b.mods[t + "_guard"] ? " (교정)" : "") +
         (b.mods[t + "_taunt"] ? " (도발)" : "") +
         (b.mods[t + "_immune"] ? (b.mods[t + "_tuned"] ? " (조율)" : " (갑주)") : "") +
-        (b.mods[t + "_fragile"] ? " (강공)" : "") +
+        (b.mods[t + "_fragile"] ? " (강공)" : "") + (b.mods[t + "_gazeMark"] ? " (관조)" : "") +
         (t === hero && heroPct ? " (책임)" : "") +
         (covered ? " (대신 받음)" : "") +
         (tookFor ? " (−" + Math.round(tookFor * 100) + "%)" : "") +
@@ -11270,13 +11352,16 @@ function resolveTurn() {
     /* 작은 글씨 — 강타면 「강타」, 그리고 무엇이 피해를 덜었는지 하나(교정 > 방어 > 책임).
      * 교정으로 덜었으면 숫자를 파랗게 — 파티 카드의 교정 딱지(.corrtag)와 같은 결의
      * 색입니다(사용자 지침 2026-09-11). 방어는 붉은 그대로 둡니다. */
-    const corrected = !!b.mods[t + "_guard"];
-    const eased = corrected ? "교정"
+    /* 「조율」로 모두 막았으면 교정처럼 파랗게 «조율»(사용자 지침 2026-12-21) — 조율 > 교정 > 방어 > 책임 */
+    const tuned = !!(b.mods[t + "_immune"] && b.mods[t + "_tuned"]);
+    const corrected = tuned || !!b.mods[t + "_guard"];
+    const eased = tuned ? "조율"
+                : b.mods[t + "_guard"] ? "교정"
                 : b.cmds[t] === "guard" ? "방어"
                 : (t === hero && heroPct) ? "책임" : "";
     foeSfx(되받음 ? "counter" : heavy ? "heavy" : "hit");
     allyHitFx(t, dmg, { heavy, blue: corrected,
-      tag: [되받음 ? "되받아치기" : heavy ? "강타" : "", eased].filter(Boolean).join("·") });
+      tag: [되받음 ? "되받아치기" : heavy ? "강타" : "", b.mods[t + "_gazeMark"] ? "관조" : "", eased].filter(Boolean).join("·") });
 
     /* 반격 — 맞고도 살아 있으면, 방금 «경감되기 전» 받은 피해(rawDmg)에
      * ×v 를 곱해 그대로 되돌려준다(사용자 지침 2026-09-02).
@@ -11297,15 +11382,21 @@ function resolveTurn() {
    *  먼저 맞고 쓰러진 사람은 그 차례를 못 씁니다(allyPhase 가 목록을
    *  다시 셉니다). 방어·교정처럼 미리 걸어 둔 것은 그대로 먹습니다,
    *  고르는 것은 어차피 턴 머리에서 이미 끝났으므로 (사용자 지침 2026-09-12). */
-  if (b.foeFirst) {
-    const targets = S.party.filter(w => w && alive(w));
-    if (!targets.length) return defeat();
-    say("▶ " + withJosa(b.name, "이") + " 이쪽보다 먼저 움직인다!", "heavy");
-    render();
-    setTimeout(() => { if (same()) foeTurn(targets); }, RULE.foePauseMs);
-  }
-  else if (!hitters.length) setTimeout(afterAllies, RULE.foePauseMs);
-  else swing();
+  const kick = () => {
+    if (!same()) return;
+    if (b.foeFirst) {
+      const targets = S.party.filter(w => w && alive(w));
+      if (!targets.length) return defeat();
+      say("▶ " + withJosa(b.name, "이") + " 이쪽보다 먼저 움직인다!", "heavy");
+      render();
+      setTimeout(() => { if (same()) foeTurn(targets); }, RULE.foePauseMs);
+    }
+    else if (!hitters.length) setTimeout(afterAllies, RULE.foePauseMs);
+    else swing();
+  };
+  /* 「조율」 · 「우승」 대사를 읽을 틈(tuneTrigger 의 battleHold)이 남았으면 기다렸다가 시작합니다 */
+  if (holdLeft(b) > 0) setTimeout(kick, holdLeft(b));
+  else kick();
 }
 
 /* ── 테마팩 안의 처치 원고료는 «팩을 넘길 때» 한꺼번에 (사용자 보고 2026-11-27) ──────────

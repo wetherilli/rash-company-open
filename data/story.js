@@ -683,9 +683,8 @@ const CHAPTERS = [
     { t: "d", who: "lee_hanbeom", text: "맞아." },
     { t: "d", who: "manager", text: "이번에는 어쨌든 황금교본을 손에 넣었잖아?" },
     { t: "n", text: "마침내 신생 L사는 첫 번째 황금교본을 손에 넣는다." },
-    /* 빠뜨리면 안 되는 끝맺음 둘 — NOTES.md 「갈아 끼워도 남아야 하는 것」 */
-    { t: "n", text: "- 새로운 인격 획득 -" },
-    { t: "gain", who: "song_hamin", star: 2, title: "L사 에프터팀" },
+    /* 빠뜨리면 안 되는 끝맺음 — NOTES.md 「갈아 끼워도 남아야 하는 것」.
+     * 송하민 「L사 에프터팀」을 주던 «새로운 인격 획득» 두 줄은 뺐습니다(사용자 지침 2026-12-21). 이미 받은 사람은 그대로 가집니다. */
     { t: "codex", n: 1 },
     { t: "place", img: "assets/scene/메카고질라 내부.jpg", name: "메카고질라 내부" },
     { t: "n", text: "소동이 끝나고…" },
