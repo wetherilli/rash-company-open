@@ -72,3 +72,24 @@ const WEEKLY_ALL = {
     { giftTicket: 1 }
   ]
 };
+
+/* ── 기간 한정 이벤트 미션 (사용자 지침 2026-12-22) ─────────────────
+ *  from 0시부터 to 0시 전까지 [보상] 창의 «매일 출석» 자리에 이 칸이 섭니다.
+ *  그동안 매일 출석은 쉽니다 — 칸 수가 멈췄다가 to 부터 다음 칸이 이어집니다(지질망치 출석 몫도 함께 쉼).
+ *  주간 출석 · 주간 과제는 그대로입니다.
+ *  tasks 의 id 는 세는 것 — enk · mirror · rail · pull(주간 과제와 같은 자리에서 셉니다) · outline(개요구축 완주).
+ *  기간 안에 한 것만 셉니다. all 은 넷을 다 «받으면»(채우면) 받는 것. id 를 바꾸면 진행이 처음으로 돌아갑니다. */
+const EVENT_MISSION = {
+  id: "xmas2026",
+  name: "크리스마스 미션",
+  from: "2026-12-24",
+  to:   "2026-12-28",          // 이날 0시에 닫힙니다 — 27일(일)까지
+  tasks: [
+    { id: "enk",     name: "엔케팔린 쓰기",        need: 10, give: { money: 100 } },
+    { id: "mirror",  name: "거울 던전 완주",       need: 3,  give: { money: 100 } },
+    { id: "rail",    name: "거울굴절철도 완주",    need: 1,  give: { money: 100 } },
+    { id: "outline", name: "개요구축 클리어",      need: 1,  give: { money: 100 } }
+  ],
+  all: { name: "크리스마스 미션 모두 달성",
+         give: { id: { who: "kim_taeseong", star: 3, title: "크리스마스의 악몽" } } }
+};

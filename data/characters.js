@@ -712,7 +712,17 @@ const SINNERS = {
        * 공격 유형 참격(사용자 지침 2026-11-20) */
       /* 고유 효과 「염화」 — 이한범 「흑수 유 필두」 와 같은 줄 */
       { star: 3, tier: 3.3, title: "흑수 유", atkType: "slash", atk: 44, def: 9, hp: 103, note: "다들 저를 좋아하는 것 같아요.",
-        stack: { key: "yeom", name: "염화", short: "🔥", atk: 5, selfDmg: 30 } }
+        stack: { key: "yeom", name: "염화", short: "🔥", atk: 5, selfDmg: 30 } },
+      /* 크리스마스 미션(12-24 ~ 27, data/reward.js EVENT_MISSION)으로 오는 인격 — 27일까지는 숨은 인격(배정 · 선택권에 없음),
+       * 28일 0시부터는 hiddenUntil 로 숨김이 풀려 배정에 섞입니다(사용자 지침 2026-12-22, engine.js idHiddenUntil).
+       * 3.3성급(사용자 지침 2026-12-22) — 38 + 0.48×13 + 0.26×118 = 74.9. 고유 효과 「선물 자루」(사용자 지침 2026-12-22) — engine.js sackSteal · sackTrigger:
+       *   칠 때마다 적 방어를 빼앗아 자루에 한 칸(need 칸까지). 다 찬 채로 공격을 고르면 그 차례 머리에서 자루를 열어
+       *   빼앗은 방어를 돌려주고, 살아 있는 아군 모두의 «이번 차례 공격» ×(1 + atk) — 100%(사용자 지침 2026-12-22 «30%는 짜다»).
+       *   coal 확률로 석탄 — 이번 차례 아군이 받는 피해 ×coalMult. */
+      { star: 3, tier: 3.3, title: "크리스마스의 악몽", atk: 38, def: 13, hp: 118, hidden: true, hiddenUntil: "2026-12-28", hitFx: "xmas",
+        note: "다들 나쁜 아이 명단에 있으시네요-",
+        sack: { need: 3, defCut: 0.15, atk: 1.0, coal: 0.15, coalMult: 1.5,
+                openLines: ["선물이 뭔지 볼까요?"], giftLines: ["저는 착한 아이라서요~"], coalLines: ["에? 이럴리가 없는데?"] } }
     ]
   },
 

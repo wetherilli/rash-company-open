@@ -1640,6 +1640,12 @@
   .rwallrow .hint{margin:0;margin-right:auto;}
   .grid.rwgrid{grid-template-columns:repeat(4,1fr);}
   /* 주간 과제 진행 게이지 — 다 채우면 금빛 */
+  /* 이벤트 미션 「모두 달성」 칸 — 받는 인격의 초상을 왼쪽에 (사용자 지침 2026-12-22) */
+  .evallrow{display:flex;gap:12px;align-items:center;}
+  .evallrow>div{flex:1;min-width:0;}
+  .evport{width:64px;height:64px;object-fit:cover;object-position:top;border:1px solid var(--line-2);background:var(--panel-2);flex:none;}
+  .slot.evall{cursor:default;}
+  .slot.evall[data-rw]{cursor:pointer;}
   .rwgauge{display:inline-block;vertical-align:middle;width:calc(100% - 56px);height:7px;background:var(--panel-2);border:1px solid var(--line-2);}
   .rwgauge i{display:block;height:100%;background:var(--text-3);}
   .rwgauge.full i{background:var(--gold);}
@@ -2610,6 +2616,13 @@
     --gold:#ff7eb6; --gold-hi:#ffc6de; --gold-mid:#c95d8d; --gold-bg:#2e1a26; --gold-line:#55304a; --gold-line-2:#8a4170;
     --red:#ff6b8a; --hi:#ffffff;
   }
+  :root[data-palette="noel"]{   /* 성탄 전야 — 짙은 크리스마스 빨강 바탕 · 전나무 초록 테두리 · 호랑가시 초록 강조(12-24부터, 사용자 지침 2026-12-22).
+                                    기본 「먹과 붓」(검정 · 금)과 갈리게 바탕을 확실히 붉게, 강조는 금 대신 초록으로 */
+    --bg:#2a0b10; --sheet:#320d13; --panel:#3b1017; --panel-2:#4a141d; --line:#2f6a46; --line-2:#3f8a5c;
+    --text:#fff6ee; --text-2:#f5e6dc; --text-3:#e4cbbd; --muted:#d2b0a2; --dim:#b78f84; --off:#7d5a55;
+    --gold:#6fdc95; --gold-hi:#b8f5cc; --gold-mid:#3fa86a; --gold-bg:#1d3a2a; --gold-line:#2b5a3f; --gold-line-2:#3f8a5c;
+    --red:#ff5a5f; --hi:#ffffff;
+  }
   :root[data-tone="light"] #log .crit{ color:#8a6000; }
   :root[data-tone="light"] #log .recall{ color:#6a5a9a; }
   :root[data-tone="light"] #log.recalling{ background:#ece8f4; }
@@ -2687,28 +2700,28 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.7.5"></script>
-<script src="data/vault.js?v=3.7.5"></script>
-<script src="data/characters.js?v=3.7.5"></script>
-<script src="data/skills.js?v=3.7.5"></script>
-<script src="data/allies.js?v=3.7.5"></script>
-<script src="data/gifts.js?v=3.7.5"></script>
-<script src="data/pickup.js?v=3.7.5"></script>
-  <script src="data/hard.js?v=3.7.5"></script>
-<script src="data/achievements.js?v=3.7.5"></script>
-<script src="data/mail.js?v=3.7.5"></script>
-<script src="data/notice.js?v=3.7.5"></script>
-<script src="data/patch.js?v=3.7.5"></script>
-<script src="data/event.js?v=3.7.5"></script>
-<script src="data/reward.js?v=3.7.5"></script>
-<script src="data/tutorial.js?v=3.7.5"></script>
-<script src="data/foes.js?v=3.7.5"></script>
-<script src="data/story.js?v=3.7.5"></script>
-<script src="data/mirrorpacks.js?v=3.7.5"></script>
-<script src="data/outline.js?v=3.7.5"></script>
-<script src="data/guides.js?v=3.7.5"></script>
-<script src="data/bgm.js?v=3.7.5"></script>
-<script src="engine.js?v=3.7.5"></script>
+<script src="data/access.js?v=3.8.0"></script>
+<script src="data/vault.js?v=3.8.0"></script>
+<script src="data/characters.js?v=3.8.0"></script>
+<script src="data/skills.js?v=3.8.0"></script>
+<script src="data/allies.js?v=3.8.0"></script>
+<script src="data/gifts.js?v=3.8.0"></script>
+<script src="data/pickup.js?v=3.8.0"></script>
+  <script src="data/hard.js?v=3.8.0"></script>
+<script src="data/achievements.js?v=3.8.0"></script>
+<script src="data/mail.js?v=3.8.0"></script>
+<script src="data/notice.js?v=3.8.0"></script>
+<script src="data/patch.js?v=3.8.0"></script>
+<script src="data/event.js?v=3.8.0"></script>
+<script src="data/reward.js?v=3.8.0"></script>
+<script src="data/tutorial.js?v=3.8.0"></script>
+<script src="data/foes.js?v=3.8.0"></script>
+<script src="data/story.js?v=3.8.0"></script>
+<script src="data/mirrorpacks.js?v=3.8.0"></script>
+<script src="data/outline.js?v=3.8.0"></script>
+<script src="data/guides.js?v=3.8.0"></script>
+<script src="data/bgm.js?v=3.8.0"></script>
+<script src="engine.js?v=3.8.0"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {

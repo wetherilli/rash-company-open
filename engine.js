@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.7.5";
+const VERSION = "3.8.0";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -4012,6 +4012,14 @@ function parseKey(key)   { const a = key.split("|"); return { who: a[0], star: +
  *
  *  업적 보상으로 주는 법은 data/achievements.js 의 give.id 를 보십시오.
  */
+/* 기간 한정 숨은 인격 — 인격 줄에 hiddenUntil: "YYYY-MM-DD" 를 달면 그날 0시부터 hidden 을 걷어 배정 · 선택권 · 노트에 섞입니다
+ * (사용자 지침 2026-12-22 — 「크리스마스의 악몽」 김태성은 28일부터 배정에). 기기 시계로 게임을 열 때 한 번 봅니다 */
+(function idHiddenUntil() {
+  const now = Date.now();
+  Object.keys(SINNERS).forEach(w => (SINNERS[w].ids || []).forEach(id => {
+    if (id.hidden && id.hiddenUntil && now >= dayKeyMs(id.hiddenUntil)) delete id.hidden;
+  }));
+})();
 function idHidden(who, id) { return !!(id && id.hidden) && !(S.owned && S.owned[idKey(who, id)]); }
 /* 세는 수(전체 종수)에 넣어도 되는가 — 미작성은 원래부터 빠집니다 */
 function idCounted(who, id) { return !id.todo && !idHidden(who, id); }
@@ -4541,6 +4549,8 @@ function clearArcForChanged(before) {
  *    bread: true                        「빵」(박수오) — 살아서 체력이 절반 이하가 되면 전투마다 한 번 가득 채웁니다.
  *    gaze:  { tag, atk, lines:[…] }     「관조」(송하민 「공룡의날 시네마」) — 이름에 tag 가 든 아군이 쓰러질 때마다
  *                                        이 갈래(S.arc)에서 공격력 +atk. 자신이 쓰러지면 얻은 몫을 잃습니다.
+ *    sack:  { need, defCut, atk, coal, coalMult, openLines, giftLines, coalLines }
+ *                                       「선물 자루」(김태성 「크리스마스의 악몽」) — 아래 sackSteal · sackTrigger 머리말.
  *  교육위원 effect.freeRevive: { tag, from } — from 차례부터, tag 인격이 쓰러지면 다음 첨삭이 무료.
  *  기프트 effect.reviveTag: { tag, ratio } — tag 인격을 첨삭하면 ratio 의 체력으로 일어서고 그 전투에서 방어 0.
  *  기프트 effect.tuneUses: n — 조율이 걸릴 때마다 그 사람(조율을 쓴 이)이 이 전투에서 고유 능력을 n 번 더 씁니다. */
@@ -4672,6 +4682,68 @@ function tuneTrigger(b) {
       say("　" + withJosa(memberName(w), "은") + " 이 전투에서 고유 능력을 " + n + "번 더 쓸 수 있다.", "gain");
     }
   });
+}
+/* 「선물 자루」(김태성 「크리스마스의 악몽」, 사용자 지침 2026-12-22) — 인격 줄의 sack: { need, defCut, atk, coal, coalMult, …Lines }
+ *  · 칠 때마다(stackAfterHit) 적 방어를 처음 방어의 defCut 만큼 빼앗아 자루에 한 칸 — need 칸까지. 빼앗은 몫은 b.persist._sackDef.
+ *  · 자루가 다 찬 채로 공격을 고르면 그 차례 머리(resolveTurn → sackTrigger)에서 엽니다 — 빼앗은 방어를 돌려주고 자루를 비움
+ *    (돌려주기는 그대로 — 사용자 지침 2026-12-22).
+ *    그 차례에 치는 것으로는 다시 빼앗지 않습니다(_sackOpen).
+ *      선물  살아 있는 아군 모두 이번 차례 공격 ×(1 + atk) — 카드에 선물 연출(xmasGift) · «선물» 꼬리표
+ *      석탄  coal 확률 — 이번 차례 아군 모두 받는 피해 ×coalMult — 카드에 까만 폭발(xmasCoal) · «석탄» 꼬리표
+ *  자루는 전투마다 처음부터(b.persist). */
+/* 자루를 열 때 소리 — 합성한 잠정 소리(tools/효과음-선물.py). 실제 녹음을 구하면 같은 이름의 파일만 바꾸면 됩니다 */
+const SACK_SFX = { gift: "assets/sound/선물 열기.mp3", coal: "assets/sound/석탄.mp3" };
+function sackOf(who) { const id = personaOf(who); return (id && id.sack) || null; }
+function sackCount(b) { return (b && b.persist && b.persist._sack) || 0; }
+function sackSteal(who) {
+  const b = S.battle, sk = sackOf(who);
+  if (!b || !sk || !b.persist || (b.mods && b.mods._sackOpen)) return;
+  const n = sackCount(b);
+  if (n >= sk.need) return;
+  if (b.persist._sackBase == null) b.persist._sackBase = b.def;
+  const cut = Math.max(0, Math.min(b.def, Math.max(1, Math.round(b.persist._sackBase * sk.defCut))));
+  b.def -= cut;
+  b.persist._sackDef = (b.persist._sackDef || 0) + cut;
+  b.persist._sack = n + 1;
+  say(memberName(who) + " — 선물 자루 " + (n + 1) + "/" + sk.need + "　(" + b.name + "의 방어 −" + cut + ")", "sys");
+}
+function sackTrigger(b) {
+  (S.party || []).forEach(w => {
+    const sk = sackOf(w);
+    if (!sk || !alive(w) || b.cmds[w] !== "attack" || sackCount(b) < sk.need) return;
+    b.mods._sackOpen = true;
+    const back = b.persist._sackDef || 0;
+    b.def += back;
+    b.persist._sack = 0; b.persist._sackDef = 0; b.persist._sackBase = null;
+    const coal = Math.random() < (sk.coal || 0);
+    const team = S.party.filter(x => x && alive(x));
+    team.forEach(x => { if (coal) b.mods[x + "_coal"] = sk.coalMult; else b.mods[x + "_xmasGift"] = 1 + sk.atk; });
+    /* 열자는 말 → (틈) → 결과 한마디 · 카드 연출 — 조율처럼 resolveTurn 이 이 틈(battleHold)을 기다렸다가 치기 시작합니다 */
+    const ln = pickLine(sk.openLines);
+    if (ln) battleSay(w, ln);
+    say("「선물 자루」 — " + withJosa(memberName(w), "이") + " 자루를 연다." + (back ? "　(" + b.name + "의 방어 +" + back + " 돌려줌)" : ""), "sys");
+    /* 읽을 틈(사용자 지침 2026-12-22) — 여는 말 · (틈) · 결과 한마디 · (틈 둘) 뒤에 치기 시작합니다. 결과 한마디와 카드 연출을 본 뒤에 공격이 나가게 */
+    battleHold(b, RULE.dialogueGapMs * 3);
+    setTimeout(() => {
+      if (S.battle !== b) return;
+      const ln2 = pickLine(coal ? sk.coalLines : sk.giftLines);
+      if (ln2) battleSay(w, ln2);
+      if (coal) say("「선물 자루」 — 석탄이다! 이번 차례 아군이 받는 피해 ×" + sk.coalMult, "bad");
+      else say("「선물 자루」 — 선물이다! 이번 차례 아군 모두 공격 +" + Math.round(sk.atk * 100) + "%", "good");
+      render();
+      playSfx(coal ? SACK_SFX.coal : SACK_SFX.gift);   // 효과음 — 설정의 «효과음 크기» 로
+      if (coal) shakeScreen(false);                     // 석탄 — 화면이 살짝 흔들림(약한 흔들림, 사용자 지침 2026-12-22)
+      team.forEach(x => sackCardFx(x, coal ? "xmasCoal" : "xmasGift"));
+    }, RULE.dialogueGapMs);
+  });
+}
+/* 카드 한가운데에 한 번 — 카드 높이에 맞춰 키웁니다(선물이 카드보다 조금 크게) */
+function sackCardFx(who, key) {
+  const card = $party && $party.querySelector('.pcard[data-who="' + who + '"]');
+  const m = PX_SHEETS[key];
+  if (!card || !m) return;
+  const r = card.getBoundingClientRect();
+  pxAt(key, r, { mid: true, scale: Math.max(1, Math.min(2, Math.round(r.height * 1.6 / 80))) });
 }
 /* 「빵」 */
 function breadCheck(who) {
@@ -4866,6 +4938,7 @@ function stackAtk(who) {
 /* 공격을 마친 자리에서 부릅니다(swing · 연계 추가타) */
 function stackAfterHit(who) {
   if (!S.battle || !alive(who)) return;
+  sackSteal(who);                // 「선물 자루」 — 칠 때마다 적 방어를 빼앗음
   stackRulesFor(who).forEach(r => {
     const s = r.stack;
     const add = Math.floor((s.atk || 0) * r.scale * stackMultFor(s.key));
@@ -6081,6 +6154,7 @@ function unlockSounds() {
   { const c = sfxCtx(); if (c && c.state === "suspended") c.resume().catch(() => {}); }
   for (const k in ATK_TYPES) if (ATK_TYPES[k].sfx) sfxLoad(ATK_TYPES[k].sfx);
   foeSfxList().forEach(sfxLoad);
+  Object.values(SACK_SFX).forEach(sfxLoad);   // 「선물 자루」
   soundsToUnlock().forEach(src => {
     try {
       const a = soundEl(src);
@@ -6400,7 +6474,12 @@ const PX_SHEETS = {
   basicBlunt:   { src: "assets/fx/픽셀-기본타격.png",      n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
   basicBluntX:  { src: "assets/fx/픽셀-기본타격-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
   salsu:     { src: "assets/fx/픽셀-살수아티스트.png",      n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },   // 「살수 아티스트」 — 사용자가 Gemini 로 구워 옴(원본 이펙트 없음 — 고칠 때는 다시 구워 받음)
-  salsuX:    { src: "assets/fx/픽셀-살수아티스트-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },   // 같은 인격의 치명타
+  salsuX:    { src: "assets/fx/픽셀-살수아티스트-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
+  /* 김태성 「크리스마스의 악몽」 — 사용자가 구워 온 선물 시트(2026-12-22). 자루를 열 때 아군 카드에도 같은 시트(sackTrigger).
+   * 석탄은 선물 시트를 까맣게 물들인 것(tools/픽셀연출/석탄-물들이기.py) */
+  xmasGift:  { src: "assets/fx/픽셀-크리스마스선물.png",      n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
+  xmasGiftX: { src: "assets/fx/픽셀-크리스마스선물-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
+  xmasCoal:  { src: "assets/fx/픽셀-크리스마스석탄.png",      n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },   // 같은 인격의 치명타
   blood:     { src: "assets/fx/픽셀-피튀김.png",      n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },   // 「제4발톱」 인격의 기본 — 한 획 + 피 튀김
   bloodX:    { src: "assets/fx/픽셀-피튀김-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },   // 같은 인격의 치명타 — 엇갈린 두 획
   harpoon:   { src: "assets/fx/픽셀-얼음작살.png",      n: 37, w: 224, h: 176, cols: 6, fps: 30, ax: 112, ay: 84 },   // 「아라온호 선장」 — tools/픽셀연출/ice-harpoon.js
@@ -6670,6 +6749,7 @@ const LORD_CALL = sheetHitFx("lordCall", "lordCallX"), LORD_SMASH = sheetHitFx("
 lordHitFx.sheets = ["lordCall", "lordSmash"];      // 싸우는 중에 연계가 켜지고 꺼질 수 있어 둘 다 미리 받습니다
 shinhaesuHitFx.sheets = ["blood", "thorn"];
 const ID_HIT_FX = {
+  xmas:    sheetHitFx("xmasGift", "xmasGiftX"),  // 김태성 「크리스마스의 악몽」 — 선물 상자가 열리며 터짐(사용자가 구워 온 시트, 2026-12-22)
   salsu:   sheetHitFx("salsu", "salsuX"),        // 김하주 「살수 아티스트」 — 사용자가 Gemini 로 구워 온 시트(2026-12-18)
   blood:   sheetHitFx("blood", "bloodX"),        // 「제4발톱」 인격의 기본(ID_HIT_FX_BY_TITLE) — 붉은 한 획 + 피 튀김 (치명타: 엇갈린 두 획)
   harpoon: sheetHitFx("harpoon", "harpoonX"),    // 성시윤 「아라온호 선장」 — 얼음 작살 + 얼음꽃 (치명타 · 연계 호령: 작살 세 대 일제 사격)
@@ -6759,6 +6839,7 @@ function battleFxSheets(b) {
     if (isAlly(w)) return;
     const id = isSupport(w) ? supportBy(w) : (S.equip ? idByKey(S.equip[w]) : null);
     if (id && id.tune) add(id.tune.cardFx);
+    if (id && id.sack) { add("xmasGift"); add("xmasCoal"); }   // 「선물 자루」를 열 때 카드 연출
   });
   Object.keys(ATK_TYPES).forEach(t => add(ATK_TYPES[t].fx));
   const join = b.scene && b.scene.joinIn && FOES[b.scene.joinIn.foe];
@@ -7108,6 +7189,9 @@ function renderParty() {
         if (tunePicked(who)) mark += ' <span class="corrtag">' + two("조율", "조") + '</span>';
         if (b.mods[who + "_gazeMark"]) mark += ' <span class="aimtag">' + two("관조 ×" + b.mods[who + "_gazeMark"], "×" + b.mods[who + "_gazeMark"]) + '</span>';   // 「관조」로 돌려진 사람   // 이번 차례 「조율」 대상(tunePick)
         if (b.mods[who + "_push"])  mark += ' <span class="pushtag">' + two("독촉", "독") + '</span>';
+        /* 「선물 자루」 — 이번 차례 선물(공격 강화) · 석탄(받는 피해 증가) */
+        if (b.mods[who + "_xmasGift"]) mark += ' <span class="stacktag">' + two("선물 +" + Math.round((b.mods[who + "_xmasGift"] - 1) * 100) + "%", "🎁") + '</span>';
+        if (b.mods[who + "_coal"]) mark += ' <span class="aimtag">' + two("석탄 ×" + b.mods[who + "_coal"], "×" + b.mods[who + "_coal"]) + '</span>';
         /* 「기세」(varyMult) — 위 effStats(who) 가 이미 이 턴 몫을 굴려 두었습니다 */
         const vm = b.mods[who + "_vary"];
         if (vm != null) {
@@ -7123,6 +7207,7 @@ function renderParty() {
       ? '<span class="skfull">' + o.name + '</span><span class="skshort">' + o.short + '</span>'
       : o.name;
     if (stack !== null) mark += ' <span class="stacktag">' + stackLabel(UNIQUE_SKILLS[who]) + ' ' + stack + '</span>';
+    { const sk = sackOf(who); if (sk && b && hp > 0) mark += ' <span class="stacktag">' + two("선물 자루 ", "🎁") + sackCount(b) + '/' + sk.need + '</span>'; }
     /* 히트 · 염화 — 인격 고유 효과, 시너지가 켜지면 배율 (stackRulesFor) */
     stackRulesFor(who).forEach(r => {
       const n = (S.arc && S.arc.stacks && S.arc.stacks[r.stack.key] && S.arc.stacks[r.stack.key][who]) || 0;
@@ -7773,6 +7858,7 @@ function preloadSounds() {
   const out = [];
   for (const k in ATK_TYPES) if (ATK_TYPES[k].sfx) out.push(ATK_TYPES[k].sfx);   // 공격 유형(관통 · 참격 · 타격)
   foeSfxList().forEach(x => out.push(x));                                        // 적의 공격 · 흐트러짐
+  Object.values(SACK_SFX).forEach(x => out.push(x));                             // 「선물 자루」 선물 · 석탄
   bgmSrcs(bgmCommonKeys()).forEach(x => out.push(x));                            // 유리창 · 이야기 · 전투 곡
   soundsToUnlock().forEach(x => out.push(x));                                    // 보스 등장 음성 — 덩치가 커 맨 뒤
   preloadAudio(out);
@@ -10553,6 +10639,7 @@ function resolveTurn() {
 
   const same = () => S.battle === b;
   tuneTrigger(b);                // 「조율」 — 고유 능력을 쓴 차례
+  sackTrigger(b);                // 「선물 자루」 — 다 찬 자루를 들고 공격을 고른 차례
   /* 선공 턴(b.foeFirst)에는 적이 먼저 치고 나서 이 목록을 다시 셉니다 —
    * 먼저 맞고 쓰러진 사람은 그 차례를 못 씁니다. 그래서 const 가 아닙니다. */
   let hitters = S.party.filter(w => w && alive(w) && b.cmds[w] === "attack");
@@ -10719,7 +10806,8 @@ function resolveTurn() {
     const claw1Mult = (b.mods[who + "_claw1Order"] === "attack") ? (1.5 + claw1SynergyBonus()) : 1;
     const heavy = allyHeavyFor(b, who);      // 조력자 강타 — every 차례마다 한마디와 함께 배율(data/allies.js heavy)
     if (heavy && heavy.line) battleSay(who, heavy.line);
-    const atkMult = skillMult * linkMult * claw1Mult * (heavy ? heavy.mult : 1);
+    const giftMult = b.mods[who + "_xmasGift"] || 1;   // 「선물 자루」 — 이번 차례 공격 강화(sackTrigger)
+    const atkMult = skillMult * linkMult * claw1Mult * (heavy ? heavy.mult : 1) * giftMult;
     /* 지령을 따랐을 때, 그 인격을 낀 사람 몫의 한마디를 공격 직전에
      * 한 번 보여 준다 — data/characters.js 의 id(또는 SUPPORTS 항목)
      * 에 적힌 claw1Line 을 그대로 읽는다(claw1LineFor 참고). */
@@ -10748,6 +10836,7 @@ function resolveTurn() {
         (linkMult !== 1 ? " (" + b.mods[who + "_linkLabel"] + ")" : "") +
         (claw1Mult !== 1 ? " (지령)" : "") +
         (heavy ? " (" + heavy.label + ")" : "") +
+        (giftMult !== 1 ? " (선물)" : "") +
         (vampBonus ? " (흡혈 과잉회복 +" + vampBonus + ")" : "") +
         (evadeBonus ? " (회피 보상)" : "") +
         (!evadeBonus && forceCrit ? " (" + b.mods[who + "_critLabel"] + ")" : "") + ty.tag,
@@ -10985,6 +11074,7 @@ function resolveTurn() {
         if (b.mods[t + "_immune"]) dmg *= (1 - b.mods[t + "_immune"]);
         if (b.mods[t + "_fragile"]) dmg *= b.mods[t + "_fragile"];
     if (b.mods[t + "_gazeMark"]) dmg *= b.mods[t + "_gazeMark"];   // 「관조」(시네마 송하민) — 이번 차례 받는 피해 ×3
+    if (b.mods[t + "_coal"]) dmg *= b.mods[t + "_coal"];           // 「선물 자루」 석탄 — 이번 차례 받는 피해 ×1.5
         if (b.mods[t + "_paintCut"]) dmg *= (1 - b.mods[t + "_paintCut"]);   // 「흘린 페인트」 — 칠한 차례
         { const lc = lowHpCut(t); if (lc) dmg *= (1 - lc); }       // 화석 기프트 「키티파티」
         if (aoeFirstK) dmg = Math.min(dmg, preCut * (1 - aoeFirstK));
@@ -11029,7 +11119,7 @@ function resolveTurn() {
               (b.cmds[t] === "guard" ? " (방어)" : "") +
               (b.mods[t + "_guard"] ? " (교정)" : "") +
               (b.mods[t + "_immune"] ? (b.mods[t + "_tuned"] ? " (조율)" : " (갑주)") : "") +
-              (b.mods[t + "_fragile"] ? " (강공)" : "") + (b.mods[t + "_gazeMark"] ? " (관조)" : "") +
+              (b.mods[t + "_fragile"] ? " (강공)" : "") + (b.mods[t + "_gazeMark"] ? " (관조)" : "") + (b.mods[t + "_coal"] ? " (석탄)" : "") +
               (stgNow ? " (흐트러짐)" : ""), "heavy");
           if (!alive(t)) say(withJosa(memberName(t), "이") + " 쓰러졌다.", "bad");
           lockKillCheck(b, t);
@@ -11156,6 +11246,7 @@ function resolveTurn() {
         if (b.mods[t + "_immune"])  dmg *= (1 - b.mods[t + "_immune"]);
         if (b.mods[t + "_fragile"]) dmg *= b.mods[t + "_fragile"];
     if (b.mods[t + "_gazeMark"]) dmg *= b.mods[t + "_gazeMark"];   // 「관조」(시네마 송하민) — 이번 차례 받는 피해 ×3
+    if (b.mods[t + "_coal"]) dmg *= b.mods[t + "_coal"];           // 「선물 자루」 석탄 — 이번 차례 받는 피해 ×1.5
         if (b.mods[t + "_paintCut"]) dmg *= (1 - b.mods[t + "_paintCut"]);   // 「흘린 페인트」 — 칠한 차례
         if (hero) {                                                // 책임 — 흐트러짐은 받는 사람 쪽에서 한 번
           heroTotal += Math.max(1, Math.floor(dmg * (1 - heroPct / 100)));
@@ -11168,7 +11259,7 @@ function resolveTurn() {
         hits.push({ who: t, dmg: dmg, splash: !웅, tuned: !!(b.mods[t + "_immune"] && b.mods[t + "_tuned"]) });
         say("　" + memberName(t) + "에게 " + dmg + " 피해　" + (웅 ? "(웅크린 것이 듣지 않았다)" : "(여파)") +
             (b.mods[t + "_immune"] ? (b.mods[t + "_tuned"] ? " (조율)" : " (갑주)") : "") +
-            (b.mods[t + "_fragile"] ? " (강공)" : "") + (b.mods[t + "_gazeMark"] ? " (관조)" : "") +
+            (b.mods[t + "_fragile"] ? " (강공)" : "") + (b.mods[t + "_gazeMark"] ? " (관조)" : "") + (b.mods[t + "_coal"] ? " (석탄)" : "") +
             (stgNow ? " (흐트러짐)" : ""), "heavy", { tags: true });   // 괄호를 태그 상자로(사용자 지침 2026-11-19)
         if (!alive(t)) say(withJosa(memberName(t), "이") + " 쓰러졌다.", "bad");
         allyStaggerCheck(t);
@@ -11224,6 +11315,7 @@ function resolveTurn() {
         if (b.mods[t + "_immune"])  dmg *= (1 - b.mods[t + "_immune"]);
         if (b.mods[t + "_fragile"]) dmg *= b.mods[t + "_fragile"];
     if (b.mods[t + "_gazeMark"]) dmg *= b.mods[t + "_gazeMark"];   // 「관조」(시네마 송하민) — 이번 차례 받는 피해 ×3
+    if (b.mods[t + "_coal"]) dmg *= b.mods[t + "_coal"];           // 「선물 자루」 석탄 — 이번 차례 받는 피해 ×1.5
         if (b.mods[t + "_paintCut"]) dmg *= (1 - b.mods[t + "_paintCut"]);   // 「흘린 페인트」 — 칠한 차례
         if (hero) { heroTotal += Math.max(1, Math.floor(dmg * (1 - heroPct / 100))); return; }
         dmg *= allyStaggerMult(t);
@@ -11231,7 +11323,7 @@ function resolveTurn() {
         setHp(t, curHp(t) - dmg);
         hits.push({ who: t, dmg: dmg, tuned: !!(b.mods[t + "_immune"] && b.mods[t + "_tuned"]) });
         say("　" + memberName(t) + "에게 " + dmg + " 피해　(" + nm + ")" +
-            (b.mods[t + "_immune"] ? (b.mods[t + "_tuned"] ? " (조율)" : " (갑주)") : "") + (b.mods[t + "_fragile"] ? " (강공)" : "") + (b.mods[t + "_gazeMark"] ? " (관조)" : "") +
+            (b.mods[t + "_immune"] ? (b.mods[t + "_tuned"] ? " (조율)" : " (갑주)") : "") + (b.mods[t + "_fragile"] ? " (강공)" : "") + (b.mods[t + "_gazeMark"] ? " (관조)" : "") + (b.mods[t + "_coal"] ? " (석탄)" : "") +
             (stgNow ? " (흐트러짐)" : ""), "heavy", { tags: true });
         if (!alive(t)) say(withJosa(memberName(t), "이") + " 쓰러졌다.", "bad");
         allyStaggerCheck(t);
@@ -11314,6 +11406,7 @@ function resolveTurn() {
     if (b.mods[t + "_immune"]) dmg *= (1 - b.mods[t + "_immune"]);
     if (b.mods[t + "_fragile"]) dmg *= b.mods[t + "_fragile"];
     if (b.mods[t + "_gazeMark"]) dmg *= b.mods[t + "_gazeMark"];   // 「관조」(시네마 송하민) — 이번 차례 받는 피해 ×3
+    if (b.mods[t + "_coal"]) dmg *= b.mods[t + "_coal"];           // 「선물 자루」 석탄 — 이번 차례 받는 피해 ×1.5
     if (b.mods[t + "_paintCut"]) dmg *= (1 - b.mods[t + "_paintCut"]);   // 「흘린 페인트」 — 칠한 차례
     if (t === hero && heroPct) dmg *= (1 - heroPct / 100);
     if (tookFor) dmg *= (1 - tookFor);
@@ -11335,7 +11428,7 @@ function resolveTurn() {
         (b.mods[t + "_guard"] ? " (교정)" : "") +
         (b.mods[t + "_taunt"] ? " (도발)" : "") +
         (b.mods[t + "_immune"] ? (b.mods[t + "_tuned"] ? " (조율)" : " (갑주)") : "") +
-        (b.mods[t + "_fragile"] ? " (강공)" : "") + (b.mods[t + "_gazeMark"] ? " (관조)" : "") +
+        (b.mods[t + "_fragile"] ? " (강공)" : "") + (b.mods[t + "_gazeMark"] ? " (관조)" : "") + (b.mods[t + "_coal"] ? " (석탄)" : "") +
         (t === hero && heroPct ? " (책임)" : "") +
         (covered ? " (대신 받음)" : "") +
         (tookFor ? " (−" + Math.round(tookFor * 100) + "%)" : "") +
@@ -19415,6 +19508,15 @@ function openMail(back, note) {
  *  주가 갈리면 wk 를 통째로 새로 깝니다. 날짜는 기기 시계를 봅니다(우편과 같음).
  */
 function rewardOn() { return typeof ATTEND_DAYS !== "undefined" && typeof WEEKLY_TASKS !== "undefined"; }
+/* 기간 한정 이벤트 미션(data/reward.js EVENT_MISSION, 사용자 지침 2026-12-22) — 기간 안이면 그 표, 아니면 null.
+ * 기간 동안 [보상] 창의 «매일 출석» 자리에 서고, 매일 출석은 쉽니다(rewardDailyOpen). 진행은 S.reward.ev 에 */
+function eventMission(ms) {
+  if (typeof EVENT_MISSION === "undefined" || !EVENT_MISSION) return null;
+  const t = ms == null ? Date.now() : ms;
+  return (t >= dayKeyMs(EVENT_MISSION.from) && t < dayKeyMs(EVENT_MISSION.to)) ? EVENT_MISSION : null;
+}
+function evTaskFull(t) { const r = rewardSync(); return !!(r && r.ev) && (r.ev.prog[t.id] || 0) >= t.need; }
+function evAllFull() { const em = eventMission(); return !!em && em.tasks.every(evTaskFull); }
 
 /* 그 주 월요일의 날짜 열쇠 */
 function weekKeyOf(ms) {
@@ -19442,6 +19544,9 @@ function rewardSync() {
   ["days"].forEach(k => { if (!Array.isArray(r.wk[k])) r.wk[k] = []; });
   ["attend", "prog", "done"].forEach(k => { if (!r.wk[k] || typeof r.wk[k] !== "object") r.wk[k] = {}; });
   if (r.wk.days.indexOf(today) < 0) r.wk.days.push(today);
+  const em = eventMission(now);
+  if (em && (!r.ev || r.ev.id !== em.id)) r.ev = { id: em.id, prog: {}, done: {}, all: false };
+  if (r.ev) ["prog", "done"].forEach(k => { if (!r.ev[k] || typeof r.ev[k] !== "object") r.ev[k] = {}; });
   return r;
 }
 
@@ -19450,6 +19555,7 @@ function rewardCount(id, n) {
   const r = rewardSync();
   if (!r || !n) return;
   r.wk.prog[id] = (r.wk.prog[id] || 0) + n;
+  if (eventMission() && r.ev) r.ev.prog[id] = (r.ev.prog[id] || 0) + n;   // 이벤트 미션 — 기간 안에 한 것만
 }
 
 /* 유리창에 들어섰을 때 출석 창을 저절로 띄울지 (사용자 지침 2026-10-16).
@@ -19466,7 +19572,7 @@ function rewardAutoDue() {
   return tutorSaw("glass");
 }
 
-function rewardDailyOpen() { const r = rewardSync(); return !!r && r.last !== enkDayKey(Date.now()); }
+function rewardDailyOpen() { const r = rewardSync(); return !!r && !eventMission() && r.last !== enkDayKey(Date.now()); }   // 이벤트 미션 기간에는 출석이 쉽니다
 function rewardTaskFull(t) { const r = rewardSync(); return !!r && (r.wk.prog[t.id] || 0) >= t.need; }
 function rewardAllFull() { return WEEKLY_TASKS.every(rewardTaskFull); }
 
@@ -19480,6 +19586,11 @@ function rewardWaiting() {
   WEEKLY_ATTEND.forEach(a => { if (r.wk.days.length >= a.days && !r.wk.attend[a.days]) n++; });
   WEEKLY_TASKS.forEach(t => { if (rewardTaskFull(t) && !r.wk.done[t.id]) n++; });
   if (rewardAllFull() && !r.wk.all) n++;
+  const em = eventMission();
+  if (em && r.ev) {
+    em.tasks.forEach(t => { if (evTaskFull(t) && !r.ev.done[t.id]) n++; });
+    if (evAllFull() && !r.ev.all) n++;
+  }
   return n;
 }
 
@@ -19507,6 +19618,27 @@ function rewardTake(what) {
     const t = WEEKLY_TASKS.find(x => x.id === arg);
     if (!t || r.wk.done[t.id] || !rewardTaskFull(t)) return { ok: false, msg: "아직 받을 수 없습니다." };
     g = t.give; r.wk.done[t.id] = true; label = t.name + " " + t.need + "회";
+  } else if (kind === "ev" || kind === "evall") {
+    const em = eventMission();
+    if (!em || !r.ev) return { ok: false, msg: "이벤트 기간이 아닙니다." };
+    if (kind === "ev") {
+      const t = em.tasks.find(x => x.id === arg);
+      if (!t || r.ev.done[t.id] || !evTaskFull(t)) return { ok: false, msg: "아직 받을 수 없습니다." };
+      g = t.give; r.ev.done[t.id] = true; label = em.name + " — " + t.name + " " + t.need + "회";
+    } else {
+      if (r.ev.all || !evAllFull()) return { ok: false, msg: "아직 받을 수 없습니다." };
+      r.ev.all = true;
+      const got = eventGiveApply(em.all.give);
+      saveVault();
+      divider();
+      say("보상을 받았다 — " + em.all.name, "gain");
+      got.forEach(x => say(x + " 획득.", "gain"));
+      const p = eventGiveId(em.all.give);
+      if (p && p.id.note) say("(" + p.id.note + ")", "sys");
+      const th = evThemeKeep(em);
+      if (th) say("색 테마 「" + th.name + "」" + josa(th.name, "을") + " 이벤트가 끝난 뒤에도 계속 쓸 수 있습니다.", "good");
+      return { ok: true, msg: em.all.name + " — " + got.join("　·　") };
+    }
   } else if (kind === "all") {
     const p = WEEKLY_ALL.pick[+arg];
     if (!p || r.wk.all || !rewardAllFull()) return { ok: false, msg: "아직 받을 수 없습니다." };
@@ -19544,6 +19676,15 @@ function rewardMerge(a, b) {
                first: !!(wa.first || wb.first), attend: or(wa.attend, wb.attend),
                prog, done: or(wa.done, wb.done), all: !!(wa.all || wb.all) };
   }
+  /* 이벤트 미션 — 같은 이벤트면 진행은 큰 쪽, 받은 것은 어느 한쪽이라도 받았으면 받은 것 */
+  const ea = a.ev, eb = b.ev;
+  if (ea && eb && ea.id === eb.id) {
+    const prog = Object.assign({}, ea.prog || {});
+    for (const k in (eb.prog || {})) prog[k] = Math.max(prog[k] || 0, eb.prog[k] || 0);
+    const done = Object.assign({}, ea.done || {});
+    for (const k in (eb.done || {})) if (eb.done[k]) done[k] = true;
+    out.ev = { id: ea.id, prog, done, all: !!(ea.all || eb.all) };
+  } else if (ea || eb) out.ev = (ea && eb) ? ((ea.id > eb.id) ? ea : eb) : (ea || eb);
   return out;
 }
 
@@ -19568,6 +19709,45 @@ function rwFoldGrid(key, items, label, empty) {
   return h;
 }
 
+function evThemeKeep(em) { return (typeof PALETTES !== "undefined" && PALETTES.find(p => p.event === em.id)) || null; }
+/* 이벤트 미션 칸 — 매일 출석 자리. 미션 넷(받으면 원고료) + 모두 달성(인격) */
+function evSection(em, r, giveTxt) {
+  const ev = r.ev || { prog: {}, done: {} };
+  const until = new Date(dayKeyMs(em.to) - 1);
+  const p = eventGiveId(em.all.give);
+  const gauge = (n, need) =>
+    '<span class="rwgauge' + (n >= need ? ' full' : '') + '"><i style="width:' + Math.round(Math.min(n, need) / need * 100) + '%"></i></span>' +
+    '<span class="rwgnum">' + Math.min(n, need) + ' / ' + need + '</span>';
+  const cell = t => {
+    const full = evTaskFull(t), got = !!ev.done[t.id], open = full && !got;
+    return '<div class="slot' + (got ? ' sel' : '') + '"' + (open ? ' data-rw="ev:' + t.id + '"' : '') + '>' +
+      '<div class="' + (full || got ? 'nm' : 'lock') + '">' + (got ? '✓ ' : open ? '● ' : '') + t.name + ' ' + t.need + '회</div>' +
+      '<div class="sub">' + gauge(ev.prog[t.id] || 0, t.need) + '</div>' +
+      '<div class="sub"><span class="star">보상</span> ' + giveTxt(t.give) + '</div>' +
+      '<div class="sub mailfoot"' + (open ? ' style="color:var(--gold)"' : '') + '>' + (got ? '받았습니다' : open ? '<b>눌러서 받기</b>' : '아직') + '</div>' +
+    '</div>';
+  };
+  const doneN = em.tasks.filter(t => ev.done[t.id]).length;
+  const allOpen = evAllFull() && !ev.all;
+  const who = p ? SINNERS[p.who] : null;
+  const idTxt = p ? stars(p.id.star) + ' ' + titleName({ title: p.id.title, name: who.name }) : eventGiveText(em.all.give);
+  return '<div class="rwhead">🎄 ' + em.name + ' — ' + (until.getMonth() + 1) + '월 ' + until.getDate() + '일까지</div>' +
+    '<div class="grid rwgrid">' + em.tasks.map(cell).join("") + '</div>' +
+    '<div class="slot wide evall' + (ev.all ? ' sel' : '') + '"' + (allOpen ? ' data-rw="evall"' : '') + ' style="margin-top:8px">' +
+      '<div class="evallrow">' +
+        (p && who.portrait ? '<img class="evport" src="' + assetURL(who.portrait) + '" alt="">' : '') +
+        '<div>' +
+          '<div class="' + (ev.all || allOpen ? 'nm' : 'lock') + '">' + (ev.all ? '✓ ' : allOpen ? '● ' : '') + em.all.name + '</div>' +
+          '<div class="sub">' + gauge(em.tasks.filter(evTaskFull).length, em.tasks.length) + '</div>' +
+          '<div class="sub"><span class="star">보상</span> ' + idTxt + '' + '</div>' +
+          (evThemeKeep(em) ? '<div class="sub">＋ 색 테마 「' + evThemeKeep(em).name + '」를 이벤트가 끝난 뒤에도 계속 씁니다</div>' : '') +
+          (p && p.id.note ? '<div class="sub" style="font-style:italic">「' + p.id.note + '」</div>' : '') +
+          '<div class="sub mailfoot"' + (allOpen ? ' style="color:var(--gold)"' : '') + '>' +
+            (ev.all ? '받았습니다' : allOpen ? '<b>눌러서 받기</b>' : '미션 넷을 모두 채우면 받습니다') + '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+}
 function openReward(back, note) {
   $modal.classList.add("on");
   const r = rewardSync();
@@ -19582,7 +19762,9 @@ function openReward(back, note) {
   let h = '<h2>' + REWARD_RULE.title + '</h2>' +
     /* 문장마다 한 줄, 줄표(—) 없이, 상자로 묶어서 (사용자 지침 2026-11-06 — 표본실 머리 상자와 같은 꼴, .rwnote) */
     /* 줄 앞 금빛 «·» 는 글머리라 줄표 규칙과 별개(사용자 지침 2026-11-20 — 상점 배정 상자와 통일) */
-    '<div class="rwnote"><ul class="dots"><li>매일 출석은 원고료, 주간 보상은 키우는 재료입니다.</li>' +
+    '<div class="rwnote"><ul class="dots">' +
+    (eventMission() ? '<li>' + eventMission().name + ' 기간에는 매일 출석이 쉬고, 그 자리에 미션이 섭니다.</li>'
+                    : '<li>매일 출석은 원고료, 주간 보상은 키우는 재료입니다.</li>') +
     '<li>하루는 0시에, 주는 <b>월요일 0시</b>에 갈립니다.</li>' +
     '<li>받지 않은 주간 보상은 그때 사라집니다.</li></ul></div>';
   /* 받을 것이 둘 이상이면 한 번에 — 둘 중 하나를 골라야 하는 「모두 달성」 보상만 빼고(v2.28.14, 사용자 지침).
@@ -19605,13 +19787,15 @@ function openReward(back, note) {
              '<div class="sub">' + (got ? '✓ 받음' : now ? '<b style="color:var(--gold)">받기</b>' : '') + '</div>' +
            '</div>';
   };
-  h += '<div class="rwhead">매일 출석</div><div class="attgrid">' + ATTEND_DAYS.map(cell).join("") + '</div>';
+  const em = eventMission();
+  if (em) h += evSection(em, r, giveTxt);
+  else h += '<div class="rwhead">매일 출석</div><div class="attgrid">' + ATTEND_DAYS.map(cell).join("") + '</div>';
   /* 「오늘 몫은 받았습니다. 내일 0시에 다음 칸이 열립니다.」 는 걷었습니다 (사용자 지침 2026-11-06) —
    * 받은 칸에는 「받음」 이 뜨고, 0시에 갈리는 것은 맨 위 안내에 있습니다.
    * 화석 탐사가 열렸으면 «출석마다 지질망치» 한 줄만 남깁니다. */
   /* 이 줄 «오른쪽 끝» 에 [모두 받기] 가 붙습니다 (사용자 지침 2026-11-17 — .rwallrow).
    * 탐사가 아직 안 열려 설명 줄이 없으면 손잡이만 그 자리에 섭니다. */
-  const digHint = digOpen()
+  const digHint = (digOpen() && !em)
     ? iconMini(DIG_BRUSH) + '매일 출석할 때마다 ' + DIG_BRUSH + ' ' + DIG_RULE.brushDaily + '개를 함께 받습니다.'
     : '';
   if (digHint || allBtn2)
@@ -20740,16 +20924,28 @@ const PALETTES = [
   /* 축제의 날 — 2장을 마치면 열립니다(사용자 지침 2026-12-21). 짙은 녹색 바탕 · 분홍 강조.
    * 기본 「먹과 붓」을 쓰던 사람은 2장을 마친 상태면 한 번 이 테마로 갈아 줍니다(paletteFestaOnce) */
   { key: "festa",   name: "축제의 날",      sub: "초록 잔디 위로 분홍 풍선이 떠오른다.", need: "ch2",
-    sw: ["#0b1510", "#1a2d22", "#ff7eb6", "#eaf5ec"] }
+    sw: ["#0b1510", "#1a2d22", "#ff7eb6", "#eaf5ec"] },
+  /* 성탄 전야 — 이벤트 테마(사용자 지침 2026-12-22). 크리스마스 빨강 바탕 · 전나무 초록 테두리 · 호랑가시 초록 강조.
+   * 기본(검정 · 금)과 비슷하다는 말씀에 바탕을 확실히 붉게, 강조는 초록으로. 「붐은 온다」(빨강 · 노랑)· 「축제의 날」(초록 바탕 · 분홍)과도 갈립니다.
+   * event — 그 이벤트 미션(data/reward.js EVENT_MISSION.id) 기간에는 누구나 쓰고 저절로 입혀지며(paletteEventOnce),
+   *         끝난 뒤에는 그 미션을 모두 마친 사람에게만 남습니다(paletteEventEarned) */
+  { key: "noel",    name: "성탄 전야",      sub: "나쁜 아이 명단은 오늘도 길어진다.", event: "xmas2026",
+    sw: ["#2a0b10", "#4a141d", "#6fdc95", "#fff6ee"] }
 ];
 function paletteBy(key) { return PALETTES.find(p => p.key === key) || null; }
 function paletteOpen(p) {
+  if (p.event) return paletteEventLive(p) || paletteEventEarned(p);   // 이벤트 테마(성탄 전야) — 기간 중이거나 미션을 모두 마쳤으면
   if (p.need && !(S && S.cleared && S.cleared[p.need])) return false;
   if (p.needMirror && !(S && S.mirrorDone && S.mirrorDone[p.needMirror])) return false;
   return true;
 }
 /* 잠긴 테마 칸에 적는 말 — «5장을 마치면» · «거울굴절철도 3호선을 마치면» */
 function paletteLockText(p) {
+  if (p.event) {
+    const em = (typeof EVENT_MISSION !== "undefined" && EVENT_MISSION && EVENT_MISSION.id === p.event) ? EVENT_MISSION : null;
+    if (em && Date.now() < dayKeyMs(em.from)) { const d = new Date(dayKeyMs(em.from)); return (d.getMonth() + 1) + "월 " + d.getDate() + "일에 열립니다"; }
+    return "이벤트 한정 — " + (em ? em.name : "이벤트 미션") + "을 모두 마친 분만";
+  }
   if (p.needMirror) {
     const m = (typeof MIRROR_TIERS !== "undefined") && MIRROR_TIERS.find(x => x.key === p.needMirror);
     return (m ? m.name : p.needMirror) + "을 마치면 열립니다";
@@ -20782,10 +20978,37 @@ function paletteFestaOnce() {
   Store.set(PALETTE_KEY, "festa");
   say("색 테마가 「축제의 날」로 바뀌었습니다　—　[설정] 의 «색 테마» 칸에서 다시 고를 수 있습니다.", "sys");
 }
+/* 이벤트 테마 — 이벤트 미션 기간인가 · 그 미션을 모두 마쳤는가(S.reward.ev 가 그 이벤트이고 미션 넷이 다 찼거나 모두 달성을 받음) */
+function paletteEventLive(p) { const em = eventMission(); return !!(em && em.id === p.event); }
+function paletteEventEarned(p) {
+  const ev = S && S.reward && S.reward.ev;
+  if (!ev || ev.id !== p.event) return false;
+  if (ev.all) return true;
+  const em = (typeof EVENT_MISSION !== "undefined" && EVENT_MISSION && EVENT_MISSION.id === p.event) ? EVENT_MISSION : null;
+  return !!em && em.tasks.every(t => (ev.prog && ev.prog[t.id] || 0) >= t.need);
+}
+/* 이벤트 기간에 들어서면 이 기기에서 한 번 그 테마로 갈아 입힙니다(사용자 지침 2026-12-22 — «기본으로 지급하고 자동으로 선택»).
+ * 쓰던 테마는 EVENT_PREV_KEY 에 적어 두었다가, 끝난 뒤 잠기면 그것으로 돌려 놓습니다(paletteCheck). 기간 중에 다시 바꾼 사람은 그대로 둡니다 */
+const EVENT_ONCE_KEY = "rash_company_palette_event_v1", EVENT_PREV_KEY = "rash_company_palette_event_prev_v1";
+function paletteEventOnce() {
+  const p = PALETTES.find(x => x.event && paletteEventLive(x));
+  if (!p || Store.get(EVENT_ONCE_KEY) === p.event) return;
+  Store.set(EVENT_ONCE_KEY, p.event);
+  if (paletteNow() === p.key) return;
+  Store.set(EVENT_PREV_KEY, paletteNow());
+  Store.set(PALETTE_KEY, p.key);
+  say("색 테마가 「" + p.name + "」" + josa(p.name, "으로") + " 바뀌었습니다　—　이벤트 기간 동안 누구나 쓸 수 있고, [설정] 의 «색 테마» 칸에서 다시 고를 수 있습니다.", "sys");
+}
 function paletteCheck() {
   paletteFestaOnce();
+  paletteEventOnce();
   const p = paletteBy(paletteNow());
-  if (p && !paletteOpen(p)) { Store.del(PALETTE_KEY); applyPalette("ink"); }
+  if (p && !paletteOpen(p)) {
+    /* 이벤트 테마가 잠겼으면 갈아 입히기 전에 쓰던 테마로(그것도 잠겼으면 기본) */
+    const prev = p.event ? paletteBy(Store.get(EVENT_PREV_KEY)) : null;
+    if (prev && prev.key !== "ink" && paletteOpen(prev)) { Store.set(PALETTE_KEY, prev.key); applyPalette(prev.key); }
+    else { Store.del(PALETTE_KEY); applyPalette("ink"); }
+  }
   else applyPalette(paletteNow());
 }
 /* ── 색 테마가 새로 열렸다 ──────────────────────────────────────
@@ -27524,6 +27747,7 @@ function outlineEnd(won) {
   /* 개요구축 업적 — 완주한 순간의 편성으로 봅니다(clear: "outline:clear"). 받는 것은 본 보관함에 */
   if (won) checkAchievements(null, "outline:clear");
   outlineSwapOut();
+  if (won) rewardCount("outline", 1);   // 이벤트 미션 「개요구축 클리어」 — 본 보관함으로 돌아온 뒤에 셉니다
   outlineClear();
   try { Store.set(OUTLINE_LAST_KEY, JSON.stringify(rec)); } catch (e) {}
   pushOutlineRecord(rec);   // 진짜 보관함 쪽에 — 최근 세 판(기록 창 · 내보내기 파일)
