@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.7.4";
+const VERSION = "3.7.5";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -5262,6 +5262,9 @@ function giftIconHTML(g, dim) {
   /* 화석 기프트는 아이콘 칸에 호박색 딱지(sf) — 그 칸을 품은 카드도 CSS(:has)가 따라 칠합니다 */
   return (g && g.fossil) ? h.replace('<span class="ic', '<span class="ic sf') : h;
 }
+/* 기프트 딱지의 빛깔 — 카드 아이콘 테두리(.ic.s1~s4 · 화석 .sf)와 같은 갈래 (사용자 지침 2026-12-22).
+ * 기록칸 아래 장착 줄(renderGifts)이 씁니다. 색 값은 index.html 의 #gifts .gift.s1 … */
+function giftTone(g) { return (g && g.fossil ? "sf " : "") + "s" + ((g && g.star) || 1); }
 function rnd(n) { return Math.floor(Math.random() * n); }
 
 /* ── 지원 작성위원 ────────────────────────────────────────────
@@ -7440,7 +7443,7 @@ function renderGifts() {
   const esc = t => String(t || "").replace(/<[^>]*>/g, "").replace(/"/g, "&quot;");
   box.innerHTML = (list.length || perks.length)
     ? '<span class="rowlabel">E.G.O 기프트</span><span class="rowbar">|</span>' +
-      list.map((gf, i) => '<span class="gift" data-ginfo="' + i + '" title="' + esc(gf.desc) + '">' + iconMini(gf.name) +
+      list.map((gf, i) => '<span class="gift ' + giftTone(gf) + '" data-ginfo="' + i + '" title="' + esc(gf.desc) + '">' + iconMini(gf.name) +
                        '<span class="star">' + stars(gf.star) + '</span><span class="gtx"> ' + giftLabel(gf) + '</span></span>').join("") +
       perks.map((p, j) => '<span class="perk" data-ginfo="' + (list.length + j) + '" title="' + esc(p.desc) + '">' +
                        iconMini(p.name) + '<span class="gtx">' + p.name + '</span></span>').join("")
