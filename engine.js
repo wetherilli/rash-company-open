@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.8.1";
+const VERSION = "3.8.2";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -27747,7 +27747,7 @@ function outlineEnd(won) {
   /* 개요구축 업적 — 완주한 순간의 편성으로 봅니다(clear: "outline:clear"). 받는 것은 본 보관함에 */
   if (won) checkAchievements(null, "outline:clear");
   outlineSwapOut();
-  if (won) rewardCount("outline", 1);   // 이벤트 미션 「개요구축 클리어」 — 본 보관함으로 돌아온 뒤에 셉니다
+  if (won) rewardCount("outline", 1);   // 이벤트 미션 「마감전야 클리어」 — 본 보관함으로 돌아온 뒤에 셉니다
   outlineClear();
   try { Store.set(OUTLINE_LAST_KEY, JSON.stringify(rec)); } catch (e) {}
   pushOutlineRecord(rec);   // 진짜 보관함 쪽에 — 최근 세 판(기록 창 · 내보내기 파일)

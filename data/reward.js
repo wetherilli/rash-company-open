@@ -77,7 +77,7 @@ const WEEKLY_ALL = {
  *  from 0시부터 to 0시 전까지 [보상] 창의 «매일 출석» 자리에 이 칸이 섭니다.
  *  그동안 매일 출석은 쉽니다 — 칸 수가 멈췄다가 to 부터 다음 칸이 이어집니다(지질망치 출석 몫도 함께 쉼).
  *  주간 출석 · 주간 과제는 그대로입니다.
- *  tasks 의 id 는 세는 것 — enk · mirror · rail · pull(주간 과제와 같은 자리에서 셉니다) · outline(개요구축 완주).
+ *  tasks 의 id 는 세는 것 — enk · mirror · rail · pull(주간 과제와 같은 자리에서 셉니다) · outline(마감전야 완주).
  *  기간 안에 한 것만 셉니다. all 은 넷을 다 «받으면»(채우면) 받는 것. id 를 바꾸면 진행이 처음으로 돌아갑니다. */
 const EVENT_MISSION = {
   id: "xmas2026",
@@ -88,7 +88,7 @@ const EVENT_MISSION = {
     { id: "enk",     name: "엔케팔린 쓰기",        need: 10, give: { codex: 3 } },
     { id: "mirror",  name: "거울 던전 완주",       need: 3,  give: { codex: 3 } },
     { id: "rail",    name: "거울굴절철도 완주",    need: 1,  give: { codex: 3 } },
-    { id: "outline", name: "개요구축 클리어",      need: 1,  give: { codex: 3 } }
+    { id: "outline", name: "마감전야 클리어",      need: 1,  give: { codex: 3 } }
   ],
   all: { name: "크리스마스 미션 모두 달성",
          give: { id: { who: "kim_taeseong", star: 3, title: "크리스마스의 악몽" } } }
