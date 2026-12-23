@@ -85,10 +85,10 @@ const EVENT_MISSION = {
   from: "2026-12-24",
   to:   "2026-12-28",          // 이날 0시에 닫힙니다 — 27일(일)까지
   tasks: [
-    { id: "enk",     name: "엔케팔린 쓰기",        need: 10, give: { money: 100 } },
-    { id: "mirror",  name: "거울 던전 완주",       need: 3,  give: { money: 100 } },
-    { id: "rail",    name: "거울굴절철도 완주",    need: 1,  give: { money: 100 } },
-    { id: "outline", name: "개요구축 클리어",      need: 1,  give: { money: 100 } }
+    { id: "enk",     name: "엔케팔린 쓰기",        need: 10, give: { codex: 3 } },
+    { id: "mirror",  name: "거울 던전 완주",       need: 3,  give: { codex: 3 } },
+    { id: "rail",    name: "거울굴절철도 완주",    need: 1,  give: { codex: 3 } },
+    { id: "outline", name: "개요구축 클리어",      need: 1,  give: { codex: 3 } }
   ],
   all: { name: "크리스마스 미션 모두 달성",
          give: { id: { who: "kim_taeseong", star: 3, title: "크리스마스의 악몽" } } }

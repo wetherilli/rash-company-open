@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.8.0";
+const VERSION = "3.8.1";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -13802,7 +13802,7 @@ function noticeData() {
              : (typeof SHOP_NOTICE !== "undefined" && SHOP_NOTICE) ? [SHOP_NOTICE] : [];
   let best = null;
   list.forEach(n => {
-    if (!n || !schedStarted(n)) return;
+    if (!n || !schedStarted(n) || schedEnded(n)) return;   // end 가 지난 알림은 빠집니다(크리스마스 알림 — 사용자 지침 2026-12-23)
     const t = n.start ? schedMs(n.start) : -Infinity;
     if (!best || t >= (best.start ? schedMs(best.start) : -Infinity)) best = n;
   });
