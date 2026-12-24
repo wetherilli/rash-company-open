@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.8.3";
+const VERSION = "3.8.4";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -3189,9 +3189,9 @@ function regrantPackPerk(packId, upgrade, killsBefore) {
 /* 갈림길의 세 갈래를 «카드» 로 세웁니다 (사용자 지침 2026-10-14 — 글줄로 적으니 안 읽혔습니다).
  * 카드 하나가 길 하나입니다: 어느 길인지 · 팩 이름 · 그 팩이 주는 특전(아이콘 · 이름 · 효과).
  * 카드를 누르면 그 길로 들어갑니다 — 예전의 경로 손잡이 셋을 이 카드가 대신합니다.
- * 위에는 지금 들고 있는 특전을 딱지로 늘어놓습니다. 다시 뽑거나 소리를 들으면 통째로 다시 그립니다.
- * onPick(팩) 은 packGateChoices 가 넘겨줍니다(들어가기 · 소리 듣기 둘 다 그쪽이 가릅니다). */
-function drawPackGate(shown, heardId, picking, onPick) {
+ * 위에는 지금 들고 있는 특전을 딱지로 늘어놓습니다. 다시 뽑으면 통째로 다시 그립니다.
+ * onPick(팩) 은 packGateChoices 가 넘겨줍니다. */
+function drawPackGate(shown, onPick) {
   /* 어비스 거울 던전 — 강화 선택지는 이름 앞에 「뒤섞인」, 붉은 카드(.enh), 강화된 특전으로 보입니다.
    * 고르면 보이는 사본 그대로 넘깁니다 — enterPack 이 id 로 본래 팩을 다시 찾습니다. */
   const enhAt = shown.map(p => !!(p && deepRule() && deepGateEnh(p.id)));
@@ -3217,16 +3217,15 @@ function drawPackGate(shown, heardId, picking, onPick) {
          bound.map(b => '<span class="perk" title="' + b.desc.replace(/"/g, "&quot;") + '">' +
                           iconMini(b.icon) + b.name + '</span>').join("") +
          '<span class="pgbmult">완주 보상 ×' + bindRewardMult(bound.map(b => b.id)) + '</span></div>';
-  if (picking) h += '<div class="pghint">소리를 들을 길을 고르십시오.</div>';
   h += '<div class="grid three">';
   shown.forEach((p, i) => {
     if (!p) return;
     const k = p.perk;
     /* 좁은 화면에서는 세 칸을 나란히 두고 아이콘 · 팩 이름만 가운데로 (사용자 지침 2026-10-16) —
      * .pgic 은 그 자리에서만 보이는 큰 아이콘이고, 길 이름 · 특전 글은 감춥니다(index.html) */
-    h += '<div class="slot pgcard' + (heardId === p.id ? ' heard' : '') + (enhAt[i] ? ' enh' : '') + '" data-pg="' + i + '"' + (k ? ' title="' + (k.name + " — " + k.desc).replace(/"/g, "&quot;") + '"' : '') + '>' +
+    h += '<div class="slot pgcard' + (enhAt[i] ? ' enh' : '') + '" data-pg="' + i + '"' + (k ? ' title="' + (k.name + " — " + k.desc).replace(/"/g, "&quot;") + '"' : '') + '>' +
            (k ? '<div class="pgic">' + iconHTML(k.name) + '</div>' : '') +
-           '<div class="pgpath">' + PACK_PATH_NAME[i] + (heardId === p.id ? '　· 들어 봄' : '') + '</div>' +
+           '<div class="pgpath">' + PACK_PATH_NAME[i] + '</div>' +
            '<div class="nm">' + p.name + '</div>' +
            (k ? '<div class="pgperk">' + iconHTML(k.name) +
                   '<div><div class="pgname">' + k.name + '</div><div class="sub">' + k.desc + '</div></div>' +
@@ -17187,6 +17186,7 @@ function bindApply(ids) {
 /* ── 테마팩 도감 (사용자 지침 2026-11-18) ───────────────────────
  *  거울 던전에 서는 모든 테마팩과 그 특전을 한자리에서 봅니다. 돌입 준비 화면의 엔케팔린 줄
  *  오른쪽 [테마팩 도감] 으로 엽니다(테마팩 갈래 — 노말 · 하드 · 익스트림 · 어비스).
+ *  갈림길의 손잡이 줄에서도 엽니다(packGateChoices — 사용자 지침 2026-12-24, 「소리 듣기」 자리).
  *
  *  ■ 갈래(필터) — 전체 · 일반 · 상층부 전용(railOnly — 익스트림 마지막 갈림길) · 어비스 전용(deepOnly — 4·5층)
  *  ■ 가림 — «들어가 본 팩» 만 보입니다(사용자 지침 2026-11-18). 갈림길에서 그 팩을 고른 적이 있으면(enterPack —
@@ -17625,12 +17625,10 @@ function buildMirrorRunScenes(rule, ids) {
  *    가운데·오른쪽 세 갈래(각각 data/mirrorpacks.js 의 테마팩 하나)를
  *    보여 줍니다. 손잡이 넷:
  *      경로 셋 중 하나 — 그 팩으로 들어갑니다(전투 시작).
- *      소리 듣기(황금교본 1) — 먼저 이 손잡이를 누르고 경로 하나를
- *        고르면, 그 팩 적 셋의 intro 대사만 보여 줍니다(들어가지는
- *        않습니다). 이 화면 한 번(=지금 보여 준 셋)에 딱 한 번만 씁니다.
+ *      테마팩 도감 — openPackCodex(). 횟수 제한 없음. 예전의 「소리 듣기」
+ *        자리입니다(사용자 지침 2026-12-24).
  *      다른 길로(황금교본 2) — 지금 보여 준 셋을 통째로 다시 뽑습니다.
- *        같은 팩이 다시 나올 수 있습니다(사용자 지침 — 겹쳐도 됨). 다시
- *        뽑으면 「소리 듣기」를 다시 한 번 쓸 수 있습니다.
+ *        같은 팩이 다시 나올 수 있습니다(사용자 지침 — 겹쳐도 됨).
  *      유리창으로 나가기 — glass(). 아래 체크포인트 덕분에 언제든
  *        나갔다가 이어할 수 있습니다.
  *
@@ -17658,10 +17656,9 @@ function buildMirrorRunScenes(rule, ids) {
  *    guaranteeRailPackOnFinalRound 가 있으면, 보여 주는 셋 중 하나는
  *    무조건 거울굴절철도 팩(1호선·2호선 중 무작위, 열려 있는 쪽만)입니다.
  */
-/* 소리 듣기 · 다른 길로 — 황금교본 값은 없애고 갈림길마다 횟수만 둡니다 (사용자 지침 2026-10-16).
+/* 다른 길로 — 황금교본 값은 없애고 갈림길마다 횟수만 둡니다 (사용자 지침 2026-10-16).
  * 쓴 횟수와 지금 보여 주는 세 갈래는 S.railSave.gate 에 실어 둡니다 — 유리창에 나갔다
  * 이어하기로 돌아와도 횟수가 다시 차지 않고, 세 갈래도 새로 뽑히지 않습니다(공짜 다시 뽑기 구멍). */
-const MIRROR_SOUND_MAX  = 1;    // 한 갈림길에서 소리 듣기
 const MIRROR_REROLL_MAX = 3;    // 한 갈림길에서 다른 길로
 const PACK_PATH_NAME = ["왼쪽 길", "가운데 길", "오른쪽 길"];
 
@@ -17879,39 +17876,22 @@ function openPackGate(rule, round, clearedPacks) {
   let g = rs && rs.gate;
   const back = g && g.round === round && (g.shown || []).map(id => MIRROR_PACKS.find(p => p.id === id));
   if (!back || !back.length || back.some(p => !p)) {
-    g = { round: round, shown: drawPackChoices(rule, round, clearedPacks).map(p => p.id), heard: null, sound: 0, reroll: 0 };
+    g = { round: round, shown: drawPackChoices(rule, round, clearedPacks).map(p => p.id), reroll: 0 };
     if (rs) { rs.gate = g; saveVault(); }
   }
-  packGateChoices(rule, round, clearedPacks, g.shown.map(id => MIRROR_PACKS.find(p => p.id === id)), g.heard, false, g);
+  packGateChoices(rule, round, clearedPacks, g.shown.map(id => MIRROR_PACKS.find(p => p.id === id)), g);
 }
 
-/* shown — 지금 보여 주는 세 갈래. heardId — 이 셋에서 「소리 듣기」로 이미
- * 들어 본 팩 id(한 번만). picking — 「소리 듣기」를 누르고 어느 경로의
- * 소리를 들을지 고르는 중인가. 다른 길로/소리 듣기는 처음의 이형우 대사를
+/* shown — 지금 보여 주는 세 갈래. 다른 길로는 처음의 이형우 대사를
  * 다시 읊지 않고, 이 함수만 다시 불러 손잡이 줄만 새로 그립니다. */
-function packGateChoices(rule, round, clearedPacks, shown, heardId, picking, g) {
+function packGateChoices(rule, round, clearedPacks, shown, g) {
   S.waiting = true;
-  g = g || { round: round, shown: shown.map(p => p.id), heard: heardId, sound: 0, reroll: 0 };
-  const soundLeft  = Math.max(0, MIRROR_SOUND_MAX - (g.sound || 0));
+  g = g || { round: round, shown: shown.map(p => p.id), reroll: 0 };
   const rerollLeft = Math.max(0, mirrorRerollMax() - (g.reroll || 0));
-  const canSound  = !picking && !heardId && soundLeft > 0;
-  const canReroll = !picking && rerollLeft > 0;
+  const canReroll = rerollLeft > 0;
 
   /* 길을 고르는 것은 로그의 카드입니다(drawPackGate). 아래 손잡이 줄에는 곁가지 셋만 남습니다. */
-  drawPackGate(shown, heardId, picking, p => {
-    if (picking) {
-      if (soundLeft <= 0) return;
-      g.sound = (g.sound || 0) + 1;
-      g.heard = p.id;
-      $log.querySelectorAll(".packgate").forEach(el => el.parentNode.removeChild(el));   // 소리 글이 카드 «위» 에 서도록
-      say("→ " + p.name + "에서 새어 나오는 소리 —", "sys");
-      p.foes.forEach(f => say((FOES[f] && FOES[f].intro) || "낌새가 흐릿하다.", "d"));
-      deepHearMix(p);   // 어비스 거울 던전 — 무엇이 섞였는가
-      saveVault();
-      render();
-      packGateChoices(rule, round, clearedPacks, shown, p.id, false, g);
-      return;
-    }
+  drawPackGate(shown, p => {
     S.waiting = false;
     $log.querySelectorAll(".packgate").forEach(el => el.parentNode.removeChild(el));
     say("→ " + p.name, "sys");
@@ -17919,28 +17899,26 @@ function packGateChoices(rule, round, clearedPacks, shown, heardId, picking, g) 
   });
 
   buttons(([
-    { label: "소리 듣기 (" + soundLeft + "/" + MIRROR_SOUND_MAX + ")", cls: "ghost", disabled: !canSound,
-      fn: () => { say("→ 소리 듣기.", "sys"); packGateChoices(rule, round, clearedPacks, shown, heardId, true, g); } },
+    /* 도감은 창이라 갈림길은 그대로 뒤에 서 있습니다 — 닫기만 하면 됩니다 */
+    { label: "테마팩 도감", cls: "ghost", fn: () => openPackCodex(closeModal) },
     { label: "다른 길로 (" + rerollLeft + "/" + mirrorRerollMax() + ")", cls: "ghost", disabled: !canReroll,
       fn: () => {
         const fresh = drawPackChoices(rule, round, clearedPacks);
         g.reroll = (g.reroll || 0) + 1;
         g.shown = fresh.map(p => p.id);
-        g.heard = null;
         saveVault();
         say("→ 다른 길로.", "sys");
         render();
-        packGateChoices(rule, round, clearedPacks, fresh, null, false, g);
+        packGateChoices(rule, round, clearedPacks, fresh, g);
       } },
     /* 갈림길에서 나가면 진행(railSave)이 남아 다음에 이 갈림길부터 이어합니다 — 그래서 «저장하고 나가기»(사용자 지침 2026-11-28) */
     { label: "저장하고 나가기", cls: "ghost", fn: () => { S.waiting = false; saveVault(); glass(); } },
     /* 영원 — 여기까지 내려온 것으로 마칩니다(완주 보상은 이때) */
-    (rule.deep && eternalFloor(round) && !picking)
+    (rule.deep && eternalFloor(round))
       ? { label: "여기서 마치기", cls: "ghost",
-          fn: () => { say("→ 여기서 마칠까?", "sys"); eternalStop(() => packGateChoices(rule, round, clearedPacks, shown, heardId, false, g)); } }
+          fn: () => { say("→ 여기서 마칠까?", "sys"); eternalStop(() => packGateChoices(rule, round, clearedPacks, shown, g)); } }
       : null
-  ]).filter(Boolean).concat(picking ? [{ label: "그만두기", cls: "ghost",
-      fn: () => packGateChoices(rule, round, clearedPacks, shown, heardId, false, g) }] : []));
+  ]).filter(Boolean));
 }
 
 function startMirror(tier, preIds, boons, binds) {
@@ -24275,17 +24253,22 @@ function deepBest() {
   return best;
 }
 
+/* 지금 쓰는 영원 사다리 — 예약된 것(ETERNAL_RULE.next)의 시각이 지났으면 그것, 아니면 바탕 */
+function eternalLadder() {
+  const n = ETERNAL_RULE.next;
+  return (n && schedStarted(n)) ? n : ETERNAL_RULE;
+}
 /* 4·5층 i 번째 자리의 바탕 수치 */
 function deepStepBase(n, i) {
   const row = DEEP_STEPS[Math.min(DEEP_STEPS.length, n - deepFirstFloor() + 1) - 1];
   const b = row[Math.min(2, i)];
   if (!eternalFloor(n)) return b;
   /* 영원(6층~) — 5층 값에서 층마다 곱합니다(ETERNAL_RULE 머리말) */
-  const E = ETERNAL_RULE, k = n - MIRROR_DEEP.packRounds;
+  const E = eternalLadder(), k = n - MIRROR_DEEP.packRounds;
   const early = Math.min(k, E.defEarlyUntil - MIRROR_DEEP.packRounds);
   return { hp:  Math.round(b.hp * Math.pow(E.growth.hp, k) / 50) * 50,
            atk: Math.round(b.atk * Math.pow(E.growth.atk, k)),
-           def: b.def + Math.round(E.defEarly * early) + E.defLate * Math.max(0, k - early) };
+           def: b.def + Math.round(E.defEarly * early + E.defLate * Math.max(0, k - early)) };
 }
 
 /* ── 영원 — 어비스 6층부터 끝없이 (사용자 지침 2026-11-28, data/mirrorpacks.js 의 ETERNAL_RULE) ──
@@ -24632,7 +24615,7 @@ function deepOpen() {
 /* ── 뒤섞인 거울 — 강화 선택지의 적이 다른 적의 기믹을 빌려 입습니다 ──
  *  빌려 주는 쪽 — 1~3층은 익스트림 테마팩의 적(본편에서 만난 팩만), 4·5층은 심층 전용 팩의 적
  *  (사용자 지침 — «전용 팩에서 빌려오는 기믹»). 철도 종점은 빌려 주지 않습니다(«만나 봐야 안다»).
- *  제가 이미 가진 기믹은 안 빌립니다. 무엇을 빌릴지는 그 팩을 처음 들여다볼 때(소리 듣기 · 들어가기)
+ *  제가 이미 가진 기믹은 안 빌립니다. 무엇을 빌릴지는 그 팩에 들어갈 때
  *  정해 S.railSave.deepMix 에 적어 둡니다 — 들은 것과 실제로 서는 것이 같고, 나갔다 이어해도 그대로입니다.
  *
  *  fields 는 mirrorFoeCopy 가 옮겨 적는 칸 그대로입니다. 그림(aoeImg · counterImg · rageImg)은
@@ -24836,7 +24819,6 @@ function deepFacts(r, o) {
   o.자세히 = "익스트림 거울 던전의 세 층을 지난 뒤, 상층부 아래로 두 층을 더 내려갑니다. " +
              "1~3층의 셋째 갈래는 «뒤섞인» 갈래입니다 — 적이 다른 것의 버릇을 빌려 입고 조금 더 세게 서지만, 특전도 더 셉니다. " +
              "4·5층에는 어비스 전용 테마팩과 완주해 본 거울굴절철도의 팩이 서고, 갈래가 모두 «뒤섞인» 갈래입니다(버릇 둘씩). " +
-             "소리를 들어 보면 무엇이 섞였는지 압니다. " +
              "층을 넘길 때마다 그 자리에서 몫을 받고, 다섯 층을 다 넘기면 완주 삯을 받습니다. " +
              "지면 그 층의 갈림길로 돌아가 다시 고릅니다. 유리창으로 나가면 다음에 그 층의 갈림길부터 이어합니다. " +
              "<b>아래의 «영원 모드» 를 켜 두면, 다섯 층을 넘긴 뒤 끝없이 더 내려갈지 묻습니다</b> — 층마다 더 단단하고 사나워지며, " +
@@ -24844,14 +24826,6 @@ function deepFacts(r, o) {
   return o;
 }
 
-/* ── 「소리 듣기」 때 섞을 것을 정해 둡니다(무엇인지는 말하지 않음 — 사용자 지침 2026-12-07) ──  */
-function deepHearMix(p) {
-  if (!deepRule()) return;
-  const mix = deepMixFor(p, deepFloorNow(), deepGateEnh(p.id));
-  if (!mix) return;
-  /* 무엇이 섞였는지는 말하지 않습니다(사용자 지침 2026-12-07) — 여기서는 정해서 적어 두기만 합니다 */
-  saveVault();
-}
 
 
 
