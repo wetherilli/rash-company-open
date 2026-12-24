@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.8.2";
+const VERSION = "3.8.3";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -19628,16 +19628,18 @@ function rewardTake(what) {
     } else {
       if (r.ev.all || !evAllFull()) return { ok: false, msg: "아직 받을 수 없습니다." };
       r.ev.all = true;
-      const got = eventGiveApply(em.all.give);
+      const p = eventGiveId(em.all.give);
+      const isNew = !!(p && !S.owned[p.key]);      // 넣어 주기 «전에» 봅니다 — 겹치면 파편으로 돌아와 빛이 없습니다(교환소와 같게)
+      const got = eventGiveApply(em.all.give);     // 한 줄 글입니다(giveApply 처럼 배열이 아님)
       saveVault();
       divider();
       say("보상을 받았다 — " + em.all.name, "gain");
-      got.forEach(x => say(x + " 획득.", "gain"));
-      const p = eventGiveId(em.all.give);
+      say(got + (isNew ? " 획득." : ""), "gain");
       if (p && p.id.note) say("(" + p.id.note + ")", "sys");
       const th = evThemeKeep(em);
       if (th) say("색 테마 「" + th.name + "」" + josa(th.name, "을") + " 이벤트가 끝난 뒤에도 계속 쓸 수 있습니다.", "good");
-      return { ok: true, msg: em.all.name + " — " + got.join("　·　") };
+      return { ok: true, msg: em.all.name + " — " + got,
+               flash: isNew ? { star: p.id.star, line: p.id.note || null } : null };
     }
   } else if (kind === "all") {
     const p = WEEKLY_ALL.pick[+arg];
@@ -19860,8 +19862,10 @@ function openReward(back, note) {
       const rc = el.getBoundingClientRect();
       const res = rewardTake(el.dataset.rw);
       render();
-      openReward(back, res);
-      if (res && res.ok) pxAt("gain", rc, { mid: true });
+      const show = () => { openReward(back, res); if (res && res.ok) pxAt("gain", rc, { mid: true }); };
+      /* 인격을 새로 얻었으면 교환소와 같은 초록빛을 먼저 터뜨립니다(사용자 보고 2026-12-24) */
+      if (res && res.flash) starFlash(res.flash.star, res.flash.line, show, true);
+      else show();
     };
   });
   const allBtn = document.getElementById("rwall");
@@ -19871,10 +19875,15 @@ function openReward(back, note) {
       .map(el => ({ key: el.dataset.rw, rc: el.getBoundingClientRect() }));
     const got = cells.map(c => ({ c: c, res: rewardTake(c.key) })).filter(x => x.res && x.res.ok);
     render();
-    openReward(back, got.length
-      ? { ok: true, msg: got.length + "개를 받았습니다.<br>" + got.map(x => x.res.msg).join("<br>") }
-      : { ok: false, msg: "받을 수 있는 것이 없습니다." });
-    got.forEach((x, i) => setTimeout(() => pxAt("gain", x.c.rc, { mid: true }), i * 120));
+    const show = () => {
+      openReward(back, got.length
+        ? { ok: true, msg: got.length + "개를 받았습니다.<br>" + got.map(x => x.res.msg).join("<br>") }
+        : { ok: false, msg: "받을 수 있는 것이 없습니다." });
+      got.forEach((x, i) => setTimeout(() => pxAt("gain", x.c.rc, { mid: true }), i * 120));
+    };
+    const fl = got.map(x => x.res.flash).find(Boolean);
+    if (fl) starFlash(fl.star, fl.line, show, true);
+    else show();
   };
   $sheet.querySelectorAll("[data-rwfold]").forEach(el => {
     /* 창을 닫은 뒤 늦게 오는 toggle 은 받지 않습니다 — [닫기] 가 접어 둔 것을 도로 펴지 않게 */
