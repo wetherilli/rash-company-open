@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.9.2";
+const VERSION = "3.9.3";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -21317,8 +21317,26 @@ let SET_SEC_OPEN = {};
 let SET_PAL_OPEN = false;   // 설정의 색 테마 칸을 펼쳐 두었는가
 /* ── 가로 화면 (사용자 지침 2026-12-27) ─────────────────────────────
  *  휴대전화를 눕혔을 때 두 칸 배치(index.html 의 html.landui)를 쓸지 — 이 기기에만 기억합니다.
- *  웹은 화면을 억지로 돌릴 수 없습니다. 앱으로 깐 안드로이드에서만 lock 이 들어 저절로 눕고,
- *  나머지(아이폰 · 브라우저 창)는 기기를 눕히면 바뀝니다. 세워 들면 예전 배치 그대로입니다. */
+ *  기기의 자동 회전 · 세로 고정과 관련없이 이 토글로 눕습니다(사용자 지침 2026-12-27) — 게임을 index.html 첫머리의
+ *  «가로 화면 껍데기» 안에 넣어 90도 돌려 그립니다. 앱 · 전체 화면의 안드로이드는 방향 잠금(lock)이 들어 정말로 돌고,
+ *  그때는 껍데기가 돌리지 않습니다. 껍데기는 문서를 열 때 서므로 처음 켤 때는 새로고침이 한 번 필요합니다 —
+ *  유리창에서는 바로, 전투 · 이야기 중에는 진행을 잃지 않게 유리창으로 나갈 때(glass) 합니다. */
+const LAND_SHELL = (() => { try { return window.parent !== window && window.parent.__rashShell ? window.parent : null; } catch (e) { return null; } })();
+function touchDevice() { return !!(window.matchMedia && window.matchMedia("(pointer:coarse)").matches); }
+function landShellDue() {
+  return landOn() && !LAND_SHELL && window.parent === window && Store.ok && /^http/.test(location.protocol) && touchDevice();
+}
+/* 껍데기를 세우러 새로고침 — 이미 해 봤는데 안 섰으면 되풀이하지 않습니다 */
+function landReload() {
+  if (!landShellDue()) return false;
+  try {
+    if (sessionStorage.getItem("rash-landtry")) return false;
+    sessionStorage.setItem("rash-landtry", "1");
+  } catch (e) { return false; }
+  location.reload();
+  return true;
+}
+if (LAND_SHELL) try { sessionStorage.removeItem("rash-landtry"); } catch (e) {}
 var LAND_ON = null;
 function landOn(set) {
   if (set !== undefined) {
@@ -21333,24 +21351,57 @@ function landOn(set) {
 function landApply() {
   const on = landOn(), o = window.screen && screen.orientation;
   document.documentElement.classList.toggle("landui", on);
+  if (LAND_SHELL) try { LAND_SHELL.rashLand(on); } catch (e) {}
   try {
-    /* 전체 화면에서는 걸지 않습니다 — 세워 들고 하는 사람까지 억지로 눕습니다 */
-    if (on && o && o.lock && !fullNow()) o.lock("landscape").catch(() => {});
+    if (on && touchDevice() && o && o.lock) o.lock("landscape").catch(() => {});
     else if (!on && o && o.unlock) o.unlock();
   } catch (e) {}
 }
 landApply();
+/* 전체 화면에 들어가야 방향 잠금이 듣는 브라우저가 있습니다 */
+["fullscreenchange", "webkitfullscreenchange"].forEach(t => {
+  try { (LAND_SHELL || window).document["on" + t] = () => { if (landOn()) landApply(); }; } catch (e) {}
+});
+/* ── 처음 한 번, 가로 · 세로 묻기 (사용자 지침 2026-12-27) ─────────────
+ *  손가락으로 쓰는 기기에서 고른 기록("rash-land")이 저장소에 없으면 묻습니다. 고르면 "1"(가로) · "0"(세로)이
+ *  남아 다시 묻지 않습니다 — [설정] 에서 이미 바꿔 본 기기도 묻지 않습니다. 보관함이 아니라 이 기기의 기록입니다.
+ *  저장소가 막힌 브라우저는 열 때마다 묻게 되므로 묻지 않습니다.
+ *  고르기 전에는 유리창 · 출입 코드를 그리지 않습니다(boot) — 알림 · 튜토리얼이 고른 배치 위에서 뜨도록. */
+function orientAskWanted() {
+  if (!Store.ok || !(window.matchMedia && window.matchMedia("(pointer:coarse)").matches)) return false;
+  try { return localStorage.getItem("rash-land") === null; } catch (e) { return false; }
+}
+function openOrientAsk(then) {
+  const box = document.createElement("div");
+  box.id = "orient";
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-labelledby", "orienth");
+  const card = (v, name, line) =>
+    '<button type="button" data-land="' + v + '"><span class="orpic"><span class="orph ' + (v ? "wide" : "tall") + '"><i></i><i></i><i></i></span></span>' +
+      '<span class="ortx"><b>' + name + '</b><span>' + line + '</span></span></button>';
+  box.innerHTML =
+    '<h2 id="orienth">어떻게 보시겠습니까?</h2>' +
+    '<div class="orcards">' +
+      card(0, "세로 화면", "세워 들고 위에서 아래로 봅니다.") +
+      card(1, "가로 화면", "눕혀 들고 그림과 기록을 나란히 봅니다.") +
+    '</div>' +
+    '<p>나중에 [설정] 에서 바꿀 수 있습니다.</p>';
+  box.querySelectorAll("button").forEach(b => {
+    b.onclick = () => { landOn(b.dataset.land === "1"); if (landReload()) return; landApply(); box.remove(); then(); };
+  });
+  document.body.appendChild(box);
+}
 /* 손가락으로 쓰는 기기에만 세웁니다 — 데스크탑은 창 폭으로 저절로 갈립니다 */
 function landSettingHTML() {
   if (!(window.matchMedia && window.matchMedia("(pointer:coarse)").matches) && !landOn()) return "";
   return '<div class="setland"><b>가로 화면</b>' +
-           '<div class="hint">' + (landOn() ? "휴대전화를 눕히면 두 칸으로 넓게 보입니다. 기기의 «세로 고정» 은 풀어 주십시오."
-                                            : "휴대전화를 눕혔을 때 그림과 기록을 나란히 봅니다.") + '</div>' +
+           '<div class="hint">' + (landOn() ? (landShellDue() ? "유리창으로 나가면 화면이 눕습니다." : "휴대전화의 회전 설정과 상관없이 눕혀서 봅니다.")
+                                            : "화면을 눕혀 그림과 기록을 나란히 봅니다.") + '</div>' +
            '<button id="landbtn" class="' + (landOn() ? "primary" : "ghost") + '">' + (landOn() ? "켜짐" : "꺼짐") + '</button></div>';
 }
 function landSettingBind(draw) {
   const b = document.getElementById("landbtn");
-  if (b) b.onclick = () => { landOn(!landOn()); landApply(); draw(); };
+  if (b) b.onclick = () => { landOn(!landOn()); if (AT_GLASS && landReload()) return; landApply(); draw(); };
   fullSettingBind(draw);
 }
 
@@ -21359,8 +21410,10 @@ function landSettingBind(draw) {
  *  브라우저는 «누른 순간» 에만 전체 화면을 허락하고, 새로고침하거나 다른 앱에 다녀오면 풀립니다 —
  *  그래서 켜 두었으면 다음에 화면을 누를 때 다시 들어갑니다(아래 click).
  *  아이폰처럼 길이 없는 브라우저에서는 단추 대신 까닭을 적습니다. */
-function fullNow() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
-function fullCan() { const d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen); }
+/* 껍데기 안이면 바깥 문서를 전체 화면으로 — iframe 만 키우면 돌려 둔 것이 풀립니다 */
+function fullDoc() { return (LAND_SHELL || window).document; }
+function fullNow() { const f = fullDoc(); return !!(f.fullscreenElement || f.webkitFullscreenElement); }
+function fullCan() { const d = fullDoc().documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen); }
 function fullOn(set) {
   try {
     if (set !== undefined) localStorage.setItem("rash-full", set ? "1" : "0");
@@ -21368,13 +21421,13 @@ function fullOn(set) {
   } catch (e) { return false; }
 }
 function fullApply() {
-  const d = document.documentElement, on = fullOn();
+  const f = fullDoc(), d = f.documentElement, on = fullOn();
   try {
     let p = null;
     if (on && !fullNow()) p = d.requestFullscreen ? d.requestFullscreen({ navigationUI: "hide" })
                             : d.webkitRequestFullscreen ? d.webkitRequestFullscreen() : null;
-    else if (!on && fullNow()) p = document.exitFullscreen ? document.exitFullscreen()
-                                 : document.webkitExitFullscreen ? document.webkitExitFullscreen() : null;
+    else if (!on && fullNow()) p = f.exitFullscreen ? f.exitFullscreen()
+                                 : f.webkitExitFullscreen ? f.webkitExitFullscreen() : null;
     if (p && p.catch) p.catch(() => {});
   } catch (e) {}
 }
@@ -22318,6 +22371,7 @@ function vaultLockScreen() {
  * 아래 손잡이(운전석만 깜빡 · 나머지 잠금)와 머리줄(설정만 켬)이 읽습니다(사용자 지침 2026-11-20). */
 let FIRST_LOCK = false;
 function glass() {
+  if (landReload()) return;   // 전투 · 이야기 중에 «가로 화면» 을 켜고 나온 것 — 눕히러 새로고침
   if (OUTLINE_LIVE) outlineSuspend();   // 개요구축 — 판을 적고 본 보관함으로 돌아옵니다
   if (!S || !S.mirror) rail4Release();   // 유리창으로 나오면 편도(4호선) 도전은 멈춘 것 — 막아 둔 것을 풉니다
   VAULT_LOCK = null;       // 다시 읽으므로 판단도 다시 합니다
@@ -22472,6 +22526,8 @@ const MOVE_HEAD = "RASH-MOVE1.";
 let INSTALL_EVENT = null;   // 크롬 계열이 «설치할 수 있다» 고 알려 준 것 — [설치하기] 손잡이에 씁니다
 let INSTALL_REDRAW = null;  // 설치 창이 열려 있을 때 다시 그리는 길 — 알림이 창보다 늦게 오면 [설치하기] 를 세웁니다
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); INSTALL_EVENT = e; if (INSTALL_REDRAW) INSTALL_REDRAW(); });
+window.rashInstall = e => { INSTALL_EVENT = e; if (INSTALL_REDRAW) INSTALL_REDRAW(); };   // 가로 화면 껍데기가 건네는 것
+if (LAND_SHELL && LAND_SHELL.__rashInstall) INSTALL_EVENT = LAND_SHELL.__rashInstall;
 window.addEventListener("appinstalled", () => { INSTALL_EVENT = null; });
 
 function appEnv() {
@@ -22481,7 +22537,7 @@ function appEnv() {
     ios: /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1),
     android: /Android/.test(ua),
     standalone: (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
-                navigator.standalone === true
+                (LAND_SHELL || window).navigator.standalone === true
   };
 }
 
@@ -22749,8 +22805,14 @@ function gate(msg) {
 function boot() {
   applyFont((loadVault() || {}).font);
   registerSW();
+  /* 인트로(index.html #intro)의 마지막 줄 — 지금 판 이름 */
+  const isub = document.getElementById("introsub");
+  if (isub && PATCH_NOTES[0]) isub.textContent = PATCH_NOTES[0].name + "　v" + VERSION;
   const ask = installAskWanted();
   INSTALL_ASKING = ask;
+  if (orientAskWanted()) openOrientAsk(() => bootOpen(ask)); else bootOpen(ask);
+}
+function bootOpen(ask) {
   if (gateOpen()) glass(); else gate();
   /* 소리는 뒤에서 미리 받아 둡니다 — 첫 화면을 다 그린 뒤에 (preloadSounds 머리말) */
   setTimeout(preloadSounds, 1500);
