@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.9.3";
+const VERSION = "3.9.4";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -21353,15 +21353,12 @@ function landApply() {
   document.documentElement.classList.toggle("landui", on);
   if (LAND_SHELL) try { LAND_SHELL.rashLand(on); } catch (e) {}
   try {
-    if (on && touchDevice() && o && o.lock) o.lock("landscape").catch(() => {});
+    /* 전체 화면에서는 걸지 않습니다 — 방향을 잠그다 전체 화면이 풀릴 수 있고, 껍데기가 이미 눕혀 줍니다 */
+    if (on && touchDevice() && o && o.lock && !fullNow()) o.lock("landscape").catch(() => {});
     else if (!on && o && o.unlock) o.unlock();
   } catch (e) {}
 }
 landApply();
-/* 전체 화면에 들어가야 방향 잠금이 듣는 브라우저가 있습니다 */
-["fullscreenchange", "webkitfullscreenchange"].forEach(t => {
-  try { (LAND_SHELL || window).document["on" + t] = () => { if (landOn()) landApply(); }; } catch (e) {}
-});
 /* ── 처음 한 번, 가로 · 세로 묻기 (사용자 지침 2026-12-27) ─────────────
  *  손가락으로 쓰는 기기에서 고른 기록("rash-land")이 저장소에 없으면 묻습니다. 고르면 "1"(가로) · "0"(세로)이
  *  남아 다시 묻지 않습니다 — [설정] 에서 이미 바꿔 본 기기도 묻지 않습니다. 보관함이 아니라 이 기기의 기록입니다.
@@ -21431,11 +21428,16 @@ function fullApply() {
     if (p && p.catch) p.catch(() => {});
   } catch (e) {}
 }
-document.addEventListener("click", e => {
-  if (!fullOn() || fullNow()) return;
+let FULL_ASKED = 0;
+function fullAgain(e) {
+  if (!fullOn() || fullNow() || Date.now() - FULL_ASKED < 700) return;
   if (e.target && e.target.closest && e.target.closest("#fullbtn")) return;   // 끄려고 누른 것
+  FULL_ASKED = Date.now();
   fullApply();
-}, true);
+}
+document.addEventListener("click", fullAgain, true);
+/* 잠긴 단추를 누르면 click 이 오지 않습니다 — 손을 뗀 것으로도 한 번 더 봅니다(click 이 먼저 처리되게 조금 뒤에) */
+document.addEventListener("pointerup", e => { setTimeout(() => fullAgain(e), 80); }, true);
 function fullSettingHTML() {
   if (!(window.matchMedia && window.matchMedia("(pointer:coarse)").matches) && !fullOn()) return "";
   const on = fullOn();
@@ -23759,6 +23761,14 @@ let DIG_PICK = null;     // 표본실에서 눌러 본 표본 이름
       ".digmap{align-items:stretch;}" +
       ".maplist{position:relative;min-height:220px;}" +   /* 혹 줄이 아래로 내려가도 안 접히게 */
       ".maplist .rows{position:absolute;inset:0;overflow-y:auto;padding-right:2px;}" +
+    "}" +
+    /* 휴대전화 가로 화면 — 위 폭에 못 미쳐도 지도 옆에 줄을 세우고, 줄은 지도 높이 안에서 구릅니다 */
+    "@media (orientation:landscape) and (min-width:560px) and (max-width:1279px){" +
+      ".landui .digmap{flex-wrap:nowrap;align-items:stretch;}" +
+      ".landui .mapstage{flex:3 1 0;min-width:0;}" +
+      ".landui .maplist{flex:2 1 0;min-width:0;position:relative;min-height:0;}" +
+      ".landui .maplist .rows{position:absolute;inset:0;overflow-y:auto;padding-right:2px;-webkit-overflow-scrolling:touch;}" +
+      ".landui .maplist .row{flex:none;}" +
     "}" +
     ".digdetail{border:1px solid var(--gold-line-2);background:var(--panel);padding:10px;}" +
     ".digdetail .hd{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;}" +
