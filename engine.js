@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.8.4";
+const VERSION = "3.9.0";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -21309,9 +21309,47 @@ let SET_SEC_OPEN = {};
  *  맨 위에 색 테마를 바로 펼쳐 두고, 그 아래 «다른 설정» 칸들 — 유리창 배경 · 화면 글꼴 ·
  *  기록 · 내보내기 · 앱으로 설치 · 보관함 비우기. 칸마다 제 화면을 열고, 닫으면 여기로 돌아옵니다. */
 let SET_PAL_OPEN = false;   // 설정의 색 테마 칸을 펼쳐 두었는가
+/* ── 가로 화면 (사용자 지침 2026-12-27) ─────────────────────────────
+ *  휴대전화를 눕혔을 때 두 칸 배치(index.html 의 html.landui)를 쓸지 — 이 기기에만 기억합니다.
+ *  웹은 화면을 억지로 돌릴 수 없습니다. 앱으로 깐 안드로이드에서만 lock 이 들어 저절로 눕고,
+ *  나머지(아이폰 · 브라우저 창)는 기기를 눕히면 바뀝니다. 세워 들면 예전 배치 그대로입니다. */
+var LAND_ON = null;
+function landOn(set) {
+  if (set !== undefined) {
+    LAND_ON = !!set;
+    try { localStorage.setItem("rash-land", LAND_ON ? "1" : "0"); } catch (e) {}
+  }
+  if (LAND_ON === null) {
+    try { LAND_ON = localStorage.getItem("rash-land") === "1"; } catch (e) { LAND_ON = false; }
+  }
+  return LAND_ON;
+}
+function landApply() {
+  const on = landOn(), o = window.screen && screen.orientation;
+  document.documentElement.classList.toggle("landui", on);
+  try {
+    if (on && o && o.lock) o.lock("landscape").catch(() => {});
+    else if (!on && o && o.unlock) o.unlock();
+  } catch (e) {}
+}
+landApply();
+/* 손가락으로 쓰는 기기에만 세웁니다 — 데스크탑은 창 폭으로 저절로 갈립니다 */
+function landSettingHTML() {
+  if (!(window.matchMedia && window.matchMedia("(pointer:coarse)").matches) && !landOn()) return "";
+  return '<div class="setland"><b>가로 화면</b>' +
+           '<div class="hint">' + (landOn() ? "휴대전화를 눕히면 두 칸으로 넓게 보입니다. 기기의 «세로 고정» 은 풀어 주십시오."
+                                            : "휴대전화를 눕혔을 때 그림과 기록을 나란히 봅니다.") + '</div>' +
+           '<button id="landbtn" class="' + (landOn() ? "primary" : "ghost") + '">' + (landOn() ? "켜짐" : "꺼짐") + '</button></div>';
+}
+function landSettingBind(draw) {
+  const b = document.getElementById("landbtn");
+  if (b) b.onclick = () => { landOn(!landOn()); landApply(); draw(); };
+}
+
 /* ── 진행 중 설정 (사용자 지침 2026-11-20) ─────────────────────────
- *  전투 · 이야기 · 거울 갈래에서 머리줄 [설정] 으로 엽니다. 할 수 있는 것은 둘뿐입니다 —
+ *  전투 · 이야기 · 거울 갈래에서 머리줄 [설정] 으로 엽니다. 할 수 있는 것은 이것뿐입니다 —
  *    · 효과음 · 배경음 크기 (유리창 설정과 같은 막대)
+ *    · 가로 화면(손가락으로 쓰는 기기에서만, landSettingHTML)
  *    · 저장하지 않고 유리창으로 — 두 번 눌러야 나갑니다. 지금 자리를 따로 기록하지 않고 나가므로,
  *      다시 들어오면 마지막으로 기록한 자리(이야기의 저장 지점 · 거울의 갈림길)부터입니다.
  *  창이 떠 있는 동안에도 전투는 멈추지 않습니다(대기가 이미 걸려 있는 줄은 마저 흐릅니다). */
@@ -21321,7 +21359,7 @@ function openPlaySettings() {
   const draw = () => {
     $sheet.innerHTML =
       '<h2>설 정</h2>' +
-      '<div class="setsfx">' + sfxSettingHTML() + bgmSettingHTML() + '</div>' +
+      '<div class="setsfx">' + sfxSettingHTML() + bgmSettingHTML() + '</div>' + landSettingHTML() +
       '<div class="hint" style="margin-top:14px">' +
         (armed ? '<b style="color:var(--red)">한 번 더 누르면 나갑니다.</b> 마지막으로 기록한 자리 뒤로 진행한 것은 남지 않습니다.'
                : '유리창으로 나가면 마지막으로 기록한 자리부터 다시 이어갑니다.') +
@@ -21332,6 +21370,7 @@ function openPlaySettings() {
       '<div class="modalfoot"><button id="psclose">닫기</button></div>';
     sfxSettingBind();
     bgmSettingBind();
+    landSettingBind(draw);
     document.getElementById("psout").onclick = () => {
       if (!armed) { armed = true; return draw(); }
       closeModal();
@@ -21362,7 +21401,7 @@ function openSettings(back) {
               '<summary><b>색 테마</b>　지금 「' + cur.name + '」</summary>' +
               '<div class="hint">' + PALETTE_NOTE + '</div>' + paletteGridHTML() +
             '</details>' +
-            '<div class="setsfx">' + sfxSettingHTML() + bgmSettingHTML() + '</div>' +   // 소리 두 줄을 한 상자에(사용자 지침 2026-11-20)
+            '<div class="setsfx">' + sfxSettingHTML() + bgmSettingHTML() + '</div>' + landSettingHTML() +   // 소리 두 줄을 한 상자에(사용자 지침 2026-11-20)
             '<div style="margin:16px 0 6px;color:var(--text);font-weight:700">다른 설정</div>' +
             '<div class="grid">' +
               /* 칸마다 설명은 짧은 두 줄로(<br>) — 칸 너비에서 줄이 제멋대로 꺾이지 않게(사용자 지침 2026-11-20) */
@@ -21383,6 +21422,7 @@ function openSettings(back) {
     paletteBind(draw);
     sfxSettingBind();
     bgmSettingBind();
+    landSettingBind(draw);
     const here = () => openSettings(back);
     const go = k => $sheet.querySelector('[data-go="' + k + '"]');
     go("bg").onclick    = () => openGlassBgPick(here);

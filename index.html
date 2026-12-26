@@ -319,6 +319,10 @@
    * 상자 하나를 네 칸 격자로 두고 줄은 display:contents 라, 이름 · 막대 · 값 · [들어 보기] 가 두 줄에서 같은 자리에 섭니다. */
   .setsfx{margin:16px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;
     display:grid;grid-template-columns:max-content minmax(60px,1fr) 2.6em 5.6em;gap:12px 10px;align-items:center;}
+  .setland{display:flex;align-items:center;gap:12px;margin:8px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;color:var(--text);}   /* «가로 화면» 칸 */
+  .setland b{white-space:nowrap;}
+  .setland .hint{flex:1;margin:0;}
+  .setland button{flex:none;white-space:nowrap;}
   .setsfxrow{display:contents;color:var(--text);}
   .setsfxrow b{white-space:nowrap;color:var(--text);}
   .setsfxrow input[type=range]{width:100%;min-width:0;margin:0;accent-color:var(--gold);}
@@ -2502,6 +2506,159 @@
     #tut .tutskip{right:10px;top:10px;font-size:11px;padding:4px 9px;}
   }
 
+  /* ── 넓은 화면 (데스크탑 1280px 부터) — 두 칸 (사용자 지침 2026-12-27) ──────────
+   *  왼쪽과 오른쪽이 «같은 가로줄» 을 씁니다 — 칸의 위아래 선이 서로 어긋나지 않게(사용자 지침 2026-12-27).
+   *    1  적 체력        | 게임 이름 · 장 · 판 번호 · 재화
+   *    2  그림           | 기록칸
+   *    3  편성           |   (기록칸이 이어짐)
+   *    4  교육위원       | 관리력 (유리창에서는 엔케팔린)
+   *    5  기프트         | 단추
+   *    6  시너지         |   (이어짐)
+   *    7  고유 능력 설명 |   (이어짐) — 설명이 없는 차례 · 이야기에도 자리는 늘 남깁니다(단추가 출렁이지 않게)
+   *    8  능력 설명      |   (이어짐) — [능력 설명] 을 펼쳤을 때만
+   *  줄 사이는 row-gap 하나로만 띄웁니다. 칸에 margin 을 따로 주면 다시 어긋납니다. */
+  @media (min-width:1280px){
+    :root{--stageh:clamp(280px, min(100vh - 412px, 34.8vw), 600px);}      /* 412 = 그림 말고 나머지 줄의 합. 34.8vw · 600 — 그림칸이 16:9 보다 높아지면 칸을 덮는 전환(pxStageSheet)이 위아래를 못 덮습니다 */
+    :root:has(#mghelp:not(:empty)){--stageh:clamp(240px, min(100vh - 452px, 34.8vw), 600px);}   /* [능력 설명] 을 펼친 동안 */
+    #app{
+      max-width:1640px;padding-bottom:14px;
+      display:grid;gap:8px 16px;
+      grid-template-columns:minmax(0,1fr) clamp(430px, 31vw, 520px);
+      grid-template-rows:48px auto auto minmax(58px,auto) auto auto 33px;   /* 58 — 교육위원 · 관리력이 없어도 단추가 올라붙지 않게 */
+    }
+    #app > *{grid-column:2;min-width:0;margin-top:0;margin-bottom:0;}
+    #app > #foehp{grid-area:1 / 1;}
+    #app > #foehp.on{display:flex;flex-direction:column;justify-content:space-between;}
+    #app > #stage{grid-area:2 / 1;}
+    #app > #party{grid-area:3 / 1;margin-top:0;}
+    #app > #advisors{grid-area:4 / 1;margin-top:0;}
+    #app > #gifts{grid-area:5 / 1;margin-top:0;}
+    #app > #synergy{grid-area:6 / 1;margin-top:0;}
+    #app > header{grid-row:1;}
+    #app > #log{grid-row:2 / 4;height:0;min-height:100%;box-sizing:border-box;}   /* 글이 많아도 줄을 늘리지 않게 */
+    #app > #manage,#app > #enk{grid-row:4;margin-top:0;}
+    #manage .mgwrap,#enk .enkwrap{height:100%;box-sizing:border-box;}
+    #app > #actions{grid-row:5 / 8;margin-top:0;align-content:start;}
+    #app > #uniqueskills{grid-area:7 / 1;margin-top:0;border-top:0;padding-top:0;}
+    #app > #mghelp{grid-area:8 / 1;margin-top:0;}
+    #app:has(#mghelp:not(:empty)) > #actions{grid-row:5 / 9;}
+    #app > #mghelp:empty,#app > #uniqueskills:empty{display:none;}
+
+    /* 머리 — 둥근 배너 한 장(사용자 지침 2026-12-27). 첫 줄 게임 이름, 둘째 줄 장 이름과 판 번호, 오른쪽에 재화 */
+    #app > header{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:20px 16px;gap:0 10px;
+      align-items:center;align-content:center;padding:0 8px 0 54px;position:relative;box-sizing:border-box;
+      border:1px solid var(--gold-line-2);border-radius:12px;background:var(--gold-bg);}
+    body.battling #app > header{border-color:var(--b-line-hi);background:var(--b-card);}
+    header .brand{white-space:nowrap;letter-spacing:.14em;line-height:20px;}
+    header .brand .icmini{position:absolute;left:10px;top:5px;margin:0;}
+    header .chap{grid-area:2 / 1;line-height:16px;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    header .right{grid-area:1 / 2 / 3 / 3;white-space:nowrap;}
+
+    /* 컷신 — 그림칸이 2:1 쯤으로 높아져, 3:1 로 긴 컷신(차민준 물림 · 로단 제압)이 좌우로 3분의 1 잘렸습니다.
+     * 넓은 화면에서는 그림을 통째로 담습니다. 나머지 컷신(1.4 ~ 1.6:1)은 예전 규칙과 똑같이 섭니다 */
+    .scenebox .cutwrap img{max-width:100%;object-fit:contain;}
+
+    /* 명령 단추는 네 칸씩 두 줄 */
+    #actions.console{grid-auto-flow:row;grid-auto-rows:1fr;align-content:stretch;row-gap:8px;
+      grid-template-columns:repeat(var(--half, 4),minmax(0,1fr));}
+    #actions.console button{padding-top:0;padding-bottom:0;min-height:30px;}
+    .mgwrap .mgsub{margin-bottom:0;margin-top:0;}   /* 다른 창의 .mgsub 여백이 새어 들어 글이 떠 보이던 것 */
+
+    /* 기록칸이 좁고 긴 칸이라 — 거울 갈림길 카드는 위아래로, 결과 딱지는 두 칸씩 */
+    #log .packgate:not(.routegate) .grid.three{grid-template-columns:minmax(0,1fr);}
+    #log .mirlog .mlchips{grid-template-columns:repeat(2,minmax(0,1fr));}
+  }
+  @media (min-width:1280px) and (max-width:1599px){ #wallet .curs{flex-direction:column;align-items:flex-end;gap:2px;} #wallet .curs .cur{margin-left:0;font-size:11.5px;} #wallet .curs .cur .icmini{width:14px;height:14px;} #wallet .fighting{margin-right:8px;letter-spacing:.08em;} #app > header .brand{letter-spacing:.06em;} .mgsk .mgkl{display:none;} .mgsk .mgks{display:inline;} .mgwrap .mgsub{display:none;} .mgwrap .mgsub + .mgfold{margin-left:auto;} }
+
+  /* ── 휴대전화를 눕힌 화면 — [설정] 의 «가로 화면» 을 켰을 때만 (html.landui, engine.js landOn · 사용자 지침 2026-12-27) ──
+   *  위의 두 칸 배치를 낮은 화면(세로 320 ~ 430px)에 맞춘 것. 싸움에 쓰는 것이 한 화면에 들고, 나머지는 굴려서 봅니다.
+   *    1  적 체력   | 게임 이름 · 재화
+   *    2  그림      | 기록칸
+   *    3   (이어짐) | 관리력 (유리창에서는 엔케팔린)
+   *    4  편성      | 단추
+   *    5~ 교육위원 · 기프트 · 시너지 · 고유 능력 설명 · 능력 설명
+   *  641px 부터 — 세워 든 채 글쇠판이 올라오면 «가로» 로 읽히는 기기가 있어 좁은 폭은 뺍니다. */
+  @media (orientation:landscape) and (min-width:641px) and (max-width:1279px){
+    :root.landui{--stageh:clamp(150px, min(100vh - 142px, 31vw), 440px);}
+    @supports (height:100svh){ :root.landui{--stageh:clamp(150px, min(100svh - 142px, 31vw), 440px);} }   /* 142 = 머리 34 · 편성(단추 두 줄) 82 · 사이와 바깥 여백 26 */
+    .landui #app{
+      max-width:none;padding:6px 10px 10px;
+      display:grid;gap:6px 10px;
+      grid-template-columns:minmax(0,1fr) minmax(0,42%);
+      grid-template-rows:34px 1fr auto minmax(82px,auto);
+    }
+    .landui #app > *{grid-column:2;min-width:0;margin-top:0;margin-bottom:0;}
+    .landui #app > #foehp{grid-area:1 / 1;}
+    .landui #app > #stage{grid-area:2 / 1 / 4 / 2;}
+    .landui #app > #party{grid-area:4 / 1;}
+    .landui #app > #advisors{grid-area:5 / 1;}
+    .landui #app > #gifts{grid-area:6 / 1;}
+    .landui #app > #synergy{grid-area:7 / 1;}
+    .landui #app > #uniqueskills{grid-area:8 / 1;border-top:0;padding-top:0;}
+    .landui #app > #mghelp{grid-area:9 / 1;}
+    .landui #app > header{grid-row:1;}
+    .landui #app > #log{grid-row:2;height:0;min-height:100%;box-sizing:border-box;padding:8px 12px;}
+    .landui #app > #manage,.landui #app > #enk{grid-row:3;}
+    .landui #app > #actions{grid-row:4 / 10;align-content:start;min-height:0;}
+    .landui #app > #mghelp:empty,.landui #app > #uniqueskills:empty{display:none;}
+
+    .landui #app > header{display:flex;align-items:center;gap:8px;padding:0 6px;box-sizing:border-box;
+      border:1px solid var(--gold-line-2);border-radius:10px;background:var(--gold-bg);}
+    .landui body.battling #app > header{border-color:var(--b-line-hi);background:var(--b-card);}
+    .landui header .brand{white-space:nowrap;letter-spacing:.04em;font-size:13px;}
+    .landui header .brand .icmini{width:24px;height:24px;vertical-align:-7px;margin:0 4px 0 0;}
+    .landui header .chap,.landui #wallet .fighting{display:none;}   /* 장 이름은 왼쪽 위 줄에, 전투 중인 것은 빛깔로 보입니다 */
+    .landui #wallet .cur{margin-left:6px;font-size:11.5px;}
+    .landui #wallet .cur .icmini{width:14px;height:14px;}
+    .landui #wallet .hdrbtns{margin-left:6px;gap:3px;}
+    .landui #wallet .hdrbtn{width:28px;height:26px;padding:0;min-width:0;}
+    /* 편성 카드 — 세로 화면(위 640px 규칙)과 같은 간추린 꼴. 넷이 서도 두 줄 단추 높이를 넘지 않게 */
+    .landui .pcard{padding:9px 8px;font-size:12px;}
+    .landui .pcard .nm{font-size:12.5px;white-space:nowrap;overflow:hidden;}
+    .landui .pcard .id,.landui .pcard .ostat{display:none;}
+    .landui .pcard .st{font-size:11px;}
+    .landui .pcard > .atkic{width:15px;height:15px;right:5px;bottom:5px;}
+    .landui .pcard > .abildot{display:block;top:auto;right:24px;bottom:6px;margin:0;}
+    .landui .pcard .pctags .skfull{display:none;}
+    .landui .pcard .pctags .skshort{display:inline;}
+    /* 꼬리표는 카드 윗선에 걸칩니다 — 안에 두면 긴 이름의 끝을 덮습니다(사용자 지침 2026-12-27) */
+    .landui .pcard .pctags{position:absolute;z-index:1;top:-9px;right:6px;border:1px solid var(--line-2);display:flex;gap:3px;align-items:center;
+      padding:1px 3px;border-radius:5px;background:var(--sheet);line-height:1.2;white-space:nowrap;pointer-events:none;}
+    .landui body.battling .pcard .pctags{background:var(--b-card);}
+    .landui .pcard .pctags:empty{display:none;}
+    .landui #actions.console button .payic{margin-left:2px;}
+    .landui .allyhit{font-size:22px;}
+    .landui .allyhit.heavy{font-size:28px;}
+    .landui .scenebox .dmgfx{font-size:36px;}
+    .landui .scenebox .dmgfx.crit{font-size:44px;}
+    .landui #log{font-size:14px;}
+    .landui header .right{white-space:nowrap;}
+    .landui .scenebox .cutwrap img{max-width:100%;object-fit:contain;}
+
+    .landui #app > #actions.console{grid-row:4;align-content:stretch;}   /* 편성 카드와 같은 높이 */
+    .landui #actions.console{grid-auto-flow:row;grid-auto-rows:1fr;gap:6px;grid-template-columns:repeat(var(--half, 4),minmax(0,1fr));}
+    .landui #actions button{padding:0 8px;min-height:38px;font-size:12.5px;}
+    .landui #actions.console button{padding:0 2px;font-size:12px;}
+    .landui .mgwrap .mgsub{display:none;}
+    .landui .hk{display:none;}
+    .landui #log .packgate:not(.routegate) .grid.three{grid-template-columns:minmax(0,1fr);}
+    .landui #log .mirlog .mlchips{grid-template-columns:repeat(2,minmax(0,1fr));}
+  }
+  /* 작은 전화(가로 667 안팎) — 넷이 서면 카드가 85px 라, 아이콘을 빼고 이름에 자리를 다 줍니다 */
+  @media (orientation:landscape) and (min-width:641px) and (max-width:779px){
+    .landui #party.four .pcard{padding-left:6px;padding-right:5px;}
+    .landui #party.four .pcard .nm{font-size:12px;letter-spacing:-.03em;}
+    .landui #party.four .pcard .nm .icmini{display:none;}
+    .landui header .brand{font-size:12px;letter-spacing:0;}
+    .landui #app > header{gap:4px;padding:0 5px;}
+    .landui .enkwrap{padding-left:8px;padding-right:8px;gap:6px;font-size:11.5px;flex-wrap:nowrap;white-space:nowrap;}
+    .landui header:has([data-hdr="mail"]) .brand{font-size:0;}   /* 유리창 — 손잡이 셋이 서면 이름은 아이콘만 */
+    .landui #actions.console{gap:5px 4px;}
+    .landui #actions.console button{font-size:10.5px;letter-spacing:-.05em;padding:0;border-width:1px;}
+    .landui #actions.console button .payic{margin-left:1px;font-size:10px;}
+    .landui #actions.console button .payic .icmini{width:10px;height:10px;margin:0;}
+  }
+
   /* ── 색 테마들 ─────────────────────────────────────────────────
    *  <html data-palette="…"> 에 맞춰 위(:root)의 변수를 갈아 끼웁니다. 기본 「먹」은 붙는 것이 없습니다.
    *  값의 뿌리는 콘첸트라트의 색 테마(하늘·분홍·금 갈색)입니다 — 두 앱의 결을 맞췄습니다.
@@ -2698,28 +2855,28 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.8.4"></script>
-<script src="data/vault.js?v=3.8.4"></script>
-<script src="data/characters.js?v=3.8.4"></script>
-<script src="data/skills.js?v=3.8.4"></script>
-<script src="data/allies.js?v=3.8.4"></script>
-<script src="data/gifts.js?v=3.8.4"></script>
-<script src="data/pickup.js?v=3.8.4"></script>
-  <script src="data/hard.js?v=3.8.4"></script>
-<script src="data/achievements.js?v=3.8.4"></script>
-<script src="data/mail.js?v=3.8.4"></script>
-<script src="data/notice.js?v=3.8.4"></script>
-<script src="data/patch.js?v=3.8.4"></script>
-<script src="data/event.js?v=3.8.4"></script>
-<script src="data/reward.js?v=3.8.4"></script>
-<script src="data/tutorial.js?v=3.8.4"></script>
-<script src="data/foes.js?v=3.8.4"></script>
-<script src="data/story.js?v=3.8.4"></script>
-<script src="data/mirrorpacks.js?v=3.8.4"></script>
-<script src="data/outline.js?v=3.8.4"></script>
-<script src="data/guides.js?v=3.8.4"></script>
-<script src="data/bgm.js?v=3.8.4"></script>
-<script src="engine.js?v=3.8.4"></script>
+<script src="data/access.js?v=3.9.0"></script>
+<script src="data/vault.js?v=3.9.0"></script>
+<script src="data/characters.js?v=3.9.0"></script>
+<script src="data/skills.js?v=3.9.0"></script>
+<script src="data/allies.js?v=3.9.0"></script>
+<script src="data/gifts.js?v=3.9.0"></script>
+<script src="data/pickup.js?v=3.9.0"></script>
+  <script src="data/hard.js?v=3.9.0"></script>
+<script src="data/achievements.js?v=3.9.0"></script>
+<script src="data/mail.js?v=3.9.0"></script>
+<script src="data/notice.js?v=3.9.0"></script>
+<script src="data/patch.js?v=3.9.0"></script>
+<script src="data/event.js?v=3.9.0"></script>
+<script src="data/reward.js?v=3.9.0"></script>
+<script src="data/tutorial.js?v=3.9.0"></script>
+<script src="data/foes.js?v=3.9.0"></script>
+<script src="data/story.js?v=3.9.0"></script>
+<script src="data/mirrorpacks.js?v=3.9.0"></script>
+<script src="data/outline.js?v=3.9.0"></script>
+<script src="data/guides.js?v=3.9.0"></script>
+<script src="data/bgm.js?v=3.9.0"></script>
+<script src="engine.js?v=3.9.0"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {
