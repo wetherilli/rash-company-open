@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.9.1";
+const VERSION = "3.9.2";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -4874,7 +4874,7 @@ function stackOf(who) {
  *  칠할 때마다 지금 싸우는 적의 «색칠됨» 이 1 오르고, 1 마다 그 적이 받는 피해 +1%(atkTypeHit).
  *  적이 쓰러질 때까지 남고(b.persist — 새 전투마다 비움), 페이즈가 바뀌거나 난입이 들면 0(checkPhase · checkJoinIn).
  *  「깨끗한 비늘 브러쉬」 paintAtk — 칠하기를 쓸 때마다 그 전투에서 공격력 +n(고유 능력의 skillAtk 와 같은 자리에 쌓임). */
-const PAINT_RULE = { name: "칠하기", stack: "색칠됨", per: 0.01 };
+const PAINT_RULE = { name: "칠하기", icon: "칠하기", stack: "색칠됨", per: 0.01 };
 function paintOf(who) {
   if (!who) return false;
   if (isSupport(who)) { const sp = supportBy(who); return !!(sp && sp.paint); }
@@ -7330,13 +7330,16 @@ function buttons(list) {
     if (!b) return;
     const el = document.createElement("button");
     el.textContent = b.label;
-    /* 이 갈래에서 아예 잠긴 손잡이 — 글자 앞에 자물쇠(개요구축 · 4호선 편도의 첨삭) */
-    if (b.lock) { el.insertAdjacentHTML("afterbegin", iconMini("자물쇠")); }
+    /* 이 갈래에서 아예 잠긴 손잡이(개요구축 · 4호선 편도의 첨삭) — 이름도 비용도 없이 자물쇠만(사용자 지침 2026-12-27).
+     * 글자까지 두면 좁은 칸에서 잘립니다. 무엇인지는 title 과 aria-label 에 남깁니다 */
+    if (b.lock) { el.innerHTML = iconMini("자물쇠"); el.setAttribute("aria-label", b.label + " — 잠김"); }
+    /* 이름 앞에 서는 아이콘 — 고유 능력(그 작성위원) · 「칠하기」(사용자 지침 2026-12-27) */
+    else if (b.icon) { el.insertAdjacentHTML("afterbegin", iconMini(b.icon)); }
     /* 드는 관리력 — 「첨삭 (2)」 대신 「첨삭 [도장]2」 (사용자 지침 2026-11-06) */
-    if (b.mcost != null) el.insertAdjacentHTML("beforeend", payHTML("관리력", b.mcost));
+    if (b.mcost != null && !b.lock) el.insertAdjacentHTML("beforeend", payHTML("관리력", b.mcost));
     /* 단축키 표시는 따로 감싸 둡니다 — 손가락으로 쓰는 기기(폰·태블릿)에서는 CSS 가 감춥니다.
      * 글쇠가 없는 기기라 쓸 수도 없고, 손잡이 글자만 길어집니다(사용자 지침 2026-10-20). */
-    if (b.key) {
+    if (b.key && !b.lock) {
       const hk = document.createElement("span");
       hk.className = "hk";
       hk.textContent = b.key.toUpperCase();      // 괄호 대신 글쇠 모양(CSS) — 비용 「(2)」와 헷갈리지 않게
@@ -7344,6 +7347,8 @@ function buttons(list) {
     }
     if (b.key) el.dataset.key = b.key.toLowerCase();
     if (b.cls) el.className = b.cls;
+    if (b.icon) el.classList.add("hasic");
+    if (b.lock) el.classList.add("lockonly");
     /* 마우스를 올리면 뜨는 한 줄 — [스토리 넘기기] 가 어디로 보내는지 적는 자리입니다 */
     if (b.title) el.title = b.title;
     if (b.disabled) el.disabled = true;
@@ -7705,15 +7710,16 @@ function renderManage() {
       '</div>'
     : "";
 }
-/* 관리력 설명을 펴 두었는가 — 이 기기에만 기억(다른 사람 · 다른 기기와 나누지 않는 보기 설정) */
+/* 관리력 설명을 펴 두었는가 — 이 기기에만 기억(다른 사람 · 다른 기기와 나누지 않는 보기 설정). 처음엔 접힘.
+ * 열쇠 끝의 2 — 3.9.0 · 3.9.1 에서 [설명 접기] 가 안 눌려 펼친 채 굳은 기기가 있어, 모두 접힌 데서 다시 시작합니다(2026-12-27) */
 var MG_HELP_OPEN = null;   // var — 읽어 들이는 도중 render() 가 먼저 불려도 TDZ 에 걸리지 않게
 function mgHelpOpen(set) {
   if (set !== undefined) {
     MG_HELP_OPEN = !!set;
-    try { localStorage.setItem("rash-mghelp", MG_HELP_OPEN ? "1" : "0"); } catch (e) {}
+    try { localStorage.setItem("rash-mghelp2", MG_HELP_OPEN ? "1" : "0"); } catch (e) {}
   }
   if (MG_HELP_OPEN === null) {
-    try { MG_HELP_OPEN = localStorage.getItem("rash-mghelp") === "1"; } catch (e) { MG_HELP_OPEN = false; }
+    try { MG_HELP_OPEN = localStorage.getItem("rash-mghelp2") === "1"; } catch (e) { MG_HELP_OPEN = false; }
   }
   return MG_HELP_OPEN;
 }
@@ -10236,7 +10242,7 @@ function renderUniqueSkillInfo(who) {
   const skill = who && UNIQUE_SKILLS[who];
   const level = who ? syncLevel(who) : 0;
   const paint = who && S.battle && paintOf(who)
-    ? '<span class="uskill">' + iconMini(memberIconName(who)) + '<b>' + PAINT_RULE.name + '</b> 공격 대신 적을 칠합니다 — ' +
+    ? '<span class="uskill">' + iconMini(PAINT_RULE.icon) + '<b>' + PAINT_RULE.name + '</b> 공격 대신 적을 칠합니다 — ' +
         PAINT_RULE.stack + ' +1, 1마다 적이 받는 피해 +' + Math.round(PAINT_RULE.per * 100) + '%</span>' : '';
   if (!S.battle || !skill || level < 1) { box.innerHTML = paint; return; }
   const v = skillTierValue(skill, level);
@@ -10289,11 +10295,11 @@ function askNext() {
   /* 작성위원 고유 능력 — 방어 바로 옆, 편성된 그 사람에게만 뜬다 */
   const skillNow = skillAvailable(who);
   if (skillNow) {
-    list.push({ label: skillShown(who, skillNow.skill).name, cls: "skill", key: "t",
+    list.push({ label: skillShown(who, skillNow.skill).name, icon: memberIconName(who), cls: "skill", key: "t",
                 fn: () => useUniqueSkill(who) });
   } else if (paintOf(who)) {
     /* 「칠하기」 — 쓸 액티브 고유 능력이 없는 제4발톱 · 아티스트 인격은 이 칸에 섭니다(PAINT_RULE) */
-    list.push({ label: PAINT_RULE.name, cls: "skill", key: "t", fn: () => usePaint(who) });
+    list.push({ label: PAINT_RULE.name, icon: PAINT_RULE.icon, cls: "skill", key: "t", fn: () => usePaint(who) });
   } else {
     /* 능력이 없거나 지금 못 쓰는 사람도 자리는 지킵니다 — 사람마다 손잡이 수가 달라 뒤쪽 손잡이가 옆으로 밀리지 않게(v2.28.11) */
     list.push({ label: "고유 능력", cls: "skill none", disabled: true });
@@ -21328,7 +21334,8 @@ function landApply() {
   const on = landOn(), o = window.screen && screen.orientation;
   document.documentElement.classList.toggle("landui", on);
   try {
-    if (on && o && o.lock) o.lock("landscape").catch(() => {});
+    /* 전체 화면에서는 걸지 않습니다 — 세워 들고 하는 사람까지 억지로 눕습니다 */
+    if (on && o && o.lock && !fullNow()) o.lock("landscape").catch(() => {});
     else if (!on && o && o.unlock) o.unlock();
   } catch (e) {}
 }
@@ -21344,12 +21351,56 @@ function landSettingHTML() {
 function landSettingBind(draw) {
   const b = document.getElementById("landbtn");
   if (b) b.onclick = () => { landOn(!landOn()); landApply(); draw(); };
+  fullSettingBind(draw);
+}
+
+/* ── 전체 화면 (사용자 지침 2026-12-27) ─────────────────────────────
+ *  휴대전화의 상단바(시계 · 배터리)와 하단바(뒤로 · 홈)를 숨깁니다. 이 기기에만 기억합니다.
+ *  브라우저는 «누른 순간» 에만 전체 화면을 허락하고, 새로고침하거나 다른 앱에 다녀오면 풀립니다 —
+ *  그래서 켜 두었으면 다음에 화면을 누를 때 다시 들어갑니다(아래 click).
+ *  아이폰처럼 길이 없는 브라우저에서는 단추 대신 까닭을 적습니다. */
+function fullNow() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function fullCan() { const d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen); }
+function fullOn(set) {
+  try {
+    if (set !== undefined) localStorage.setItem("rash-full", set ? "1" : "0");
+    return localStorage.getItem("rash-full") === "1";
+  } catch (e) { return false; }
+}
+function fullApply() {
+  const d = document.documentElement, on = fullOn();
+  try {
+    let p = null;
+    if (on && !fullNow()) p = d.requestFullscreen ? d.requestFullscreen({ navigationUI: "hide" })
+                            : d.webkitRequestFullscreen ? d.webkitRequestFullscreen() : null;
+    else if (!on && fullNow()) p = document.exitFullscreen ? document.exitFullscreen()
+                                 : document.webkitExitFullscreen ? document.webkitExitFullscreen() : null;
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) {}
+}
+document.addEventListener("click", e => {
+  if (!fullOn() || fullNow()) return;
+  if (e.target && e.target.closest && e.target.closest("#fullbtn")) return;   // 끄려고 누른 것
+  fullApply();
+}, true);
+function fullSettingHTML() {
+  if (!(window.matchMedia && window.matchMedia("(pointer:coarse)").matches) && !fullOn()) return "";
+  const on = fullOn();
+  return '<div class="setland"><b>전체 화면</b>' +
+           '<div class="hint">' + (!fullCan() ? "이 브라우저에서는 상단바와 하단바를 숨길 수 없습니다."
+                                 : on ? "가장자리에서 밀면 상단바와 하단바가 잠깐 나옵니다. 풀리면 화면을 한 번 누르십시오."
+                                      : "휴대전화의 상단바와 하단바를 숨깁니다.") + '</div>' +
+           (fullCan() ? '<button id="fullbtn" class="' + (on ? "primary" : "ghost") + '">' + (on ? "켜짐" : "꺼짐") + '</button>' : '') + '</div>';
+}
+function fullSettingBind(draw) {
+  const b = document.getElementById("fullbtn");
+  if (b) b.onclick = () => { fullOn(!fullOn()); fullApply(); draw(); };
 }
 
 /* ── 진행 중 설정 (사용자 지침 2026-11-20) ─────────────────────────
  *  전투 · 이야기 · 거울 갈래에서 머리줄 [설정] 으로 엽니다. 할 수 있는 것은 이것뿐입니다 —
  *    · 효과음 · 배경음 크기 (유리창 설정과 같은 막대)
- *    · 가로 화면(손가락으로 쓰는 기기에서만, landSettingHTML)
+ *    · 가로 화면 · 전체 화면(손가락으로 쓰는 기기에서만, landSettingHTML · fullSettingHTML)
  *    · 저장하지 않고 유리창으로 — 두 번 눌러야 나갑니다. 지금 자리를 따로 기록하지 않고 나가므로,
  *      다시 들어오면 마지막으로 기록한 자리(이야기의 저장 지점 · 거울의 갈림길)부터입니다.
  *  창이 떠 있는 동안에도 전투는 멈추지 않습니다(대기가 이미 걸려 있는 줄은 마저 흐릅니다). */
@@ -21359,7 +21410,7 @@ function openPlaySettings() {
   const draw = () => {
     $sheet.innerHTML =
       '<h2>설 정</h2>' +
-      '<div class="setsfx">' + sfxSettingHTML() + bgmSettingHTML() + '</div>' + landSettingHTML() +
+      '<div class="setsfx">' + sfxSettingHTML() + bgmSettingHTML() + '</div>' + landSettingHTML() + fullSettingHTML() +
       '<div class="hint" style="margin-top:14px">' +
         (armed ? '<b style="color:var(--red)">한 번 더 누르면 나갑니다.</b> 마지막으로 기록한 자리 뒤로 진행한 것은 남지 않습니다.'
                : '유리창으로 나가면 마지막으로 기록한 자리부터 다시 이어갑니다.') +
@@ -21401,7 +21452,7 @@ function openSettings(back) {
               '<summary><b>색 테마</b>　지금 「' + cur.name + '」</summary>' +
               '<div class="hint">' + PALETTE_NOTE + '</div>' + paletteGridHTML() +
             '</details>' +
-            '<div class="setsfx">' + sfxSettingHTML() + bgmSettingHTML() + '</div>' + landSettingHTML() +   // 소리 두 줄을 한 상자에(사용자 지침 2026-11-20)
+            '<div class="setsfx">' + sfxSettingHTML() + bgmSettingHTML() + '</div>' + landSettingHTML() + fullSettingHTML() +   // 소리 두 줄을 한 상자에(사용자 지침 2026-11-20)
             '<div style="margin:16px 0 6px;color:var(--text);font-weight:700">다른 설정</div>' +
             '<div class="grid">' +
               /* 칸마다 설명은 짧은 두 줄로(<br>) — 칸 너비에서 줄이 제멋대로 꺾이지 않게(사용자 지침 2026-11-20) */
