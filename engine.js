@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.9.7";
+const VERSION = "3.9.8";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -931,6 +931,7 @@ function importVaultFile(file) {
 const KZ_API       = "https://konzentrat-next.dinozexal315.workers.dev/api";
 const KZ_TOKEN_KEY = "rash_company_kz_token";   // 콘첸트라트 로그인 토큰
 const KZ_USER_KEY  = "rash_company_kz_user";    // 연결한 이름 (보여 주기용)
+const KZ_LOST_KEY  = "rash_company_kz_lost";    // 서버가 연결을 푼 때(만료 · PIN 초기화 등) 그 이름 — 알려 주고 다시 연결하게 합니다
 const KZ_AT_KEY    = "rash_company_kz_at";      // 마지막으로 구름과 맞춘 때 — 서버가 준 updatedAt 그대로
 const KZ_OL_RANK_KEY = "rash_company_kz_ol_rank";   // 아직 못 올린 개요구축 랭킹 결과 카드 — 가장 적은 턴 하나만
 const KZ_RANK_KEY  = "rash_company_kz_rank";    // 아직 못 올린 영원 랭킹 결과 카드(오프라인이었을 때) — 하나만 남깁니다
@@ -957,8 +958,14 @@ const Cloud = {
         await new Promise(r => setTimeout(r, 2000 + Math.floor(Math.random() * 2000)));
         return this.call(action, params, true);
       }
-      /* 토큰이 죽었으면(만료·PIN 초기화) 연결을 풀어 두어, 켤 때마다 헛되이 묻지 않게 */
-      if (err.code === "auth") this.disconnect();
+      /* 토큰이 죽었으면(만료·PIN 초기화) 연결을 풀어 두어, 켤 때마다 헛되이 묻지 않게.
+       * 말없이 풀리면 계속 올라가는 줄 알게 되므로 이름을 적어 두고 유리창 · [기록] 에서 알립니다 */
+      if (err.code === "auth" && this.on()) {
+        const who = this.user() || "콘첸트라트";
+        this.disconnect();
+        Store.set(KZ_LOST_KEY, who);
+        if (AT_GLASS && gateOpen() && !$modal.classList.contains("on")) cloudLostSay();
+      }
       throw err;
     }
     return json.data && json.data.result;
@@ -1068,8 +1075,15 @@ const Cloud = {
   },
   olRankList(back) { return this.call("outlineRankList", { back: back || 0 }); },
 
-  disconnect() { Store.del(KZ_TOKEN_KEY); Store.del(KZ_USER_KEY); Store.del(KZ_AT_KEY); }
+  lost() { return Store.get(KZ_LOST_KEY) || ""; },
+  disconnect() { Store.del(KZ_TOKEN_KEY); Store.del(KZ_USER_KEY); Store.del(KZ_AT_KEY); Store.del(KZ_LOST_KEY); }
 };
+
+/* 연결이 풀렸다는 한 줄 — 유리창 기록칸에. 다시 연결하거나 [연결 끊기] 를 누를 때까지 유리창에 설 때마다 */
+function cloudLostSay() {
+  if (Cloud.on() || !Cloud.lost()) return;
+  say("콘첸트라트 연결이 풀렸습니다. 보관함이 올라가지 않으니 [설정] 의 «기록 · 내보내기» 에서 다시 연결해 주십시오.", "sys");
+}
 
 /* 업적 「더 넓은 세상으로」 — 연결돼 있으면 clear:"konzentrat" 로 업적을 살핍니다.
  * 새로 받은 것이 있으면 true (부른 쪽이 구름에 올립니다). */
@@ -1122,7 +1136,7 @@ function openCloudConnect(back) {
       code = inp.value.trim(); if (!code) return;
       busy(go, true);
       try {
-        const r = await Cloud.call("roster", { code });
+        const r = await Cloud.call("roster", { code, game: true });
         people = (r && r.people) || [];
         stepWho();
       } catch (e) { busy(go, false); fail(e, stepCode); }
@@ -1133,13 +1147,14 @@ function openCloudConnect(back) {
   };
 
   const stepWho = () => {
-    const list = people.slice().sort((a, b) => a.name.localeCompare(b.name, "ko"));
+    const list = people.slice().sort((a, b) => (a.graduated ? 1 : 0) - (b.graduated ? 1 : 0) || a.name.localeCompare(b.name, "ko"));   // 졸업생은 뒤에
     frame("누구십니까", "콘첸트라트에 등록된 이름을 고르십시오. PIN 없이 이름만으로 들어오는 계정은 보관함을 올릴 수 없습니다.",
       '<div class="grid">' +
         list.map((u, i) =>
           '<div class="slot" data-kzwho="' + i + '">' +
             '<div class="nm">' + u.name + '</div>' +
             '<div class="sub">' + ({ writer: "작성위원", edu: "교육위원", admin: "어드민", design: "디자인부원", designLead: "디자인부장" }[u.role] || u.role) +
+              (u.graduated ? " · 졸업" : "") +
               (u.secret === "none" ? " · PIN 없음" : u.secret === "setPin" ? " · 처음 — PIN 정하기" : "") + '</div>' +
           '</div>').join("") +
       '</div>',
@@ -1167,7 +1182,7 @@ function openCloudConnect(back) {
     const run = async () => {
       const v = inp ? inp.value : "";
       if (kind !== "none" && !v) return;
-      const p = { code, userId: who.id };
+      const p = { code, userId: who.id, game: true };   // game — 졸업생도 게임에는 로그인됩니다(콘첸트라트 core.js GAME)
       if (kind === "password") p.password = v; else if (kind === "setPin") p.newPin = v; else if (kind === "pin") p.pin = v;
       busy(go, true);
       try {
@@ -1175,6 +1190,7 @@ function openCloudConnect(back) {
         Store.set(KZ_TOKEN_KEY, r.token);
         Store.set(KZ_USER_KEY, who.name);
         Store.del(KZ_AT_KEY);
+        Store.del(KZ_LOST_KEY);
         stepFirst();
       } catch (e) { busy(go, false); fail(e, stepSecret); }
     };
@@ -19236,8 +19252,10 @@ function openRecord(back) {
           '<button id="kzpull" class="ghost">구름 것 내려받기</button>' +
           '<button id="kzoff" class="ghost">연결 끊기</button>' +
         '</div>'
-      : '<div class="hint">콘첸트라트 계정에 보관함을 맡겨 두면 다른 기기에서도 이어서 할 수 있습니다. ' +
-          '<span class="dim">라거슈타트 위원만 — 접속 코드와 PIN 이 필요합니다.</span></div>' +
+      : (Cloud.lost() ? '<div class="hint"><b class="warn">' + Cloud.lost() + '</b> 의 연결이 풀렸습니다. 다시 연결해야 보관함이 올라갑니다. ' +
+          '<span class="dim">연결할 때 이 기기에서 더 했다면 «이 기기 것을 올리기» 를 고르십시오.</span></div>' : '') +
+        '<div class="hint">콘첸트라트 계정에 보관함을 맡겨 두면 다른 기기에서도 이어서 할 수 있습니다. ' +
+          '<span class="dim">라거슈타트 위원과 졸업생만 — 접속 코드와 PIN 이 필요합니다.</span></div>' +
         '<div style="margin-bottom:14px"><button id="kzon" class="ghost">콘첸트라트 연결</button></div>') +
     /* 내보내기 · 가져오기 안내 — 한 상자에 항목마다 «이름 | 짧은 줄들»(사용자 지침 2026-11-20, index.html .infobox) */
     '<div class="infobox">' +
@@ -22515,6 +22533,7 @@ function glass() {
 
   /* 판 갈림 · 이벤트 재화 갈림 · 특정 배정 종료로 보관함이 바뀐 것은 기록칸이 아니라
    * 상점 알림 «다음» 의 창으로 띄웁니다(아래 openVaultChange — 사용자 지침 2026-11-25) */
+  cloudLostSay();           // 콘첸트라트 연결이 풀려 있으면 일러 준다
   storageNotice();          // 저장이 막혔거나(사파리 file://) 지워질 수 있는(사파리 7일) 환경이면 일러 준다
 
   /* 처음 오신 분께 — 어디를 눌러야 하는지 일러 둡니다.
