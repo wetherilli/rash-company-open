@@ -319,6 +319,7 @@
     transform:scale(var(--imgscale,1));transform-origin:50% 100%;
   }
   .scenebox .figwrap.mid img{max-width:74%;}
+  .scenebox .figwrap.mid:not(.scaled) img{object-position:50% 100%;}   /* 폭에 걸려 줄어든 그림도 바닥에 — 작은 휴대폰에서 7px 떴습니다 */
   /* 키워 세우는 적(--imgscale 이 붙은 것) — 바닥이 아니라 칸 한가운데에 답니다.
    * 바닥을 축으로 키우면 위로만 자라 머리가 잘려 나갑니다. 축도 가운데로 옮겨,
    * 커진 만큼 위아래로 고르게 벌어지게 합니다. 맞을 때·쓰러질 때 애니메이션도
@@ -1069,7 +1070,7 @@
   }
   .enkwrap .enkpips i.on{background:#4f7f9c;border-color:#6f9fbb;}
   .enkwrap .enknum{color:#cfe0ea;font-weight:700;}
-  .enkwrap .enksub{color:var(--dim);margin-left:auto;}
+  .enkwrap .enksub{color:var(--dim);margin-left:auto;}   /* 지금은 화석 탐사의 피로감 줄만 씁니다 */
 
   /* ── 관리력 눈금 ──────────────────────── */
   #manage{margin-top:10px;}
@@ -1677,7 +1678,7 @@
   @media (max-width:640px){ .olrules{padding:7px 10px;} }
   .hintbox .hintlist{margin:0;color:inherit;font-size:inherit;line-height:inherit;}
   .hintbox .hintlist b{color:var(--text);}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cellmin,210px),1fr));gap:8px;}
   /* 글이 긴 칸은 창 너비를 다 씁니다 — 우편함처럼 줄글이 들어가는 곳 */
   .grid.one{grid-template-columns:1fr;}
   /* 칸이 셋뿐인 줄은 «반드시» 셋을 나란히 세웁니다 — 상점에서 한 칸짜리 덩이가
@@ -2282,13 +2283,24 @@
     .giftfold .grid .slot{height:162px;}
     .codexgift .slot{height:182px;}
   }
-  .codexfoe .codexcard{cursor:pointer;display:flex;gap:8px;align-items:center;}
-  .codexfoe .codexcard .pic{flex:none;width:44px;height:44px;border-radius:6px;background:#0b0b0f;overflow:hidden;}
+  .codexfoe .codexcard{cursor:pointer;display:flex;gap:10px;align-items:center;padding-top:0;padding-bottom:0;}
+  .codexfoe .codexcard :is(.nm,.sub){line-height:1.35;}   /* 이름이 세 줄이어도 86px 안에 */
+  .figfit{position:relative;overflow:hidden;}   /* 도감 그림 칸 — 자리는 engine.js figFit 이 잡습니다 */
+  .codexfoe .codexcard .pic{flex:none;width:58px;height:58px;border-radius:6px;background:#0b0b0f;overflow:hidden;}
+  .codexfoe .codexcard .pic.none{display:flex;align-items:center;justify-content:center;text-align:center;color:var(--dim);font-size:11px;line-height:1.3;}
   .codexfoe .codexcard .pic img{width:100%;height:100%;object-fit:contain;}
   .notepic .card.foe{background:#0b0b0f;border-color:var(--line);}
-  .notepic .card.foe img{width:190px;height:250px;max-width:none;max-height:none;object-fit:contain;}
-  @media (max-width:640px){ .notepic .card.foe img{width:150px;height:190px;} }
+  .notepic .card.foe .figfit{width:190px;height:230px;}
+  .notepic .card.foe img{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;}
+  @media (max-width:640px){ .notepic .card.foe .figfit{width:150px;height:180px;} }
   .notepic{flex:0 0 auto;}
+  /* 적의 모습들 (engine.js foePoses) — 누르면 위의 큰 그림이 바뀝니다. 폭은 큰 그림 칸에 맞춰 세 칸씩 */
+  .foeposes{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px;width:0;min-width:100%;}
+  .foeposes button{padding:3px 2px;font-size:11px;line-height:1.3;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;word-break:keep-all;}
+  .foeposes.two{grid-template-columns:repeat(2,1fr);}
+  .foeposes .figfit{width:100%;height:50px;background:#0b0b0f;border-radius:4px;}
+  .foeposes button img{width:100%;height:100%;object-fit:contain;}
+  .foeposes button.on{border-color:var(--gold);color:var(--gold);}
   .notebody{flex:1 1 320px;min-width:280px;}
   .noteno{color:var(--dim);font-size:11.5px;letter-spacing:.2em;}
   .notename{color:var(--text);font-size:22px;font-weight:800;line-height:1.3;}
@@ -2655,7 +2667,6 @@
      * object-position — 폭에 걸려 줄어든 그림도 바닥에 붙습니다. 가로 화면(.landui)에도 같은 줄이 있습니다 */
     body.battling .scenebox .figwrap.left img{height:68%;max-width:40%;object-position:0 100%;}
     /* 적 · 초상도 — 그림 칸이 덜 넓적해 폭에 걸리면 칸 가운데로 떠올랐습니다(8-3 지와). 바닥에 붙입니다. 키워 세우는 적(.scaled)은 원래 가운데 */
-    .scenebox .figwrap.mid:not(.scaled) img{object-position:50% 100%;}
     .scenebox .figwrap.left img{object-position:0 100%;}
     #app > #mghelp:empty,#app > #uniqueskills:empty,
     #app > #enk:empty{display:none;}   /* 엔케팔린은 관리력과 같은 칸 — 비어도 위에 덮여 [능력 설명] 누름을 가로챘습니다 */
@@ -2679,6 +2690,8 @@
       grid-template-columns:repeat(var(--half, 4),minmax(0,1fr));}
     #actions.console button{padding-top:0;padding-bottom:0;min-height:30px;}
     .mgwrap .mgsub{margin-bottom:0;margin-top:0;}   /* 다른 창의 .mgsub 여백이 새어 들어 글이 떠 보이던 것 */
+    /* 관리력 칸이 많으면(10칸) 안내 글이 잘렸습니다 — 글보다 칸이 먼저 좁아집니다. 더 좁은 창에서는 글을 접습니다 */
+    .mgwrap .mgsub{flex-shrink:1;} .mgwrap .mgpips{flex-shrink:1000;} .mgwrap .mgpips i{flex:0 1 auto;min-width:6px;}
 
     /* 기록칸이 좁고 긴 칸이라 — 거울 갈림길 카드는 위아래로, 결과 딱지는 두 칸씩 */
     #log .packgate:not(.routegate) .grid.three{grid-template-columns:minmax(0,1fr);}
@@ -2686,6 +2699,7 @@
   }
   /* 1280~1599px — 단추가 좁아 이름 · 아이콘 옆에 글쇠까지 서면 잘립니다. 글쇠는 단추 오른쪽 위 구석에 작게 */
   @media (min-width:1280px) and (max-width:1599px){
+    .mgwrap:has(.mgpips i:nth-child(7)) .mgsub{display:none;} .mgwrap:has(.mgpips i:nth-child(7)) .mgfold{margin-left:auto;}
     #actions.console button{position:relative;}
     #actions.console button .hk{position:absolute;top:2px;right:3px;margin:0;padding:0 3px;font-size:9px;line-height:12px;min-width:0;height:auto;}
   }
@@ -2728,7 +2742,6 @@
     .landui #app > #manage,.landui #app > #enk{grid-row:3;}
     .landui #app > #actions{grid-row:4;align-content:start;min-height:0;gap:5px;}
     .landui body.battling .scenebox .figwrap.left img{height:68%;max-width:40%;object-position:0 100%;}
-    .landui .scenebox .figwrap.mid:not(.scaled) img{object-position:50% 100%;}
     .landui .scenebox .figwrap.left img{object-position:0 100%;}
     .landui #app > #mghelp:empty,.landui #app > #uniqueskills:empty,.landui #app > #enk:empty{display:none;}
 
@@ -2798,6 +2811,19 @@
     .landui .mgwrap .mgpips{flex:1 1 40px;max-width:130px;gap:0;height:11px;box-sizing:border-box;border:1px solid var(--gold-line);background:var(--panel-2);overflow:hidden;}
     .landui .mgwrap .mgpips i{flex:1 1 0;width:auto;min-width:0;height:100%;border:0;background:none;}
     .landui .mgwrap .mgpips i.on{background:var(--gold);box-shadow:1px 0 0 var(--gold);}   /* 그림자 — 이어 붙은 틈이 실금으로 비치지 않게 */
+    /* 열리는 창 전부 — 메인 · 전투(10.5~12px)보다 글자가 훨씬 컸습니다(사용자 지침 2026-12-27). 창마다 크기를 다시 적지 않고
+     * 창을 통째로 줄입니다: 본문 12.5 → 11px, 제목 16 → 14px, 단추 · 칸 · 여백도 같은 비율. 새 창을 지어도 저절로 따릅니다.
+     * 알림 창은 제 크기를 따로 정해 두어 뺍니다. 창 안의 자리를 재는 코드는 engine.js 의 viewRect 를 씁니다 */
+    .landui #modal:not(:has(#ntgo)){padding:8px 10px;}
+    .landui #modal:not(:has(#ntgo)) .sheet{zoom:.88;max-width:1100px;padding:12px 16px;--cellmin:232px;}   /* 줄인 만큼 칸이 한 줄에 하나 더 들어가 글과 딱지가 겹치던 것 */
+    .landui #modal:not(:has(#ntgo)) .sheettop{top:-10px;margin:-12px -16px 8px;padding:7px 16px 6px;}
+    .landui #modal:not(:has(#ntgo)) .sheettop button{padding-top:5px;padding-bottom:5px;}
+    /* 원래 작던 딱지는 덜 줄입니다 — 9px 아래로 내려가면 못 읽습니다 */
+    .landui #modal .sheet :is(.mgtile span,.mgrewhead,.boonsw,.pnew,.mstats i){font-size:11.5px;}
+    .landui #modal .sheet :is(.dgtabs small,.rwpick button,.palgrid .slot.ro > .sub,.mapnote,.maplist .en,.mapstage .lb){font-size:11.5px;}
+    .landui #modal .sheet :is(.uskill,.achrow .sub){font-size:12px;}
+    .landui .notepic .card.foe .figfit{width:190px;height:165px;}   /* 큰 그림과 «모습» 칸이 한 화면에 */
+    .landui .foeposes .figfit{height:40px;}
     /* 알림 창 — 그림은 왼쪽, 글은 오른쪽 두 칸(사용자 지침 2026-12-27 — 가로로 보면 너무 길게 굴려야 함).
      * 창은 화면에 꼭 맞고, 글이 넘치면 글 칸만 굴러갑니다. 제목과 단추는 늘 보입니다 */
     .landui #modal:has(#ntgo){padding:6px;overflow:hidden;}
@@ -2851,6 +2877,7 @@
     .landui header:not(:has([data-hdr="mail"])) .brand{font-size:12px;}
     .landui #app > header{gap:4px;padding:0 5px;}
     .landui .enkwrap{padding-left:8px;padding-right:8px;gap:6px;font-size:11.5px;flex-wrap:nowrap;white-space:nowrap;}
+    .landui .enkwrap .enkpips{flex:0 1 157px;min-width:0;} .landui .enkwrap .enkpips i{flex:1 1 0;width:auto;min-width:2px;box-sizing:border-box;}   /* 좁은 휴대폰에서 칸이 화면 밖으로 넘쳤습니다 */
     .landui #wallet .curs{flex-direction:row;gap:0;}
     .landui #actions.console{gap:5px 4px;}
     .landui #actions.console button{font-size:10.5px;letter-spacing:-.05em;padding:0;border-width:1px;}
@@ -3112,28 +3139,28 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.9.6"></script>
-<script src="data/vault.js?v=3.9.6"></script>
-<script src="data/characters.js?v=3.9.6"></script>
-<script src="data/skills.js?v=3.9.6"></script>
-<script src="data/allies.js?v=3.9.6"></script>
-<script src="data/gifts.js?v=3.9.6"></script>
-<script src="data/pickup.js?v=3.9.6"></script>
-  <script src="data/hard.js?v=3.9.6"></script>
-<script src="data/achievements.js?v=3.9.6"></script>
-<script src="data/mail.js?v=3.9.6"></script>
-<script src="data/notice.js?v=3.9.6"></script>
-<script src="data/patch.js?v=3.9.6"></script>
-<script src="data/event.js?v=3.9.6"></script>
-<script src="data/reward.js?v=3.9.6"></script>
-<script src="data/tutorial.js?v=3.9.6"></script>
-<script src="data/foes.js?v=3.9.6"></script>
-<script src="data/story.js?v=3.9.6"></script>
-<script src="data/mirrorpacks.js?v=3.9.6"></script>
-<script src="data/outline.js?v=3.9.6"></script>
-<script src="data/guides.js?v=3.9.6"></script>
-<script src="data/bgm.js?v=3.9.6"></script>
-<script src="engine.js?v=3.9.6"></script>
+<script src="data/access.js?v=3.9.7"></script>
+<script src="data/vault.js?v=3.9.7"></script>
+<script src="data/characters.js?v=3.9.7"></script>
+<script src="data/skills.js?v=3.9.7"></script>
+<script src="data/allies.js?v=3.9.7"></script>
+<script src="data/gifts.js?v=3.9.7"></script>
+<script src="data/pickup.js?v=3.9.7"></script>
+  <script src="data/hard.js?v=3.9.7"></script>
+<script src="data/achievements.js?v=3.9.7"></script>
+<script src="data/mail.js?v=3.9.7"></script>
+<script src="data/notice.js?v=3.9.7"></script>
+<script src="data/patch.js?v=3.9.7"></script>
+<script src="data/event.js?v=3.9.7"></script>
+<script src="data/reward.js?v=3.9.7"></script>
+<script src="data/tutorial.js?v=3.9.7"></script>
+<script src="data/foes.js?v=3.9.7"></script>
+<script src="data/story.js?v=3.9.7"></script>
+<script src="data/mirrorpacks.js?v=3.9.7"></script>
+<script src="data/outline.js?v=3.9.7"></script>
+<script src="data/guides.js?v=3.9.7"></script>
+<script src="data/bgm.js?v=3.9.7"></script>
+<script src="engine.js?v=3.9.7"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {

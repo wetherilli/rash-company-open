@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.9.6";
+const VERSION = "3.9.7";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -1317,9 +1317,8 @@ function enkBarHTML() {
            '<span class="enknm">' + iconMini(ENK_RULE.name) + ENK_RULE.name + '</span>' +   // 아이콘 (사용자 지침 2026-11-06)
            '<span class="enkpips">' + pips + '</span>' +
            '<span class="enknum">' + n + ' / ' + ENK_RULE.max + '</span>' +
-           /* 가득 찼을 때는 «가득 찼습니다» 를 적지 않습니다 — 눈금과 10 / 10 으로 이미 보이고,
-            * 좁은 화면에서 줄을 하나 더 먹었습니다 (사용자 지침 2026-10-17) */
-           (n >= ENK_RULE.max ? '' : '<span class="enksub">' + enkNextText() + '</span>') +
+           /* 옆에 «가득 차기까지 …» 를 적지 않습니다(사용자 지침 2026-12-27) — 하나라도 쓰면 그 글이 붙어 가로 화면이
+            * 오른쪽으로 넘쳤습니다. 다음 회복까지 남은 때는 모자라서 못 들어갈 때의 안내(enkNextText)로만 알립니다 */
          '</div>';
 }
 
@@ -7580,6 +7579,21 @@ document.addEventListener("click", e => {
   showChipInfo(chip, key, info);
 });
 /* 쪽지 한 장을 그 자리 아래에 띄웁니다 */
+/* 화면에서의 진짜 자리 — 가로 화면의 창은 zoom 으로 줄여 그립니다(index.html .landui .sheet).
+ * 요즘 크롬은 getBoundingClientRect 가 화면 자리를 주지만, 사파리와 옛 크롬은 «줄이기 전» 자리를 주므로
+ * 어느 쪽인지 한 번 재어 두고 맞춰 곱합니다. 창 안의 칸을 짚어 창 밖(안내 고리 · 쪽지 · 반짝임)에 그릴 때 씁니다 */
+var ZOOM_RAW = null;
+function viewRect(el) {
+  const r = el.getBoundingClientRect(), z = $sheet && $sheet.contains(el) ? +getComputedStyle($sheet).zoom || 1 : 1;
+  if (z === 1) return r;
+  if (ZOOM_RAW === null) {
+    const d = document.createElement("div");
+    d.style.cssText = "position:absolute;visibility:hidden;width:100px;height:1px;zoom:.5";
+    document.body.appendChild(d); ZOOM_RAW = d.getBoundingClientRect().width > 75; d.remove();
+  }
+  return ZOOM_RAW ? new DOMRect(r.left * z, r.top * z, r.width * z, r.height * z) : r;
+}
+
 function showChipInfo(chip, key, info) {
   const el = document.createElement("div");
   el.id = "chipinfo";
@@ -7587,7 +7601,7 @@ function showChipInfo(chip, key, info) {
   el.dataset.for = key;
   el.innerHTML = '<div class="nm">' + info.name + '</div>' + (info.desc ? '<div class="sub">' + info.desc + '</div>' : '');
   document.body.appendChild(el);
-  const b = chip.getBoundingClientRect(), w = Math.min(280, window.innerWidth - 16);
+  const b = viewRect(chip), w = Math.min(280, window.innerWidth - 16);
   el.style.width = w + "px";
   el.style.left = Math.max(8, Math.min(b.left, window.innerWidth - w - 8)) + "px";
   /* 딱지 «아래» 가 본자리지만, 아래로 넘쳐 잘릴 것 같으면 «위» 에 세웁니다
@@ -12967,7 +12981,7 @@ function tutorPlay(id, after) {
       return;
     }
 
-    const r = curEl.getBoundingClientRect();
+    const r = viewRect(curEl);
     /* 두를 자리 — 짚을 곳이 화면보다 길면(좁은 화면에서 한 줄씩 늘어선 목록 등)
      * 위쪽 일부만 두릅니다. 다 두르면 테두리가 위아래로 화면 밖에 나가
      * 「구멍」도 화살표도 보이지 않고 막만 걷힌 꼴이 됩니다. */
@@ -13013,7 +13027,7 @@ function tutorPlay(id, after) {
    *  ResizeObserver 로 문서가 자랄 때마다 이 몫을 다시 부릅니다. */
   const fit = () => {
     if (curEl && curEl.getClientRects().length) {
-      const r  = curEl.getBoundingClientRect();
+      const r  = viewRect(curEl);
       const vh = document.documentElement.clientHeight;
       /* 화면보다 긴 것은 «머리» 를 화면 위에 맞춥니다 — 가운데로 맞추면
        * 위아래가 다 잘려 어디를 가리키는지 알 수 없게 됩니다. */
@@ -13267,6 +13281,70 @@ function foeCodexTraits(f) {
   if (f.phases && f.phases.length) t.push("페이즈 " + (f.phases.length + 1));
   return t;
 }
+/* 적의 모습들 — 기본 그림 말고도 강타 · 선공 · 광역 … 때 서는 그림을 도감에서 다 봅니다(사용자 지침 2026-12-27 — 새로 넣은
+ * 그림이 도감에 안 보였음). FOES 와 그 적이 서는 장면(전투)의 그림 칸을 그대로 읽으므로 그림을 더하면 저절로 늘어납니다.
+ * 한 그림을 여러 때에 쓰면 이름을 이어 한 칸으로 묶습니다 — [{ src, name }] */
+/* 도감 그림의 자리 — 원본마다 투명 여백이 제각각이라 그대로 넣으면 어떤 적은 점처럼 작고 어떤 적은 떠 보였습니다
+ * (사용자 지침 2026-12-27). «보이는 부분» 의 테두리를 한 번 재어(그림마다 기억) 그 부분이 칸에 꼭 차게 놓습니다.
+ *   칸 = 그림의 부모(.figfit). data-fit="head" 는 작은 칸 — 키 큰 사람은 전신 대신 머리부터 크게, 나머지는 가운데.
+ *   없으면 큰 그림 — 다 보이게, 발은 칸 바닥에. 못 재면(파일로 연 경우) CSS 의 object-fit 그대로 섭니다 */
+const FIG_BOX = {};
+function figBox(img) {
+  const src = img.src;
+  if (src in FIG_BOX) return FIG_BOX[src];
+  let b = null;
+  try {
+    const H = 180, W = Math.max(1, Math.round(img.naturalWidth / img.naturalHeight * H));
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H).data, row = new Array(H).fill(0), col = new Array(W).fill(0);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (d[(j * W + i) * 4 + 3] > 50) { row[j]++; col[i]++; }
+    const ends = a => { let p = 0, q = a.length - 1; while (p < q && a[p] < 4) p++; while (q > p && a[q] < 4) q--; return [p / a.length, (q + 1) / a.length]; };   // 흩날리는 티는 뺍니다
+    const [t, bt] = ends(row), [l, r] = ends(col);
+    if (r - l > 0.02 && bt - t > 0.02) b = { l: l, t: t, w: r - l, h: bt - t };
+  } catch (e) {}
+  return (FIG_BOX[src] = b);
+}
+function figFit(img) {
+  const box = img.parentNode;
+  if (!box || !img.naturalWidth) return;
+  const W = box.clientWidth, H = box.clientHeight, b = W && H && figBox(img);
+  if (!b) return;
+  const nw = img.naturalWidth, nh = img.naturalHeight, bw = b.w * nw, bh = b.h * nh, head = img.dataset.fit === "head";
+  const pad = head ? 0.06 : 0.04, iw = W * (1 - pad * 2), ih = H * (1 - pad * 2);
+  let k = Math.min(iw / bw, ih / bh);
+  if (head) k = Math.max(k, Math.min(iw / bw, iw * 0.72 / bw));          // 키 큰 사람 — 폭의 72% 까지 키우고 아래는 자릅니다
+  const vh = bh * k, x = (W - bw * k) / 2 - b.l * nw * k;
+  /* 선 사람은 발(잘린 허리)이 칸 바닥에 닿게 — 무릎에서 끊긴 그림이 떠 보이지 않습니다. 옆으로 긴 짐승은 작은 칸 가운데 */
+  const top = vh > ih ? H * pad : head && bw > bh * 1.05 ? (H - vh) / 2 : H - vh;
+  img.style.cssText = "position:absolute;max-width:none;max-height:none;width:" + nw * k + "px;height:" + nh * k + "px;left:" + x + "px;top:" + (top - b.t * nh * k) + "px;";
+}
+/* 칸 안의 그림을 다 맞춥니다 — 뜨는 대로. 접힌 묶음은 폭이 0 이라 건너뛰고, 펼 때 창을 다시 그리며 맞습니다 */
+function figFitAll(root) {
+  root.querySelectorAll(".figfit img").forEach(img => {
+    img.onload = () => figFit(img);
+    if (img.complete) figFit(img);
+  });
+}
+const FOE_POSES = [["img", "기본"], ["heavyImg", "강타"], ["firstImg", "선공"], ["aoeImg", "광역"],
+                   ["counterImg", "반격"], ["evadeImg", "회피"], ["takeImg", "데려가기"], ["breakImg", "강공"]];
+function foePoses(k) {
+  const out = [];
+  const add = (o, base) => FOE_POSES.forEach(([key, name]) => {
+    const src = o[key]; if (!src || (key === "img" && !base)) return;
+    if (!base && out.some(x => x.names.indexOf(name) >= 0)) name = "";   // 장면만의 그림 — 이미 있는 이름은 되풀이하지 않습니다
+    const had = out.find(x => x.src === src);
+    if (!had) out.push({ src: src, names: [name || "다른 모습"] });
+    else if (name && had.names[0] !== "기본" && had.names.indexOf(name) < 0) had.names.push(name);
+  });
+  add(FOES[k], true);
+  const walk = l => (l || []).forEach(sc => {
+    if (sc && sc.t === "recall") walk(sc.scenes);
+    else if (sc && sc.t === "battle" && sc.foe === k) add(sc, false);
+  });
+  CHAPTERS.forEach(c => walk(c.scenes));
+  return out.map(x => ({ src: x.src, name: x.names.join(" · ") }));
+}
 /* 장의 «이야기 제목» — title 이 곧 제목입니다(사용자 지침 2026-11-09). 장 묶음의 부분(8-1 「참가등록」 …)도 같습니다. */
 function chapterStoryName(c) { return c.no + " " + c.title; }
 /* 도감의 묶음 넷 — 본편 · 곁가지 · 거울굴절철도 · 그 외 (사용자 지침 2026-11-09).
@@ -13343,7 +13421,7 @@ function noteCodexHTML() {
         const f = FOES[k];
         if (!met[k]) { b += unknown('아직 만나지 않았습니다'); return; }
         b += '<div class="slot codexcard" data-foe="' + k + '">' +
-               (f.img ? '<div class="pic"><img src="' + assetURL(f.img) + '" alt="" onerror="this.style.display=\'none\'"></div>' : '<div class="pic"></div>') +
+               (f.img ? '<div class="pic figfit"><img data-fit="head" src="' + assetURL(f.img) + '" alt="" onerror="this.style.display=\'none\'"></div>' : '<div class="pic none">그림<br>없음</div>') +
                '<div><div class="nm">' + f.name + '</div>' +
                (f.boss ? '<div class="sub">보스</div>' : '') + '</div></div>';
       });
@@ -13521,9 +13599,13 @@ function openNote(back, focus) {
             '<div class="note">';
     h += '<div class="notepic">';
     if (f.img)
-      h += '<div class="card foe"><img src="' + assetURL(f.img) + '" alt="" ' +
-           'onerror="this.parentNode.style.display=\'none\'">' +
+      h += '<div class="card foe"><div class="figfit"><img src="' + assetURL(f.img) + '" alt="" ' +
+           'onerror="this.parentNode.parentNode.style.display=\'none\'"></div>' +
            '<div class="tag">' + f.name + '</div></div>';
+    const poses = f.img ? foePoses(k) : [];
+    if (poses.length > 1)
+      h += '<div class="foeposes' + (poses.length === 2 || poses.length === 4 ? ' two' : '') + '">' + poses.map((x, i) =>
+        '<button class="ghost' + (i ? '' : ' on') + '" data-pose="' + i + '"><div class="figfit"><img src="' + assetURL(x.src) + '" alt=""></div><span>' + x.name + '</span></button>').join("") + '</div>';
     h += '</div>';
     h += '<div class="notebody">' +
            '<div class="notename">' + f.name + '</div>' +
@@ -13548,6 +13630,11 @@ function openNote(back, focus) {
          '</div>';
     $sheet.innerHTML = h;
     $sheet.scrollTop = 0;
+    figFitAll($sheet);
+    $sheet.querySelectorAll("[data-pose]").forEach(b => b.onclick = () => {
+      $sheet.querySelector(".notepic .card.foe img").src = assetURL(poses[+b.dataset.pose].src);
+      $sheet.querySelectorAll("[data-pose]").forEach(x => x.classList.toggle("on", x === b));
+    });
     document.getElementById("nback").onclick = () => index();
     document.getElementById("nclose").onclick = shut;
   };
@@ -13701,6 +13788,7 @@ function openNote(back, focus) {
     $sheet.querySelectorAll("[data-ctab]").forEach(el => {
       el.onclick = () => { NOTE_CODEX_TAB = el.dataset.ctab; index(); };
     });
+    figFitAll($sheet);
     $sheet.querySelectorAll("[data-foe]").forEach(el => {
       el.onclick = () => foeDetail(el.dataset.foe);
     });
@@ -19468,7 +19556,7 @@ function openMail(back, note) {
       const m = live[+el.dataset.mail];
       /* 창을 닫지 않고 그 자리에서 다시 그립니다 — 유리창으로 돌아가면
        * 로그가 지워져 무엇을 받았는지 못 보게 됩니다. */
-      const rc = el.getBoundingClientRect();
+      const rc = viewRect(el);
       const r = mailTake(m);
       render();
       openMail(back, r);
@@ -19843,7 +19931,7 @@ function openReward(back, note) {
      * 「모두 채움」 의 고르는 단추는 단추가 아니라 그 칸 전체를 빛냅니다 */
     (el.tagName === "BUTTON" ? el.closest(".slot") : el).classList.add("rwready");
     el.onclick = () => {
-      const rc = el.getBoundingClientRect();
+      const rc = viewRect(el);
       const res = rewardTake(el.dataset.rw);
       render();
       const show = () => { openReward(back, res); if (res && res.ok) pxAt("gain", rc, { mid: true }); };
@@ -19856,7 +19944,7 @@ function openReward(back, note) {
   if (allBtn) allBtn.onclick = () => {
     const cells = Array.prototype.slice.call($sheet.querySelectorAll("[data-rw]"))
       .filter(el => el.dataset.rw.indexOf("all:") !== 0)
-      .map(el => ({ key: el.dataset.rw, rc: el.getBoundingClientRect() }));
+      .map(el => ({ key: el.dataset.rw, rc: viewRect(el) }));
     const got = cells.map(c => ({ c: c, res: rewardTake(c.key) })).filter(x => x.res && x.res.ok);
     render();
     const show = () => {
@@ -19883,7 +19971,7 @@ function openReward(back, note) {
    * 받은 뒤 다시 그릴 때(note)는 보던 자리를 지킵니다 */
   if (!note) {
     const f = $sheet.querySelector(".rwready");
-    if (f) { const rc = f.getBoundingClientRect(); if (rc.bottom > window.innerHeight - 16) f.scrollIntoView({ block: "center" }); }
+    if (f) { const rc = viewRect(f); if (rc.bottom > window.innerHeight - 16) f.scrollIntoView({ block: "center" }); }
   }
 }
 
@@ -21436,6 +21524,7 @@ let FULL_ASKED = 0, FULL_ONCE = false;
  * 마지막 창을 닫은 그 손길로 들어갑니다. 한 번 들어간 뒤에 풀린 것은 미루지 않고 바로 되돌립니다 */
 function fullHold() {
   if (FULL_ONCE) return false;
+  if (!S) return true;                 // 처음 고르는 화면 · 인트로 — 아직 판이 안 열렸습니다
   if (AT_GLASS && $modal.classList.contains("on")) return true;
   return !inPlay() && !S.battle && (INSTALL_ASKING || noticeDue());
 }
@@ -24175,7 +24264,7 @@ function digSiteBind(again) {
       if (mode === "hammer") {
         digShake();
         const cell = $sheet.querySelector('[data-dc="' + el.dataset.dc + '"]');
-        if (cell) pxAt("spark", cell.getBoundingClientRect(), { mid: true });   // 내리친 칸에서 불똥(v2.28.6)
+        if (cell) pxAt("spark", viewRect(cell), { mid: true });   // 내리친 칸에서 불똥(v2.28.6)
       }
       digPlayFx(board);                          /* 캐냈거나 깨뜨렸으면 그 순간을 */
     });
