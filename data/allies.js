@@ -89,7 +89,9 @@ const ALLIES = [
     /* 강타 — 4차례부터 3차례마다(4 · 7 · 10 …) 한마디 하고 1.5배로 칩니다(사용자 지침 2026-11-19).
      * 3턴은 보스 패턴이 많이 드는 차례라 피했습니다. engine.js allyHeavyFor */
     heavy: { from: 4, every: 3, mult: 1.5, label: "강타", lines: ["초보적인 것이지요?", "더러워 보인다고?"] },
-    selfCmd: true,                // 공격 · 방어를 스스로 고름 — 강타 차례는 공격, 그 밖에는 무작위(engine.js allySelfCmd)
+    selfCmd: true,                // 공격 · 방어를 스스로 고름 — 강타 · 얼음 폭풍 차례는 공격, 그 밖에는 무작위(engine.js allySelfCmd)
+    /* 북극티렉스의 반격(+ 얼음 폭풍) 차례에는 반드시 공격하며 이 한마디 — 되받아치기를 부르는, 일부러 불리한 행동(사용자 지침 2026-12-28) — engine.js allyGustLine */
+    gustLine: "지금 공격해야 돼!",
     dodgeLine: "그거 재밌네",      // 피할 때 한마디(사용자 지침 2026-11-19)
     dodgeBreak: true,             // 버티기 깨기 차례에는 피함 — 교정으로도 못 지켜 주는 한 대라서(engine.js allyDodgesBreak)
     stagger: [0.8, 0.5, 0.2],     // 흐트선 셋 — 조력자라 2개 제한 밖(사용자 지침 2026-11-15)

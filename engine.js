@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.9.8";
+const VERSION = "3.9.9";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -4481,12 +4481,19 @@ function allyHeavyFor(b, w) {
   return { mult: h.mult || 1.5, label: h.label || "강타", line: ls.length ? ls[n % ls.length] : null };
 }
 /* 스스로 고르는 조력자(selfCmd) — 플레이어가 공격 · 방어를 고르지 않습니다(사용자 지침 2026-11-19 — 아멜리아).
- * 강타 차례(allyHeavyFor)에는 공격, 그 밖에는 공격 · 방어 중 무작위. 흐트러진 차례는 이미 "stagger" 가 서 있어 건드리지 않습니다. */
+ * 강타 차례(allyHeavyFor)와 «반격 + 여파» 차례(allyGustLine)에는 공격, 그 밖에는 공격 · 방어 중 무작위. 흐트러진 차례는 이미 "stagger" 가 서 있어 건드리지 않습니다. */
+/* 적이 되받아치고 여파까지 몰아치는 차례(counterIdleAoe — 북극티렉스 「얼음 폭풍」)의 한마디. 
+ * 누가 치면 되받아치기가 나가므로 일부러 «전투에 불리한» 행동입니다(사용자 지침) — 고치지 마십시오.
+ * data/allies.js 에 gustLine 을 적은 조력자(아멜리아)만 — 그 차례에는 반드시 공격합니다(사용자 지침 2026-12-28). */
+function allyGustLine(b, w) {
+  const a = isAlly(w) && allyBy(w);
+  return a && a.gustLine && b && b.counter && (b.counterIdleAoe || foeDef(b).counterIdleAoe) ? a.gustLine : null;
+}
 function allySelfCmd(b, w) {
   if (!b || !isAlly(w) || b.cmds[w]) return;
   const a = allyBy(w);
   if (!a || !a.selfCmd) return;
-  b.cmds[w] = allyHeavyFor(b, w) ? "attack" : (rnd(2) ? "attack" : "guard");
+  b.cmds[w] = allyHeavyFor(b, w) || allyGustLine(b, w) ? "attack" : (rnd(2) ? "attack" : "guard");
 }
 /* 버티기 깨기를 피하는 조력자(dodgeBreak) — 그 차례에는 웅크렸든 아니든 맞지 않습니다.
  * 버티기 깨기는 교정으로도 지켜 줄 수 없어, 쓰러지면 지는 조력자에게는 손쓸 길이 없기 때문입니다(사용자 지침 2026-11-19). */
@@ -5852,7 +5859,7 @@ function setBackdrop(src, placeName) {
  *         통째로 새로 시작할 때만 씁니다.
  * tag   : 그림에 붙일 이름 (지금은 화면에 쓰지 않고 alt 로만)
  * scale : 적 그림만 이 배수로 키운다 (자리는 그대로 — 바닥 가운데를 축으로 키운다).
- *         원본 그림 안에서 몸집이 작게 잡혀 있는 적(FOES 의 imgScale)에만 씁니다.
+ *         크기 표(data/figfit.js)에 없는 그림에만 먹습니다(FOES 의 imgScale).
  *
  * 적 자리와 사람 자리는 서로 다른 칸입니다 — 하나를 새로 그린다고 다른
  * 하나가 지워지지 않습니다(사용자 지침 2026-09-02 — 신해수랜드 연계 중
@@ -5862,6 +5869,16 @@ function drawStage(fig, side, tag, scale) {
   else if (side === "left") CUR_SPEAKER = fig ? { src: fig, tag: tag } : null;
   else { CUR_FOE = null; CUR_SPEAKER = null; }
   renderStage();
+}
+
+/* 적 · 초상 그림을 «보이는 몸» 크기로 세우는 몫 — data/figfit.js 의 표를 CSS 변수로 넘깁니다(.figwrap img.fit).
+ * 표에 없는 그림이면 null — 예전처럼 파일 크기로 섭니다. */
+function figFitStyle(src) {
+  const f = typeof FIG_FIT !== "undefined" && FIG_FIT[String(src).replace(/^assets\//, "")];
+  if (!f) return null;
+  const b = f.box;
+  return "--fl:" + b[0] + ";--fr:" + b[2] + ";--fw:" + (b[2] - b[0]).toFixed(3) + ";--fh:" + (b[3] - b[1]).toFixed(3) +
+         ";--fb:" + (1 - b[3]).toFixed(3) + ";--ar:" + b[4] + ";--fs:" + (f.size || 0.94) + ";--lift:" + (f.lift || 0);
 }
 
 /* drawStage() 가 CUR_FOE·CUR_SPEAKER 를 정한 뒤 실제로 그리는 자리.
@@ -5885,13 +5902,10 @@ function renderStage() {
     /* --imgscale 로 넘깁니다(직접 transform 을 박지 않습니다) — 맞을 때·쓰러질 때
      * 애니메이션도 이 값을 keyframes 안에서 함께 곱하게 index.html 쪽에 맞춰 뒀습니다.
      * 그래야 맞는 순간 확대가 풀렸다 돌아오는 깜빡임이 없습니다. */
-    /* scale 이 {s, at} 이면 평소 그림만 키우는 몫(baseScale) — 칸 가운데로 옮기지 않고
-     * 바닥에 선 채 at 을 축으로 키웁니다. 숫자면 예전대로 가운데에 답니다. */
-    const sc0 = CUR_FOE.scale, keep = !!(sc0 && typeof sc0 === "object");
-    const sv = keep ? sc0.s : sc0;
-    const big = !!(sv && sv !== 1) && !keep;
-    const st = (sv && sv !== 1)
-      ? ' style="--imgscale:' + sv + (keep ? ';transform-origin:' + sc0.at : '') + '"' : '';
+    /* 크기 표(data/figfit.js)에 있는 그림은 그 크기가 이깁니다 — scale 은 표에 없는 그림의 몫입니다. */
+    const fit = figFitStyle(CUR_FOE.src), sv = CUR_FOE.scale;
+    const big = !fit && !!(sv && sv !== 1);
+    const st = fit ? ' class="fit" style="' + fit + '"' : big ? ' style="--imgscale:' + sv + '"' : '';
     /* 키워 세우는 그림은 바닥이 아니라 «칸 한가운데» 에 답니다 — 바닥을 축으로
      * 키우면 위로만 자라 머리가 화면 밖으로 넘칩니다. scaled 가 그 몫입니다.
      * id="figure" 는 foeHit()·foeFalls() 가 찾는 자리라 적 그림에만 답니다. */
@@ -5899,14 +5913,18 @@ function renderStage() {
               '<img id="figure" src="' + assetURL(CUR_FOE.src) + '" alt="' + (CUR_FOE.tag || "") + '"' + st + ' ' +
               'onerror="this.style.display=\'none\'"></div>';
   }
-  if (CUR_SIDE)
+  if (CUR_SIDE) {
+    const fit = figFitStyle(CUR_SIDE.src);
     html += '<div class="figwrap right">' +
-              '<img src="' + assetURL(CUR_SIDE.src) + '" alt="' + (CUR_SIDE.tag || "") + '" ' +
+              '<img' + (fit ? ' class="fit" style="' + fit + '"' : '') + ' src="' + assetURL(CUR_SIDE.src) + '" alt="' + (CUR_SIDE.tag || "") + '" ' +
               'onerror="this.style.display=\'none\'"></div>';
-  if (CUR_SPEAKER)
+  }
+  if (CUR_SPEAKER) {
+    const fit = figFitStyle(CUR_SPEAKER.src);
     html += '<div class="figwrap left">' +
-              '<img src="' + assetURL(CUR_SPEAKER.src) + '" alt="' + (CUR_SPEAKER.tag || "") + '" ' +
+              '<img' + (fit ? ' class="fit" style="' + fit + '"' : '') + ' src="' + assetURL(CUR_SPEAKER.src) + '" alt="' + (CUR_SPEAKER.tag || "") + '" ' +
               'onerror="this.style.display=\'none\'"></div>';
+  }
   /* 지명은 칸 안쪽 아래에 얹습니다 — 밖에 두면 있고 없고에 따라 높이가 흔들립니다 */
   if (CUR_NAME) html += '<div class="placename">' + CUR_NAME + '</div>';
   /* 컷신은 맨 나중에, 맨 위에 얹습니다 — 배경·적·초상·지명을 «지우지 않고»
@@ -6055,12 +6073,6 @@ function clearCut() {
 function showSpeaker(src, tag) { drawStage(src, "left", tag); }
 /* 적을 가운데에 세운다 — 말하는 사람의 초상(CUR_SPEAKER)은 그대로 둔다 */
 function showFoe(src, tag, scale) {
-  /* 평소 그림만 키우는 적(FOES 의 baseScale) — 그림 경로로 찾으니 전투 · 이야기 · 거울 어디서 세워도
-   * 같은 크기입니다. 따로 키우라는 scale 이 오면 그쪽이 이깁니다. */
-  if (!scale && src) {
-    const k = Object.keys(FOES).find(k => FOES[k].img === src && FOES[k].baseScale);
-    if (k) scale = { s: FOES[k].baseScale, at: FOES[k].baseAt || "50% 100%" };
-  }
   drawStage(src, "mid", tag, scale);
 }
 
@@ -10840,7 +10852,8 @@ function resolveTurn() {
     const vampBonus = b.persist[who + "_vampBonus"] || 0;
     const claw1Mult = (b.mods[who + "_claw1Order"] === "attack") ? (1.5 + claw1SynergyBonus()) : 1;
     const heavy = allyHeavyFor(b, who);      // 조력자 강타 — every 차례마다 한마디와 함께 배율(data/allies.js heavy)
-    if (heavy && heavy.line) battleSay(who, heavy.line);
+    const gust = allyGustLine(b, who);       // 얼음 폭풍 차례의 한마디 — 강타와 겹치면 이쪽이 이깁니다
+    if (gust || (heavy && heavy.line)) battleSay(who, gust || heavy.line);
     const giftMult = b.mods[who + "_xmasGift"] || 1;   // 「선물 자루」 — 이번 차례 공격 강화(sackTrigger)
     const atkMult = skillMult * linkMult * claw1Mult * (heavy ? heavy.mult : 1) * giftMult;
     /* 지령을 따랐을 때, 그 인격을 낀 사람 몫의 한마디를 공격 직전에

@@ -308,7 +308,7 @@
   .scenebox .figwrap.left{justify-content:flex-start;}   /* 대사하는 사람 */
   .scenebox .figwrap.mid {justify-content:center;}       /* 적 */
   .scenebox .figwrap.right{justify-content:flex-end;}    /* 전투 오른쪽 초상 (sideImg — 8장 짹G) */
-  .scenebox .figwrap.right img{opacity:.92;object-position:100% 100%;}   /* 크기는 적 그림과 같게(사용자 지침 2026-10-30 — 30% 로 줄이면 붕 떠 보임) */
+  .scenebox .figwrap.right img{opacity:.92;object-position:100% 100%;}   /* 크기는 아래 img.fit 의 .right 줄 — 메인 적보다 작게 */
   .scenebox .figwrap img{
     height:96%;width:auto;max-width:52%;object-fit:contain;
     filter:drop-shadow(0 5px 12px rgba(0,0,0,.6));
@@ -326,6 +326,31 @@
    * 이 축을 그대로 물려받습니다 (keyframes 는 scale 만 곱하고 축은 안 건드립니다). */
   .scenebox .figwrap.scaled{align-items:center;}
   .scenebox .figwrap.scaled img{transform-origin:50% 50%;}
+  /* 크기 표가 있는 그림(data/figfit.js, 사용자 지침 2026-12-28) — 투명 여백을 뺀 «보이는 몸» 의 키가 무대 높이의 --fs,
+   * 폭은 칸의 90% 까지. 여백은 칸 밖으로 넘쳐도 됩니다. 그림의 가운데를 칸 가운데에 두되 몸이 칸 밖으로 나가면 안으로 밉니다.
+   * --fd 그려지는 높이 · width 는 비율대로. 무대마다 식이 같아 두 칸 · 가로 · 세로에서 크기 차례가 바뀌지 않습니다.
+   * 자리는 translate 로 옮깁니다 — transform 은 맞을 때 · 쓰러질 때 애니메이션이 씁니다. */
+  @supports (width:1cqw) and (translate:1px){
+    .scenebox .figwrap{container-type:size;}
+    .scenebox .figwrap img.fit{
+      --fd:min(var(--fs) / var(--fh) * 100cqh, 90cqw / var(--fw) / var(--ar));
+      flex:none;height:var(--fd) !important;width:calc(var(--fd) * var(--ar));max-width:none !important;object-fit:fill;   /* !important — 표가 없는 그림의 배치별 크기(68% · 40%)가 겹치면 몸이 잘립니다 */
+      --fx:max(-50cqw + (.5 - var(--fl)) * var(--fd) * var(--ar), min(0px, 50cqw - (var(--fr) - .5) * var(--fd) * var(--ar)));
+      translate:var(--fx) calc(var(--fb) * var(--fd) - var(--lift) * 100cqh);
+    }
+    /* 말하는 사람(사용자 지침 2026-12-28 — 지와만 화면의 4분의 1이던 것) — 누구든 승무원처럼 칸 높이를 채우고 몸은 왼쪽 끝에.
+     * 전투 중에는 적을 가리지 않게 두 칸 · 가로 화면에서만 --sp 를 줄입니다(아래 배치마다) */
+    .scenebox .figwrap.left img.fit{
+      --fd:min(var(--fs) * var(--sp,1) / var(--fh) * 100cqh, var(--spw,78cqw) / var(--fw) / var(--ar));
+      --fx:calc(var(--fl) * var(--fd) * var(--ar) * -1);
+    }
+    body.battling .scenebox .figwrap.left{--spw:60cqw;}   /* 전투 중에는 가운데 적을 덜 가리게 */
+    /* 오른쪽 초상(sideImg — 8-3 짹G) — 적의 «조력자» 라 일부러 메인 적의 65% 로 작게(사용자 지침 2026-12-28). 몸은 칸 오른쪽 끝에 */
+    .scenebox .figwrap.right img.fit{
+      --fd:min(var(--fs) * .65 / var(--fh) * 100cqh, 90cqw / var(--fw) / var(--ar));
+      --fx:calc((1 - var(--fr)) * var(--fd) * var(--ar));
+    }
+  }
   /* 맞을 때 — 참격이 한 번 그어진다 */
   .scenebox .slashfx{
     position:absolute;left:50%;top:50%;
@@ -2666,6 +2691,7 @@
     /* 전투 중에 말하는 사람 — 두 칸 배치는 그림 칸이 덜 넓적해 적을 가리므로 작게(사용자 지침 2026-12-27). 기본 화면 · 이야기는 그대로 96%.
      * object-position — 폭에 걸려 줄어든 그림도 바닥에 붙습니다. 가로 화면(.landui)에도 같은 줄이 있습니다 */
     body.battling .scenebox .figwrap.left img{height:68%;max-width:40%;object-position:0 100%;}
+    body.battling .scenebox .figwrap.left{--sp:.71;--spw:40cqw;}
     /* 적 · 초상도 — 그림 칸이 덜 넓적해 폭에 걸리면 칸 가운데로 떠올랐습니다(8-3 지와). 바닥에 붙입니다. 키워 세우는 적(.scaled)은 원래 가운데 */
     .scenebox .figwrap.left img{object-position:0 100%;}
     #app > #mghelp:empty,#app > #uniqueskills:empty,
@@ -2742,6 +2768,7 @@
     .landui #app > #manage,.landui #app > #enk{grid-row:3;}
     .landui #app > #actions{grid-row:4;align-content:start;min-height:0;gap:5px;}
     .landui body.battling .scenebox .figwrap.left img{height:68%;max-width:40%;object-position:0 100%;}
+    .landui body.battling .scenebox .figwrap.left{--sp:.71;--spw:40cqw;}
     .landui .scenebox .figwrap.left img{object-position:0 100%;}
     .landui #app > #mghelp:empty,.landui #app > #uniqueskills:empty,.landui #app > #enk:empty{display:none;}
 
@@ -3139,28 +3166,29 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.9.8"></script>
-<script src="data/vault.js?v=3.9.8"></script>
-<script src="data/characters.js?v=3.9.8"></script>
-<script src="data/skills.js?v=3.9.8"></script>
-<script src="data/allies.js?v=3.9.8"></script>
-<script src="data/gifts.js?v=3.9.8"></script>
-<script src="data/pickup.js?v=3.9.8"></script>
-  <script src="data/hard.js?v=3.9.8"></script>
-<script src="data/achievements.js?v=3.9.8"></script>
-<script src="data/mail.js?v=3.9.8"></script>
-<script src="data/notice.js?v=3.9.8"></script>
-<script src="data/patch.js?v=3.9.8"></script>
-<script src="data/event.js?v=3.9.8"></script>
-<script src="data/reward.js?v=3.9.8"></script>
-<script src="data/tutorial.js?v=3.9.8"></script>
-<script src="data/foes.js?v=3.9.8"></script>
-<script src="data/story.js?v=3.9.8"></script>
-<script src="data/mirrorpacks.js?v=3.9.8"></script>
-<script src="data/outline.js?v=3.9.8"></script>
-<script src="data/guides.js?v=3.9.8"></script>
-<script src="data/bgm.js?v=3.9.8"></script>
-<script src="engine.js?v=3.9.8"></script>
+<script src="data/access.js?v=3.9.9"></script>
+<script src="data/vault.js?v=3.9.9"></script>
+<script src="data/characters.js?v=3.9.9"></script>
+<script src="data/skills.js?v=3.9.9"></script>
+<script src="data/allies.js?v=3.9.9"></script>
+<script src="data/gifts.js?v=3.9.9"></script>
+<script src="data/pickup.js?v=3.9.9"></script>
+  <script src="data/hard.js?v=3.9.9"></script>
+<script src="data/achievements.js?v=3.9.9"></script>
+<script src="data/mail.js?v=3.9.9"></script>
+<script src="data/notice.js?v=3.9.9"></script>
+<script src="data/patch.js?v=3.9.9"></script>
+<script src="data/event.js?v=3.9.9"></script>
+<script src="data/reward.js?v=3.9.9"></script>
+<script src="data/tutorial.js?v=3.9.9"></script>
+<script src="data/foes.js?v=3.9.9"></script>
+<script src="data/figfit.js?v=3.9.9"></script>
+<script src="data/story.js?v=3.9.9"></script>
+<script src="data/mirrorpacks.js?v=3.9.9"></script>
+<script src="data/outline.js?v=3.9.9"></script>
+<script src="data/guides.js?v=3.9.9"></script>
+<script src="data/bgm.js?v=3.9.9"></script>
+<script src="engine.js?v=3.9.9"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {
