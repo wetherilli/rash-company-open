@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.9.9";
+const VERSION = "3.9.10";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -25835,7 +25835,7 @@ function rail4Restart() {
  *
  *  ■ 사진 고르기 (원고 「카메라 – 공룡의날 <라거슈타트 대폭발>」)
  *    { t:"photoPick", round, title, shots:[{ who, text, score, go }] }
- *      상자 안에 보기 넷(번호 · 사람 아이콘 · 사진 이름), 손잡이에는 사람 아이콘과 이름만 + 1~4 단축키(글쇠 있는 기기).
+ *      한 줄에 하나씩(사람 아이콘 · 사진 이름 · 번호), 손잡이에는 사람 아이콘과 이름만 + 1~4 단축키(글쇠 있는 기기).
  *      고르면 점수를 S.flags 에 몰래 쌓고(점수는 평가 때까지 안 보입니다) go 라벨로 건너뜁니다.
  *      round 1 이 점수를 0 에서 다시 셉니다 — S.flags 는 중간 저장(storyCheckpoint)에 함께 실립니다.
  *    { t:"photoSnap", to } — 그 사진 대화의 끝. 촬영 연출(아래 ch2SnapFx) 뒤 to 라벨로.
@@ -25865,33 +25865,29 @@ SCENE_EXT.photoPick = function (s) {
   S.waiting = true;
   ch2PhotoCss();
   divider();
-  /* 거울 던전 갈림길(drawPackGate)처럼 아이콘 중심의 카드 — 카드를 눌러도, 손잡이를 눌러도 고릅니다(사용자 지침 2026-12-18).
-   * 제목 · 안내 줄은 상자 밖, 불릿 없이. 제목은 크게. 카드에는 큰 아이콘 · 사람 이름, 넓은 화면에서만 사진 이름. */
+  /* 한 줄에 한 장 — 작은 아이콘 옆에 사진 이름, 끝의 사람 이름만 강조색(사용자 지침 2026-12-28). 모든 화면이 같은 꼴입니다.
+   * 예전의 세로로 긴 카드는 좁은 화면에서 사진 이름을 감춰야 했고, 가로 화면에서는 글자가 한 자씩 꺾였습니다.
+   * 줄을 눌러도, 손잡이를 눌러도 고릅니다. ⚠ 사진 이름은 «…하는 사람» 으로 끝나야 합니다 — 마지막 낱말을 강조합니다. */
   const head = document.createElement("div");
   head.className = "phhead";
-  head.textContent = s.title;
+  head.innerHTML = "<b></b><span>전부를 찍을 순 없다. 무엇을 찍을까?</span>";
+  head.firstChild.textContent = s.title;
   $log.appendChild(head);
-  const sub = document.createElement("div");
-  sub.className = "phsub";
-  sub.textContent = "전부를 찍을 순 없다. 무엇을 찍을까?";
-  $log.appendChild(sub);
   const box = document.createElement("div");
   box.className = "phgate";
-  box.style.gridTemplateColumns = "repeat(" + s.shots.length + ",minmax(0,1fr))";
   s.shots.forEach((sh, i) => {
-    const c = document.createElement("div");
+    const c = document.createElement("div"), cutAt = sh.text.lastIndexOf(" ") + 1;
     c.className = "slot phcard";
-    c.innerHTML = '<span class="phno">' + (i + 1) + '</span>' + iconHTML(ch2PhotoIcon(sh.who)) +
-                  '<div class="nm"></div><div class="sub pp-wide"></div>';
-    c.querySelector(".nm").textContent = nameOf(sh.who);
-    c.querySelector(".sub").textContent = sh.text;
+    c.innerHTML = iconHTML(ch2PhotoIcon(sh.who)) + '<div class="phtx"><span></span><b></b></div><span class="phno">' + (i + 1) + "</span>";
+    c.querySelector(".phtx span").textContent = sh.text.slice(0, cutAt);
+    c.querySelector(".phtx b").textContent = sh.text.slice(cutAt);
     c.onclick = () => { const bt = $actions.querySelectorAll("button")[i]; if (bt) bt.click(); };
     box.appendChild(c);
   });
   $log.appendChild(box);
   $log.scrollTop = $log.scrollHeight;
   buttons(s.shots.map((sh, i) => ({
-    label: nameOf(sh.who), key: String(i + 1),
+    label: nameOf(sh.who), key: String(i + 1), cls: "phbtn",
     fn: () => {
       S.flags.ch2Photo = (S.flags.ch2Photo || 0) + (sh.score || 0);
       if (sh.who === "kim_taeseong") S.flags.ch2PhotoTae = (S.flags.ch2PhotoTae || 0) + 1;
@@ -25901,35 +25897,37 @@ SCENE_EXT.photoPick = function (s) {
       next();
     }
   })));
-  /* 넓은 화면에는 사진 이름, 좁은 화면(640px 이하)에는 사람 이름(사용자 지침 2026-12-18) — 둘 다 넣고 CSS 가 하나를 감춥니다 */
-  ch2PhotoCss();
-  $actions.querySelectorAll("button").forEach((el, i) => {
-    const sh = s.shots[i];
-    const tn = [...el.childNodes].find(n => n.nodeType === 3);
-    if (tn) tn.replaceWith(Object.assign(document.createElement("span"), { className: "pp-wide", textContent: sh.text }),
-                           Object.assign(document.createElement("span"), { className: "pp-narrow", textContent: nameOf(sh.who) }));
-    el.insertAdjacentHTML("afterbegin", iconMiniOr(ch2PhotoIcon(sh.who)));
-  });
+  /* 손잡이에는 어느 화면에서나 아이콘과 사람 이름만 — 사진 이름까지 넣으면 두 칸 · 가로 화면에서 단추가 화면 밖으로 밀립니다 */
+  $actions.querySelectorAll("button").forEach((el, i) => el.insertAdjacentHTML("afterbegin", iconMiniOr(ch2PhotoIcon(s.shots[i].who))));
 };
 
 function ch2PhotoCss() {
   if (document.getElementById("ch2photo-css")) return;
   const st = document.createElement("style");
   st.id = "ch2photo-css";
-  st.textContent = ".pp-narrow{display:none}@media (max-width:640px){.pp-wide{display:none!important}.pp-narrow{display:inline}}" +
-    /* 사진 고르기 카드(photoPick) — 갈림길 카드의 결 */
-    "#log .phhead{font-size:19px;font-weight:700;color:var(--gold);letter-spacing:.06em;margin:10px 0 2px;}" +
-    "#log .phsub{color:var(--muted);font-size:13px;margin-bottom:8px;}" +
-    "#log .phgate{display:grid;gap:8px;margin:0 0 6px;}" +
-    "#log .phcard{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px;padding:12px 8px 11px;}" +
+  /* 기록 칸이 낮은 배치(휴대폰 세로 약 180px · 가로 약 145px)에서도 제목과 다섯 줄이 굴리지 않고 다 보여야 합니다 */
+  st.textContent =
+    "#log .phhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;margin:10px 0 6px;}" +
+    "#log .phhead b{font-size:19px;color:var(--gold);letter-spacing:.06em;}" +
+    "#log .phhead span{color:var(--muted);font-size:13px;}" +
+    "#log .phgate{display:grid;gap:5px;margin:0 0 4px;}" +
+    "#log .phcard{display:grid;grid-template-columns:30px minmax(0,1fr) auto;column-gap:10px;align-items:center;text-align:left;padding:6px 10px;}" +
     "#log .phcard:hover{border-color:var(--gold);}" +
-    "#log .phcard .ic{width:44px;height:44px;}" +
+    "#log .phcard .ic{width:30px;height:30px;margin:0;}" +
     "#log .phcard .ic img{width:100%;height:100%;image-rendering:pixelated;}" +
-    "#log .phcard .nm{font-size:14px;font-weight:700;}" +
-    "#log .phcard .sub{font-size:12px;line-height:1.4;color:var(--text-2);word-break:keep-all;}" +
-    "#log .phcard .phno{position:absolute;top:5px;left:7px;font-size:11px;color:var(--dim);}" +
-    "@media (max-width:640px){#log .phhead{font-size:17px;}#log .phgate{gap:5px;}#log .phcard{padding:9px 3px 8px;gap:4px;}" +
-    "#log .phcard .ic{width:36px;height:36px;}#log .phcard .nm{font-size:12.5px;}#log .phcard .phno{top:3px;left:5px;font-size:10px;}}";
+    "#log .phcard .phtx{font-size:14px;line-height:1.4;color:var(--text);word-break:keep-all;}" +
+    "#log .phcard .phtx b{color:var(--gold);}" +
+    "#log .phcard .phno{font-size:11px;color:var(--dim);}" +
+    "@media (max-width:1279px){#log .phhead{margin:4px 0 4px;}#log .phhead b{font-size:16px;}#log .phgate{gap:3px;margin:0;}#log .phcard{grid-template-columns:22px minmax(0,1fr) auto;padding:1px 10px 1px 7px;}#log .phcard .ic{width:22px;height:22px;}#log .phcard .phtx{line-height:22px;}}" +
+    "@media (max-width:640px){#log .phhead{margin:4px 0 4px;}#log .phhead b{font-size:15px;}#log .phhead span{font-size:12px;}" +
+    "#log .phgate{gap:3px;margin:0;}#log .phcard{grid-template-columns:20px minmax(0,1fr) auto;column-gap:8px;padding:1px 8px 1px 6px;}" +
+    "#log .phcard .ic{width:20px;height:20px;}#log .phcard .phtx{font-size:13px;line-height:20px;}}" +
+    ".landui #log .phhead{margin:0 0 3px;}.landui #log .phhead b{font-size:12.5px;}.landui #log .phhead span{display:none;}" +
+    ".landui #log .phgate{gap:2px;margin:0;}.landui #log .phcard{grid-template-columns:18px minmax(0,1fr);column-gap:6px;padding:0 5px;}" +
+    ".landui #log .phcard .ic{width:18px;height:18px;}.landui #log .phcard .phtx{font-size:11.5px;line-height:18px;letter-spacing:-.03em;}" +
+    ".landui #log .phcard .phno{display:none;}" +
+    "@media (max-width:640px){.landui #log .phhead{margin:0 0 1px;line-height:1.3;}.landui #log .phgate{gap:1px;}.landui #log .phcard{column-gap:4px;padding:0 3px;}.landui #log .phcard .phtx{font-size:11px;letter-spacing:-.06em;line-height:17px;}.landui #log .phcard .ic{width:17px;height:17px;}}" +
+    ".landui #actions button.phbtn{padding:0 6px;font-size:12px;}";
   document.head.appendChild(st);
 }
 
