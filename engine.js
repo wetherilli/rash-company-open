@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.9.10";
+const VERSION = "3.9.11";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -21111,9 +21111,24 @@ function paletteEventOnce() {
   Store.set(PALETTE_KEY, p.key);
   say("색 테마가 「" + p.name + "」" + josa(p.name, "으로") + " 바뀌었습니다　—　이벤트 기간 동안 누구나 쓸 수 있고, [설정] 의 «색 테마» 칸에서 다시 고를 수 있습니다.", "sys");
 }
+/* 이벤트가 끝나면 그 테마로 남아 있는 기기를 한 번 쓰던 테마로 돌려 놓습니다(사용자 지침 2026-12-29) — 미션을 모두 마쳐 테마를 받은 사람도 마찬가지.
+ * 받은 사람은 [설정] 에서 다시 고를 수 있고, 다시 고르면 그대로 둡니다(EVENT_BACK_KEY 로 기기마다 한 번) */
+const EVENT_BACK_KEY = "rash_company_palette_event_back_v1";
+function paletteEventBack() {
+  const p = paletteBy(paletteNow());
+  if (!p || !p.event || paletteEventLive(p) || Store.get(EVENT_BACK_KEY) === p.event) return;
+  const prev = paletteBy(Store.get(EVENT_PREV_KEY));
+  if (!prev) return;
+  Store.set(EVENT_BACK_KEY, p.event);
+  const to = paletteOpen(prev) ? prev : PALETTES[0];
+  if (to.key === "ink") Store.del(PALETTE_KEY); else Store.set(PALETTE_KEY, to.key);
+  say("이벤트가 끝나 색 테마를 「" + to.name + "」" + josa(to.name, "으로") + " 되돌렸습니다." +
+      (paletteEventEarned(p) ? "　—　「" + p.name + "」" + josa(p.name, "은") + " [설정] 의 «색 테마» 칸에서 다시 고를 수 있습니다." : ""), "sys");
+}
 function paletteCheck() {
   paletteFestaOnce();
   paletteEventOnce();
+  paletteEventBack();
   const p = paletteBy(paletteNow());
   if (p && !paletteOpen(p)) {
     /* 이벤트 테마가 잠겼으면 갈아 입히기 전에 쓰던 테마로(그것도 잠겼으면 기본) */

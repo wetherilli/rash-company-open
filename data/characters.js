@@ -861,143 +861,143 @@ const ADVISORS = [
 
   /* ── N사 인격 ── */
   { name: "이형우", title: "N사 이단심문관", star: 2, portrait: "assets/enemy/다시 끌려온 이형우.png",
-    effect: { correct: 0.05, manage: 2, manageMax: 1, def: 0.05, hp: 0.03 },
+    effect: { correct: 0.05, manage: 2, manageMax: 1, def: 0.05, hp: 0.07 },
     flavor: "틀린 문장을 먼저 찾아낸다.",
-    desc: "교정 +5%p, 시작 관리력 +2·최대 +1, 파티 방어 +5%·체력 +3%." },
+    desc: "교정 +5%p, 시작 관리력 +2·최대 +1, 파티 방어 +5%·체력 +7%." },
 
   { name: "이형우", title: "L사 에프터팀", star: 2, portrait: "assets/enemy/다시 끌려온 이형우.png",
-    effect: { revive: 0.25, manage: 2, manageMax: 1, def: 0.05 },
+    effect: { revive: 0.25, manage: 2, manageMax: 1, def: 0.10, hp: 0.09 },
     flavor: "뒤처리를 맡는다.",
-    desc: "첨삭 회복 +25%p, 시작 관리력 +2·최대 +1, 파티 방어 +5%." },
+    desc: "첨삭 회복 +25%p, 시작 관리력 +2·최대 +1, 파티 방어 +10%·체력 +9%." },
 
   { name: "이형우", title: "북부 총기 협회 4과 부장", star: 3, portrait: "assets/enemy/다시 끌려온 이형우.png",
-    effect: { push: 0.4, manage: 3, manageMax: 3, atk: 0.08 },
+    effect: { push: 0.4, manage: 3, manageMax: 3, arrest: 0.10, atk: 0.12 },
     flavor: "몰아붙이는 법을 안다.",
-    desc: "독촉 +0.4배, 시작 관리력 +3·최대 +3, 파티 공격 +8%." },
+    desc: "독촉 +0.4배, 시작 관리력 +3·최대 +3, 체포 +10%p, 파티 공격 +12%." },
 
   { name: "이형우", title: "구J사 수석연구원", star: 3, portrait: "assets/enemy/다시 끌려온 이형우.png",
-    effect: { gain: 1, manage: 3, manageMax: 3, def: 0.05 },
+    effect: { gain: 1, manage: 3, manageMax: 3, def: 0.10, hp: 0.03 },
     flavor: "설계도부터 다시 그린다.",
-    desc: "턴당 관리력 +1, 시작 +3·최대 +3, 파티 방어 +5%." },
+    desc: "턴당 관리력 +1, 시작 +3·최대 +3, 파티 방어 +10%·체력 +3%." },
 
   { name: "강호영", title: "K사 해군 과장", star: 2, portrait: "assets/enemy/뒤틀린 모사사우루스.png",
-    effect: { correct: 0.05, manage: 2, manageMax: 1, def: 0.05, hp: 0.05 },
+    effect: { correct: 0.05, manage: 2, manageMax: 1, def: 0.10, hp: 0.11 },
     flavor: "갑판 위의 규율.",
-    desc: "교정 +5%p, 시작 관리력 +2·최대 +1, 파티 방어 +5%·체력 +5%.",
+    desc: "교정 +5%p, 시작 관리력 +2·최대 +1, 파티 방어 +10%·체력 +11%.",
     note: "평범하게 해군 입대를 한 강호영" },
 
   { name: "강호영", title: "U사 해양의 왕", star: 2, portrait: "assets/enemy/뒤틀린 모사사우루스.png",
-    effect: { gain: 1, manage: 1, hp: 0.05 },
+    effect: { gain: 1, manage: 1, hp: 0.07 },
     flavor: "바다가 등을 받친다.",
-    desc: "턴당 관리력 +1, 시작 +1, 파티 체력 +5%." },
+    desc: "턴당 관리력 +1, 시작 +1, 파티 체력 +7%." },
 
   { name: "강호영", title: "북부 총기 협회 3과", star: 3, portrait: "assets/enemy/뒤틀린 모사사우루스.png",
-    effect: { push: 0.4, gain: 1, manage: 1, atk: 0.05 },
+    effect: { push: 0.4, gain: 1, manage: 1, atk: 0.08 },
     flavor: "화력을 끊지 않는다.",
-    desc: "독촉 +0.4배, 턴당 관리력 +1, 시작 +1, 파티 공격 +5%." },
+    desc: "독촉 +0.4배, 턴당 관리력 +1, 시작 +1, 파티 공격 +8%." },
 
   { name: "김정래", title: "C사 미군 과장", star: 2, portrait: null,
     /* cheap 을 낀 교육위원은 관리자 능력 비용 자체가 강력한 효과라, 다른 수치를
      * 크게 눌러 뒀습니다(같은 성급 cheap 없는 위원들 대비 — 사용자 지침) */
-    effect: { cheap: 1, manage: 1, hp: 0.03 },
+    effect: { cheap: 1, manage: 1, hp: 0.06 },
     flavor: "보급이 먼저다.",
-    desc: "첨삭·퇴고 비용 -1, 시작 관리력 +1, 파티 체력 +3%." },
+    desc: "첨삭·퇴고 비용 -1, 시작 관리력 +1, 파티 체력 +6%." },
 
   { name: "김정래", title: "N사 어둠의 왕", star: 3, portrait: null,
-    effect: { manage: 2, manageMax: 2, gain: 1, atk: 0.03, def: 0.03, hp: 0.03 },
+    effect: { manage: 2, manageMax: 2, gain: 1, atk: 0.05, def: 0.05, hp: 0.05 },
     flavor: "아무 말 없이 뒤에 서 있다.",
-    desc: "시작 관리력 +2·최대 +2, 턴당 +1, 파티 전 능력치 +3%." },
+    desc: "시작 관리력 +2·최대 +2, 턴당 +1, 파티 전 능력치 +5%." },
 
   /* ── 남부협회 인격 ── */
   { name: "김연준", title: "남부협회 3과", star: 2, portrait: "assets/enemy/김연준.png",
-    effect: { manage: 2, manageMax: 1, atk: 0.05 },
+    effect: { manage: 2, manageMax: 1, atk: 0.13 },
     flavor: "협회의 방식대로 처리한다.",
-    desc: "시작 관리력 +2·최대 +1, 파티 공격 +5%." },
+    desc: "시작 관리력 +2·최대 +1, 파티 공격 +13%." },
 
   { name: "김연준", title: "C사 미군 일등대리", star: 3, portrait: "assets/enemy/김연준.png",
     /* cheap 을 낀 교육위원은 관리자 능력 비용 자체가 강력한 효과라, 다른 수치를
      * 크게 눌러 뒀습니다(같은 성급 cheap 없는 위원들 대비 — 사용자 지침) */
-    effect: { correct: 0.05, cheap: 1, manage: 1, def: 0.03 },
+    effect: { correct: 0.05, cheap: 1, manage: 1, def: 0.08, hp: 0.03 },
     flavor: "말이 통하게 만든다.",
-    desc: "교정 +5%p, 첨삭·퇴고 비용 -1, 시작 관리력 +1, 파티 방어 +3%.",
+    desc: "교정 +5%p, 첨삭·퇴고 비용 -1, 시작 관리력 +1, 파티 방어 +8%·체력 +3%.",
     note: "카투사 입대에 성공한 세계선의 김연준" },
 
   { name: "이승찬", title: "C사 육군 수송부", star: 2, portrait: "assets/portrait/guide.png",
-    effect: { gain: 1, hp: 0.04 },
+    effect: { gain: 1, hp: 0.08 },
     flavor: "제때 실어 나른다.",
-    desc: "턴당 관리력 +1, 파티 체력 +4%.",
+    desc: "턴당 관리력 +1, 파티 체력 +8%.",
     note: "운전병으로 입대한 세계선의 이승찬" },
 
   { name: "이승찬", title: "참깨라면 애호가", star: 2, portrait: "assets/portrait/guide.png",
     /* cheap 을 낀 교육위원은 관리자 능력 비용 자체가 강력한 효과라, 다른 수치를
      * 크게 눌러 뒀습니다(같은 성급 cheap 없는 위원들 대비 — 사용자 지침) */
-    effect: { revive: 0.10, cheap: 1, manage: 1 },
+    effect: { revive: 0.10, cheap: 1, manage: 1, hp: 0.06 },
     flavor: "한 봉지와 한 캔이면 충분하다.",
-    desc: "첨삭 회복 +10%p, 첨삭·퇴고 비용 -1, 시작 관리력 +1." },
+    desc: "첨삭 회복 +10%p, 첨삭·퇴고 비용 -1, 시작 관리력 +1, 파티 체력 +6%." },
 
   { name: "이승찬", title: "남부협회 2과", star: 2, portrait: "assets/portrait/guide.png",
-    effect: { push: 0.15, manage: 2, atk: 0.03 },
+    effect: { push: 0.35, manage: 2, atk: 0.10 },
     flavor: "협회 2과의 일처리.",
-    desc: "독촉 +0.15배, 시작 관리력 +2, 파티 공격 +3%." },
+    desc: "독촉 +0.35배, 시작 관리력 +2, 파티 공격 +10%." },
 
   { name: "이승찬", title: "L사 에프터팀", star: 2, portrait: "assets/portrait/guide.png",
-    effect: { revive: 0.20, manage: 2, manageMax: 1, def: 0.05 },
+    effect: { revive: 0.20, manage: 2, manageMax: 1, def: 0.10, hp: 0.10 },
     flavor: "마지막에야 길을 닫는다.",
-    desc: "첨삭 회복 +20%p, 시작 관리력 +2·최대 +1, 파티 방어 +5%." },
+    desc: "첨삭 회복 +20%p, 시작 관리력 +2·최대 +1, 파티 방어 +10%·체력 +10%." },
 
   { name: "이승찬", title: "아라온호 작살잡이", star: 3, portrait: "assets/portrait/guide.png",
-    effect: { push: 0.4, manage: 3, manageMax: 3, crit: 0.10, atk: 0.05 },
+    effect: { push: 0.4, manage: 3, manageMax: 3, arrest: 0.05, crit: 0.15, atk: 0.11 },
     flavor: "겨눈 곳에 한 번에 꽂는다.",
-    desc: "독촉 +0.4배, 시작 관리력 +3·최대 +3, 치명타 +10%p, 파티 공격 +5%." },
+    desc: "독촉 +0.4배, 시작 관리력 +3·최대 +3, 체포 +5%p, 치명타 +15%p, 파티 공격 +11%." },
 
   { name: "이승찬", title: "Y사 수석연구원", star: 3, portrait: "assets/portrait/guide.png",
     /* cheap 을 낀 교육위원은 관리자 능력 비용 자체가 강력한 효과라, 다른 수치를
      * 크게 눌러 뒀습니다(같은 성급 cheap 없는 위원들 대비 — 사용자 지침) */
-    effect: { manage: 2, manageMax: 1, cheap: 1, hp: 0.04 },
+    effect: { manage: 2, manageMax: 1, cheap: 1, def: 0.05, hp: 0.10 },
     flavor: "설계가 앞선다.",
-    desc: "시작 관리력 +2·최대 +1, 첨삭·퇴고 비용 -1, 파티 체력 +4%.",
+    desc: "시작 관리력 +2·최대 +1, 첨삭·퇴고 비용 -1, 파티 방어 +5%·체력 +10%.",
     note: "연세대 입학한 세계선" },
 
   { name: "이승찬", title: "렐주먹 사무소 해결사", star: 3, portrait: "assets/portrait/guide.png",
-    effect: { crit: 0.12, critMult: 0.4, manage: 3, manageMax: 3, atk: 0.05, hp: 0.04 },
+    effect: { crit: 0.12, critMult: 0.4, manage: 3, manageMax: 3, atk: 0.08, hp: 0.07 },
     flavor: "주먹으로 해결한다.",
-    desc: "치명타 +12%p·배율 +0.4, 시작 관리력 +3·최대 +3, 파티 공격 +5%·체력 +4%." },
+    desc: "치명타 +12%p·배율 +0.4, 시작 관리력 +3·최대 +3, 파티 공격 +8%·체력 +7%." },
 
   /* 사용자 지침(2026-09-18) — 동탄 시너지 강화와 관리력 최대치. 교육위원의
    * effect.synergy/mult 은 기프트와 같은 자리(engine.js activeSynergies) — 세운 동안
-   * 「동탄」 시너지의 atk/def 배율 자체가 2배가 됩니다. 제목에 「동탄」이 들어
+   * 「동탄」 시너지의 atk/def 배율 자체가 3배가 됩니다(v3.9.11, 전에는 2배). 제목에 「동탄」이 들어
    * 있어 이 교육위원 자신도 동탄 머릿수에 듭니다(synergyNames 가 교육위원 title
-   * 도 세므로) — 동탄 인격 둘과 함께 세우면 셋이 되어 1.75배에 다시 2배입니다.
+   * 도 세므로) — 동탄 인격 둘과 함께 세우면 셋이 되어 1.75배에 다시 3배입니다.
    * 2026-10-21 밸런스 조정 — 최대 +3 만으로는 시작 관리력이 늘지 않아,
    * 시작 +2·최대 +2 로 바꿨습니다. */
   { name: "이승찬", title: "동탄의 방문자", star: 3, portrait: "assets/portrait/guide.png",
-    effect: { synergy: "동탄", mult: 2, manage: 2, manageMax: 2 },
+    effect: { synergy: "동탄", mult: 3, manage: 2, manageMax: 2, atk: 0.05 },
     flavor: "들르기만 했을 뿐인데.",
-    desc: "동탄 시너지 효과 100% 강화, 시작 관리력 +2·최대 +2.",
+    desc: "동탄 시너지 효과 200% 강화, 시작 관리력 +2·최대 +2, 파티 공격 +5%.",
     note: "동탄 이름을 단 인격이 둘 이상 서야 시너지가 켜집니다. 이 교육위원도 동탄 머릿수에 듭니다" },
 
   /* ── 대륵도 ── */
   { name: "도규민", title: "Y사 수석연구원", star: 2, portrait: "assets/portrait/도규민.png",
-    effect: { correct: 0.05, manage: 2, manageMax: 2, def: 0.05, hp: 0.04 },
+    effect: { correct: 0.05, manage: 2, manageMax: 2, def: 0.05, hp: 0.06 },
     flavor: "먼저 재어 보고 움직인다.",
-    desc: "교정 +5%p, 시작 관리력 +2·최대 +2, 파티 방어 +5%·체력 +4%." },
+    desc: "교정 +5%p, 시작 관리력 +2·최대 +2, 파티 방어 +5%·체력 +6%." },
 
   { name: "도규민", title: "대륵도 발굴팀원", star: 3, portrait: "assets/portrait/도규민.png",
-    effect: { correct: 0.13, manage: 3, manageMax: 3, atk: 0.05 },
+    effect: { correct: 0.13, manage: 3, manageMax: 3, atk: 0.09 },
     flavor: "층을 걷어내며 나아간다.",
-    desc: "교정 +13%p, 시작 관리력 +3·최대 +3, 파티 공격 +5%." },
+    desc: "교정 +13%p, 시작 관리력 +3·최대 +3, 파티 공격 +9%." },
 
   { name: "김연준", title: "대륵도 발굴팀원", star: 2, portrait: "assets/enemy/김연준.png",
-    effect: { push: 0.2, manage: 2, manageMax: 2, def: 0.05, hp: 0.03 },
+    effect: { push: 0.2, manage: 2, manageMax: 2, def: 0.10, hp: 0.08 },
     flavor: "삽자루를 놓지 않는다.",
-    desc: "독촉 +0.2배, 시작 관리력 +2·최대 +2, 파티 방어 +5%·체력 +3%." },
+    desc: "독촉 +0.2배, 시작 관리력 +2·최대 +2, 파티 방어 +10%·체력 +8%." },
 
   { name: "이형우", title: "대륵도의 환자", star: 3, portrait: "assets/enemy/다시 끌려온 이형우.png",
     /* cheap 을 낀 교육위원은 관리자 능력 비용 자체가 강력한 효과라, 다른 수치를
      * 크게 눌러 뒀습니다(같은 성급 cheap 없는 위원들 대비 — 사용자 지침) */
-    effect: { revive: 0.15, cheap: 1, manage: 1, hp: 0.04 },
+    effect: { revive: 0.15, cheap: 1, manage: 1, hp: 0.07 },
     flavor: "누워서도 원고를 본다.",
-    desc: "첨삭 회복 +15%p, 첨삭·퇴고 비용 -1, 시작 관리력 +1, 파티 체력 +4%." },
+    desc: "첨삭 회복 +15%p, 첨삭·퇴고 비용 -1, 시작 관리력 +1, 파티 체력 +7%." },
 
   /* ── 제3발톱 ──
    *  effect 에 tag 를 적으면, 파티 전체가 아니라
@@ -1007,26 +1007,26 @@ const ADVISORS = [
    *  crit·critMult, skillUses·skillStackMult 입니다.
    */
   { name: "이서진", title: "아라온호 갑판닦이", star: 2, portrait: "assets/enemy/이서진.png",
-    effect: { correct: 0.05, manage: 1, manageMax: 2, def: 0.06, hp: 0.03 },
+    effect: { correct: 0.05, manage: 1, manageMax: 2, def: 0.06, hp: 0.07 },
     flavor: "갑판이 미끄러우면 아무도 못 선다.",
-    desc: "교정 +5%p, 시작 관리력 +1·최대 +2, 파티 방어 +6%·체력 +3%." },
+    desc: "교정 +5%p, 시작 관리력 +1·최대 +2, 파티 방어 +6%·체력 +7%." },
 
   /* ── 영덕의 밤 ── */
   { name: "이형우", title: "영덕의 요리사", star: 2, portrait: "assets/enemy/다시 끌려온 이형우.png",
-    effect: { correct: 0.06, manage: 2, manageMax: 1, hp: 0.06 },
+    effect: { correct: 0.06, manage: 2, manageMax: 1, hp: 0.13 },
     flavor: "잘라낼 데를 먼저 본다.",
-    desc: "교정 +6%p, 시작 관리력 +2·최대 +1, 파티 체력 +6%.",
+    desc: "교정 +6%p, 시작 관리력 +2·최대 +1, 파티 체력 +13%.",
     note: "3.5장에서 상을 차린 장본인" },
 
   { name: "강호영", title: "영덕의 요리사", star: 3, portrait: "assets/enemy/뒤틀린 모사사우루스.png",
-    effect: { correct: 0.15, manage: 3, manageMax: 3, hp: 0.05, def: 0.04 },
+    effect: { correct: 0.15, manage: 3, manageMax: 3, hp: 0.10, def: 0.09 },
     flavor: "다듬을 자리를 손끝으로 안다.",
-    desc: "교정 +15%p, 시작 관리력 +3·최대 +3, 파티 체력 +5%·방어 +4%." },
+    desc: "교정 +15%p, 시작 관리력 +3·최대 +3, 파티 체력 +10%·방어 +9%." },
 
   { name: "이서진", title: "제3발톱 상티아스", star: 3, portrait: "assets/enemy/이서진.png",
-    effect: { tag: "제3발톱", def: 0.25, hp: 0.10, manage: 2, manageMax: 2 },
+    effect: { tag: "제3발톱", def: 0.30, hp: 0.18, manage: 2, manageMax: 2 },
     flavor: "제3발톱을 등지고 선다.",
-    desc: "제3발톱 인격 방어 +25%·체력 +10%, 시작 관리력 +2·최대 +2.",
+    desc: "제3발톱 인격 방어 +30%·체력 +18%, 시작 관리력 +2·최대 +2.",
     note: "방어·체력은 제3발톱 이름을 단 작성위원에게만, 관리력은 파티 전체에 걸립니다" },
 
   /* ── I사 (인류제국) ────────────────────────────────────────
@@ -1034,15 +1034,15 @@ const ADVISORS = [
    * I사는 «버티고 밀어내는» 쪽이라 방어·체력과 교정을 중심으로 잡았습니다.
    * 전술지휘관만 태그를 걸어, I사 인격을 세웠을 때 확 달라지게 했습니다. */
   { name: "박재민", title: "I사 선봉3팀 전술지휘관", star: 3, portrait: null,
-    effect: { tag: "I사", def: 0.22, hp: 0.12, manage: 2, manageMax: 2, correct: 0.08 },
+    effect: { tag: "I사", def: 0.22, hp: 0.16, manage: 2, manageMax: 2, correct: 0.08 },
     flavor: "선봉의 앞자리를 맡는다.",
-    desc: "I사 인격 방어 +22%·체력 +12%, 시작 관리력 +2·최대 +2, 교정 +8%p.",
+    desc: "I사 인격 방어 +22%·체력 +16%, 시작 관리력 +2·최대 +2, 교정 +8%p.",
     note: "방어·체력은 I사 이름을 단 작성위원에게만, 관리력과 교정은 파티 전체에 걸립니다" },
 
   { name: "도규민", title: "I사 지원2팀 전술지원관", star: 2, portrait: "assets/portrait/도규민.png",
-    effect: { gain: 1, def: 0.05, hp: 0.04 },
+    effect: { gain: 1, def: 0.05, hp: 0.07 },
     flavor: "뒤에서 보급을 잇는다.",
-    desc: "턴마다 관리력 +1, 방어 +5%·체력 +4%.",
+    desc: "턴마다 관리력 +1, 방어 +5%·체력 +7%.",
     note: "관리력이 끊기지 않게 하는 쪽입니다" },
 
   /* ── 모나크 ────────────────────────────────────────────────
@@ -1061,34 +1061,34 @@ const ADVISORS = [
     note: "체력·방어는 공룡의날 이름을 단 작성위원에게만, 관리력은 파티 전체에 걸립니다" },
 
   { name: "도규민", title: "모나크 회계사", star: 2, portrait: "assets/portrait/도규민.png",
-    effect: { arrest: 0.10, manage: 2, atk: 0.05 },
+    effect: { arrest: 0.10, manage: 2, atk: 0.12 },
     flavor: "장부를 뒤져 약점을 찾아낸다.",
-    desc: "체포 +10%p, 시작 관리력 +2, 파티 공격 +5%.",
+    desc: "체포 +10%p, 시작 관리력 +2, 파티 공격 +12%.",
     note: "체포를 자주 쓰는 편성일수록 값을 합니다" },
 
   { name: "박재민", title: "U사 뇌과학 분석관", star: 2, portrait: null,
-    effect: { manage: 2, manageMax: 2, correct: 0.10 },
+    effect: { manage: 2, manageMax: 2, correct: 0.10, hp: 0.07 },
     flavor: "맞을 자리를 미리 읽는다.",
-    desc: "시작 관리력 +2·최대 +2, 교정 +10%p.",
+    desc: "시작 관리력 +2·최대 +2, 교정 +10%p, 파티 체력 +7%.",
     note: "때리는 힘은 없습니다. 대신 교정 한 번이 훨씬 두꺼워집니다" },
 
   /* ── G사 ───────────────────────────────────────────────────
    * 6.5장 「괴수살인괴수」에서 들어온 사람입니다. */
   { name: "김정래", title: "G사 각본가", star: 3, portrait: null,
-    effect: { correct: 0.08, manage: 3, manageMax: 3, atk: 0.05, hp: 0.05 },
+    effect: { correct: 0.08, manage: 3, manageMax: 3, atk: 0.08, hp: 0.08 },
     flavor: "각을 미리 짜 둔다.",
-    desc: "교정 +8%p, 시작 관리력 +3·최대 +3, 파티 공격·체력 +5%." },
+    desc: "교정 +8%p, 시작 관리력 +3·최대 +3, 파티 공격·체력 +8%." },
 
   { name: "이서진", title: "남부협회 수산시장", star: 2, portrait: "assets/enemy/이서진.png",
     /* cheap 을 낀 교육위원은 관리자 능력 비용 자체가 강력한 효과라, 다른 수치를
      * 크게 눌러 뒀습니다(같은 성급 cheap 없는 위원들 대비 — 사용자 지침) */
-    effect: { cheap: 1, manage: 1 },
+    effect: { cheap: 1, manage: 1, def: 0.04 },
     flavor: "싱싱한 것부터 먼저 판다.",
-    desc: "첨삭·퇴고 비용 -1, 시작 관리력 +1." },
+    desc: "첨삭·퇴고 비용 -1, 시작 관리력 +1, 파티 방어 +4%." },
   { name: "강호영", title: "남부협회 해양전문가", star: 3, portrait: "assets/enemy/뒤틀린 모사사우루스.png",
-    effect: { correct: 0.10, manage: 2, manageMax: 2, def: 0.05, hp: 0.05 },
+    effect: { correct: 0.10, manage: 2, manageMax: 2, def: 0.08, hp: 0.12 },
     flavor: "물길을 먼저 읽는다.",
-    desc: "교정 +10%p, 시작 관리력 +2·최대 +2, 파티 방어·체력 +5%." },
+    desc: "교정 +10%p, 시작 관리력 +2·최대 +2, 파티 방어 +8%·체력 +12%." },
   /* 사용자 지침(2026-09-06) — 다른 능력 없이 skillUses 하나만. tag/who 를
    * 안 적어 uniqueSkillBoostFor() 가 파티 전원에게 걸어 줍니다(atk/def/hp
    * 가 advisorEffect() 에서 파티 전원에게 걸리는 것과 같은 규칙 — 위
@@ -1099,9 +1099,9 @@ const ADVISORS = [
     desc: "작성위원 고유 능력(액티브) 사용 횟수 +1.",
     note: "지원 작성위원 「개화 E.G.O :: 스테고우로스 하축론」(본명 이정빈)과 같이 세울 수 없습니다." },
   { name: "최", title: "P사 익룡무리 부장", star: 3, portrait: "assets/portrait/부장 최.png",
-    effect: { correct: 0.12, manage: 2, manageMax: 3, def: 0.10, hp: 0.06 },
+    effect: { correct: 0.12, manage: 2, manageMax: 3, def: 0.15, hp: 0.13 },
     flavor: "방어선은 함부로 무너지지 않는다.",
-    desc: "교정 +12%p, 시작 관리력 +2·최대 +3, 파티 방어 +10%·체력 +6%." },
+    desc: "교정 +12%p, 시작 관리력 +2·최대 +3, 파티 방어 +15%·체력 +13%." },
   { name: "이정빈", title: "신해수랜드 조사팀장", star: 3,
     /* 하축론(CREW.driver)과 같은 사람이라 그 초상을 그대로 빌려 씁니다
      * (사용자 지침 2026-09-06) — 「하축론」 지원 작성위원(data/characters.js
@@ -1113,9 +1113,9 @@ const ADVISORS = [
      * 으로 이 이름을 참조합니다(atkMult 2배 → 2.5배). 옮기고 나면
      * 손볼 것 없이 바로 걸립니다 — 「탐하는 가시」(주기 단축)와는 독립된
      * 자리라 둘 다 걸면 함께 적용됩니다. */
-    effect: { tag: "신해수랜드", atk: 0.20, manage: 2, manageMax: 2 },
+    effect: { tag: "신해수랜드", atk: 0.22, manage: 2, manageMax: 2 },
     flavor: "무엇을 캐물을지는 내가 정한다.",
-    desc: "신해수랜드 인격 공격 +20%, 시작 관리력 +2·최대 +2, 신해수랜드 연계 효과 배율 2배 → 2.5배.",
+    desc: "신해수랜드 인격 공격 +22%, 시작 관리력 +2·최대 +2, 신해수랜드 연계 효과 배율 2배 → 2.5배.",
     /* 지원 작성위원 「개화 E.G.O :: 스테고우로스 하축론」은 본명이 이정빈이라
      * 이 교육위원과 같이 세울 수 없습니다 — 구현 완료(2026-09-01). engine.js
      * 에 personKey()/samePerson()을 새로 두어, data/characters.js CREW.driver
@@ -1127,53 +1127,53 @@ const ADVISORS = [
   { name: "이형우", title: "아라온호 찬탈자", star: 3,
     portrait: "assets/enemy/다시 끌려온 이형우.png",
     hidden: true,        // 업적 「메뚜기의 재앙」으로만 옵니다 — 배정에 안 나옵니다
-    effect: { tag: "아라온호", critMult: 0.5, manage: 2, manageMax: 2, gain: 1 },
+    effect: { tag: "아라온호", critMult: 0.5, hp: 0.03, manage: 2, manageMax: 2, gain: 1 },
     flavor: "선장 자리에 제가 앉았습니다.",
-    desc: "「아라온호」 인격의 치명타 배율 +0.5, 시작 관리력 +2·최대 +2, 턴당 +1." },
+    desc: "「아라온호」 인격의 치명타 배율 +0.5·체력 +3%, 시작 관리력 +2·최대 +2, 턴당 +1." },
   { name: "강호영", title: "N사 E.G.O :: 조율자", star: 3, portrait: null,
-    effect: { tag: "E.G.O", atk: 0.15, def: 0.15, manage: 2, manageMax: 2 },
+    effect: { tag: "E.G.O", atk: 0.25, def: 0.20, manage: 2, manageMax: 2 },
     flavor: "E.G.O를 다루는 법을 안다.",
-    desc: "E.G.O 인격 공격·방어 +15%, 시작 관리력 +2·최대 +2." },
+    desc: "E.G.O 인격 공격 +25%·방어 +20%, 시작 관리력 +2·최대 +2." },
   { name: "이형우", title: "N사 E.G.O :: 아트로키", star: 2, portrait: null,
-    effect: { tag: "E.G.O", atk: 0.25, hp: -0.10, manage: 2 },
+    effect: { tag: "E.G.O", atk: 0.25, hp: -0.06, manage: 2 },
     flavor: "한계까지 밀어붙인다.",
-    desc: "E.G.O 인격 공격 +25%, 체력 -10%, 시작 관리력 +2." },
+    desc: "E.G.O 인격 공격 +25%, 체력 -6%, 시작 관리력 +2." },
   { name: "김연준", title: "B구역 관광담당", star: 2, portrait: "assets/enemy/김연준.png",
-    effect: { tag: ["흑수", "B구역"], hp: 0.20, def: 0.08, manage: 2 },
+    effect: { tag: ["흑수", "B구역"], hp: 0.24, def: 0.08, manage: 2 },
     flavor: "관광객인 척, 뒤를 살핀다.",
-    desc: "흑수·B구역 인격 체력 +20%·방어 +8%, 시작 관리력 +2.",
+    desc: "흑수·B구역 인격 체력 +24%·방어 +8%, 시작 관리력 +2.",
     note: "체력·방어는 흑수·B구역 이름을 단 작성위원에게만, 관리력은 파티 전체에 걸립니다" },
   { name: "도규민", title: "제3발톱 작은아우", star: 3, portrait: "assets/portrait/도규민.png",
-    effect: { synergy: "제3발톱", mult: 1.5 },
+    effect: { synergy: "제3발톱", mult: 1.6 },
     flavor: "형님들 뒤를 봐준다.",
-    desc: "「제3발톱」 시너지 효과 50% 강화." },
+    desc: "「제3발톱」 시너지 효과 60% 강화." },
   /* 업적 「빈자리는 셋까지」로만 옵니다. 방어 중심 — 파티 전체의 방어·체력을 받칩니다.
    * 제목에 「태백층군」·「발굴팀원」이 들어 있어 두 시너지의 머릿수에도 듭니다. */
   { name: "이승찬", title: "태백층군 발굴팀원", star: 3, portrait: "assets/portrait/guide.png",
     hidden: true,
-    effect: { def: 0.15, hp: 0.06, manage: 2, manageMax: 2 },
+    effect: { def: 0.25, hp: 0.16, correct: 0.03, manage: 2, manageMax: 2 },
     flavor: "캠프의 불은 꺼뜨리지 않는다.",
-    desc: "파티 방어 +15%·체력 +6%, 시작 관리력 +2·최대 +2." },
+    desc: "파티 방어 +25%·체력 +16%, 교정 +3%p, 시작 관리력 +2·최대 +2." },
   /* 원작 «공격력 보조, 흑수 인격의 공격력 증가» — 공격 보조는 관리자 손(독촉)으로 읽었습니다 */
   { name: "원대한", title: "B구역 건의게시판", star: 2,
     portrait: "assets/enemy/구C사 이사 원대한.png",
-    effect: { push: 0.15, tag: "흑수", atk: 0.12 },
+    effect: { push: 0.15, tag: "흑수", atk: 0.15 },
     flavor: "건의는 늘, 가장 큰 목소리로.",
-    desc: "독촉 배수 +0.15, 흑수 인격 공격 +12%." },
+    desc: "독촉 배수 +0.15, 흑수 인격 공격 +15%." },
   /* 원작 «강력한 공격력 보조, E.G.O 시너지 강화». 제목에 «K사» · «E.G.O» 가 들어 있어
    * 두 시너지의 머릿수에도 듭니다 — 8장의 「호남평야」가 이 사람을 기다리고 있습니다.
    * 이름은 「K사 E.G.O :: 카오스 원대한」 입니다(사용자 지침 2026-11-14) — 「K사」 와
    * 「E.G.O」 가 그대로라 두 시너지 다 그대로 듭니다. */
   { name: "원대한", title: "K사 E.G.O :: 카오스 원대한", star: 3,
     portrait: "assets/enemy/구C사 이사 원대한.png",
-    effect: { atk: 0.10, crit: 0.05, synergy: "E.G.O", mult: 1.5 },
+    effect: { atk: 0.20, crit: 0.05, synergy: "E.G.O", mult: 2 },
     flavor: "큰 이름을 단 만큼, 크게 친다.",
-    desc: "파티 공격 +10%, 치명타 확률 +5%p, 「E.G.O 공명」 시너지 1.5배." },
+    desc: "파티 공격 +20%, 치명타 확률 +5%p, 「E.G.O 공명」 시너지 2배." },
   /* 원작 «관리력 보조, 흑수 인격의 방어력 증가» */
   { name: "이승찬", title: "B구역 중간관리자", star: 3, portrait: "assets/portrait/guide.png",
-    effect: { manage: 2, manageMax: 2, tag: "흑수", def: 0.20 },
+    effect: { manage: 2, manageMax: 2, correct: 0.12, tag: "흑수", def: 0.30 },
     flavor: "위아래 사이에서, 둘 다 챙긴다.",
-    desc: "시작 관리력 +2·최대 +2, 흑수 인격 방어 +20%." },
+    desc: "교정 +12%p, 시작 관리력 +2·최대 +2, 흑수 인격 방어 +30%." },
   /* 원대한 「B구역 건의게시판」 ★★ · 「K사 E.G.O :: 원대한」 ★★★ 는 1장 복각 때 나갑니다(사용자 지침 2026-11-09).
    * 카드 두 장은 TODO.md 「1장 복각」 에 그대로 옮겨 두었습니다. 아이콘은 이미 있습니다. */
   /* 원작 «제2발톱 인격들의 공격력 감소, 방어력 증가». 제목이 «제2발톱» 이라 오버히트의 머릿수에 듭니다 */
