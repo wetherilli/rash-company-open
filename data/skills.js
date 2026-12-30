@@ -223,7 +223,8 @@ const LINK_BONUS_ATTACKS = [
     replyLines: {
       lee_hanbeom: ["혈천하, 계무난도!", "혈전, 염화!"],
       kim_taeseong: "이번에도!",
-      seong_siyun: "이번에도, 튕겼네요."
+      seong_siyun: "이번에도, 튕겼네요.",
+      cha_minjun: "물론이지!"          // 「흑수 권」(사용자 지침 2026-12-30)
     },
     defaultReply: "수행합니다."
   }

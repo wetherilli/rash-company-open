@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.9.12";
+const VERSION = "3.10.0";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -2701,6 +2701,7 @@ function perkStats(who) {
 /* 이번 차례 아군이 칠 때 보는 적의 방어 — 체포(관리자) · 보스 방어 감소 특전을 한데 셈합니다.
  * 아군 공격(swing)과 연계 추가타가 같이 씁니다. */
 function foeDefNow(b) {
+  if (crushOn(b)) return 0;               // 「파쇄」 — 그 차례 방어 0
   const ps = perkSum();
   let d = b.def;
   if (b.boss && ps.bossDefCut) d = d * (1 - ps.bossDefCut);
@@ -2773,6 +2774,7 @@ function atkTypeHitBase(b, w) {
   const weak = (ATK_TYPE_RULE.weakMult + fx.weakAdd) * (1 + boonWeakDmg());   // 「불스아이」 가호 — 약점 피해를 그만큼 더
   /* 흐트러진 적 — 무엇으로 쳐도 약점입니다(내성도, 유형이 없는 것도) */
   if (staggerOn(b)) return { type: t, mult: weak * (1 + fx.staggerDmg) * own, tag: " (흐트러짐)" };
+  if (crushOn(b)) return { type: t, mult: weak * own, tag: " (" + CRUSH_RULE.name + ")" };   // 「파쇄」 — 무엇으로 쳐도 약점
   if (!t) return { type: null, mult: 1, tag: "" };
   const ft = foeTypeTable(b);
   if (ft.weak.indexOf(t) >= 0)   return { type: t, mult: weak * own, tag: " (약점 · " + ATK_TYPES[t].name + ")" };
@@ -4932,6 +4934,42 @@ function usePaint(who) {
   render();
   askNext();
 }
+/* ── 「파쇄」 — 적에게 거는 상태 (사용자 지침 2026-12-30) ─────────
+ *  파쇄가 걸린 적은 «다음 차례부터 turns 차례» 동안 방어가 0 이 되고(foeDefNow) 모든 공격을 약점으로 받습니다(atkTypeHitBase).
+ *  적의 행동은 막지 않습니다. 특정 인격의 것이 아니라 여럿이 함께 쓰는 상태입니다 — 거는 쪽은 인격 줄(지원 작성위원 줄도)에
+ *      crush: { name, on, turns, line }
+ *        name   그 인격의 고유 효과 이름(차민준 「흑수 권」 — 「돌격」)
+ *        on     "skill"  고유 능력으로 친 공격이 맞으면(기본)  ·  "hit"  맞힐 때마다(연계 추가타 포함)
+ *        turns  몇 차례 듣는가. 안 적으면 1
+ *        line   걸었을 때 한마디(글 또는 글의 배열)
+ *  · b.persist._crush = { from, until } — 듣는 차례. 지나면 저절로 풀리고, 겹쳐 걸면 더 늦게 끝나는 쪽으로 이어집니다.
+ *  · 빗나가면(회피 턴) 걸리지 않고, 칠하기처럼 페이즈가 바뀌거나 난입이 들면 풀립니다(crushClear). */
+const CRUSH_RULE = { name: "파쇄", turns: 1 };
+function crushOf(who) {
+  if (!who) return null;
+  const src = isSupport(who) ? supportBy(who) : personaOf(who);
+  return (src && src.crush) || null;
+}
+function crushState(b) { return (b && b.persist && b.persist._crush) || null; }
+function crushOn(b) { const c = crushState(b); return !!c && b.turn >= c.from && b.turn <= c.until; }
+function crushSoon(b) { const c = crushState(b); return !!c && b.turn < c.from; }
+/* 공격이 맞은 자리에서 부릅니다(swing · 연계 추가타) — bySkill: 고유 능력으로 친 공격인가 */
+function crushAfterHit(who, bySkill) {
+  const b = S.battle, cr = crushOf(who);
+  if (!b || !cr || b.hp <= 0 || ((cr.on || "skill") === "skill" && !bySkill)) return;
+  const until = b.turn + (cr.turns || CRUSH_RULE.turns), now = crushState(b);
+  if (now && now.until >= until) return;                       // 이미 그만큼 걸려 있습니다
+  b.persist._crush = { from: crushOn(b) ? now.from : b.turn + 1, until };
+  const ln = pickLine([].concat(cr.line || []));
+  if (ln) { battleSay(who, ln); battleHold(b, RULE.dialogueGapMs * 2); }   // 한마디를 읽을 틈
+  say("「" + cr.name + "」 — " + b.name + "에게" + " «" + CRUSH_RULE.name + "»!　" + crushSpan(cr) + " 방어 0, 모든 공격을 약점으로 받는다.", "good");
+}
+function crushSpan(cr) { const n = cr.turns || CRUSH_RULE.turns; return n > 1 ? "다음 " + n + "차례 동안" : "다음 한 차례 동안"; }
+function crushClear(b) {
+  if (!crushOn(b) && !crushSoon(b)) return;
+  b.persist._crush = null;
+  say("　" + CRUSH_RULE.name + "가 풀렸다.", "sys");
+}
 /* 이 사람에게 지금 걸리는 스택 — [{ stack, scale }] (고유 효과 하나, scale 은 stackBoost 시너지의 배율 곱) */
 function stackRulesFor(who) {
   if (!who || !S.party || S.party.indexOf(who) < 0) return [];
@@ -5156,6 +5194,11 @@ function abilityLinesOf(src) {
              "\n그대로 따르면 그 공격 · 방어만 ×1.5." +
              (c1 && c1.claw1Bonus ? "\n시너지 「" + c1.name + "」" + josa(c1.name, "이") + " 켜지면 ×" + (1.5 + c1.claw1Bonus).toFixed(2).replace(/0$/, "") + "." : ""));
   }
+  if (src.crush)
+    out.push("고유 효과 <b>「" + src.crush.name + "」</b> — " +
+             (src.crush.on === "hit" ? "공격이 맞을 때마다" : "고유 능력으로 친 공격이 맞으면") + " 적에게 «" + CRUSH_RULE.name + "» 를 겁니다." +
+             "\n«" + CRUSH_RULE.name + "» — " + crushSpan(src.crush) + " 방어가 0이 되고, 모든 공격을 약점으로 받습니다." +
+             "\n빗나가면 걸리지 않고, 페이즈가 바뀌거나 다른 적이 끼어들면 풀립니다.");
   if (src.paint)
     out.push("고유 효과 <b>「" + PAINT_RULE.name + "」</b> — 공격 대신 지금 싸우는 적을 칠합니다(차례마다). 적의 «" + PAINT_RULE.stack +
              "» 이 1 오르고, 1마다 그 적이 받는 피해 +" + Math.round(PAINT_RULE.per * 100) + "%." +
@@ -6517,6 +6560,8 @@ const PX_SHEETS = {
   hookX:     { src: "assets/fx/픽셀-흑수구-치명.png",   n: 28, w: 224, h: 176, cols: 5, fps: 30, ax: 112, ay: 88 },
   spear:     { src: "assets/fx/픽셀-흑수추.png",        n: 28, w: 256, h: 160, cols: 5, fps: 30, ax: 128, ay: 80 },   // 「흑수 추」 — tools/픽셀연출/spear-thrust.js
   spearX:    { src: "assets/fx/픽셀-흑수추-치명.png",   n: 28, w: 256, h: 160, cols: 5, fps: 30, ax: 128, ay: 80 },
+  horn:      { src: "assets/fx/픽셀-흑수권.png",        n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },   // 「흑수 권」 — 사용자가 이미지 모델에서 구워 옴(2026-12-30, 원본 코드 없음)
+  hornX:     { src: "assets/fx/픽셀-흑수권-치명.png",   n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
   purpleChain:  { src: "assets/fx/픽셀-보라사슬.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },        // 「제3발톱」 인격 · 적 — 사용자가 제미나이에서 구워 옴(원본 코드 없음)
   purpleChainX: { src: "assets/fx/픽셀-보라사슬-치명.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },
   blueSlash:    { src: "assets/fx/픽셀-푸른참격.png", n: 34, w: 224, h: 176, cols: 6, fps: 30, ax: 104, ay: 76 },        // 「제1발톱」 인격 — 제미나이(원본 코드 없음)
@@ -6784,6 +6829,7 @@ const ID_HIT_FX = {
   hook:    sheetHitFx("hook", "hookX"),          // 「흑수 구」 — 그림자로 들어와 갈고리 검으로 잡아챔 (치명타: 양쪽 갈고리) · 흑수는 보랏빛 한 벌
   spear:   sheetHitFx("spear", "spearX"),        // 「흑수 추」 — 장창이 꿰뚫고 빠짐 (치명타: 세 번 찌름)
   gap:     sheetHitFx("gap", "gapX"),          // 「흑수 갑」 — 육각 방벽을 방패로 깨부숨
+  horn:    sheetHitFx("horn", "hornX"),          // 「흑수 권」 — 보랏빛 뿔공룡이 들이받아 금을 냄 (치명타: 두 번 들이받음)
   purpleChain: sheetHitFx("purpleChain", "purpleChainX"),   // 「제3발톱」 — 보라 사슬
   blueSlash: sheetHitFx("blueSlash", "blueSlashX"),         // 「제1발톱」 — 푸른 참격
   maul:    sheetHitFx("beastMaul", "beastMaulX"),             // 울티마 — 괴수 할퀴기
@@ -6798,7 +6844,7 @@ const ID_HIT_FX = {
 const ID_HIT_FX_BY_TITLE = [
   { has: "제4발톱", fx: "blood" },
   { has: "흑수 구", fx: "hook" },    // 「흑수 구 필두」(지원)도 함께 — 사용자 지침 2026-12-18
-  { has: "흑수 추", fx: "spear" }, { has: "흑수 갑", fx: "gap" }, { has: "신해수랜드", fx: "shinhaesu" },
+  { has: "흑수 추", fx: "spear" }, { has: "흑수 갑", fx: "gap" }, { has: "흑수 권", fx: "horn" }, { has: "신해수랜드", fx: "shinhaesu" },
   { has: "제3발톱", fx: "purpleChain" }, { has: "제1발톱", fx: "blueSlash" }, { has: "로단", fx: "flame" },
   { has: "B구역 군주", fx: "lord" }, // 8.5장 「B구역 군주 후보」도 함께
   /* 3성일 때만(조율 · 우승 · 룡MBTI 주민증으로 끌어올린 동안도) — 2성이면 연출 없음(사용자 지침 2026-12-18) */
@@ -7162,8 +7208,10 @@ function renderFoeBar() {
     '<div class="hpbar"><i style="width:' + pct + '%"></i>' + 흐트선 + '</div>' +
     '<div class="row">' +
       '<span class="nm">' + b.name + (g.on ? ' <i class="stgtag">흐트러짐</i>' : '') +
-        (paintCount(b) ? ' <i class="stgtag painttag">' + PAINT_RULE.stack + ' ' + paintCount(b) + '</i>' : '') + 눈금 + '</span>' +
-      '<span class="stat">공 ' + b.atk + '　방 ' + b.def + '</span>' +
+        (paintCount(b) ? ' <i class="stgtag painttag">' + PAINT_RULE.stack + ' ' + paintCount(b) + '</i>' : '') +
+        (crushOn(b) ? ' <i class="stgtag crushtag">' + CRUSH_RULE.name + '</i>'
+          : crushSoon(b) ? ' <i class="stgtag crushtag soon">다음 차례 ' + CRUSH_RULE.name + '</i>' : '') + 눈금 + '</span>' +
+      '<span class="stat">공 ' + b.atk + '　방 ' + (crushOn(b) ? 0 : b.def) + '</span>' +
     '</div>';
 }
 
@@ -9461,6 +9509,7 @@ function checkPhase(b) {
   if (staggerOn(b)) staggerEnd(b, ph.line ? "phaseQuiet" : "phase");
   /* 「칠하기」 — 페이즈가 바뀌면 색칠됨이 벗겨집니다(사용자 지침 2026-12-09) */
   if (paintCount(b)) { b.persist._paint = 0; say("　" + PAINT_RULE.stack + "이 벗겨졌다.", "sys"); }
+  crushClear(b);                 // 「파쇄」 도 함께 풀립니다
 }
 
 /* ── 표적 고정 · 광역 배수 · 광역마다 공격 증가 (8장, 사용자 지침 2026-10-25) ──────
@@ -10945,6 +10994,7 @@ function resolveTurn() {
     say("체력 " + b.hp + " / " + b.maxhp + "　공격 " + b.atk + "　방어 " + b.def, "sys");
     /* 「칠하기」 — 난입도 페이즈처럼 색칠됨을 벗깁니다(사용자 지침 2026-12-09) */
     if (paintCount(b)) { b.persist._paint = 0; say("　" + PAINT_RULE.stack + "이 벗겨졌다.", "sys"); }
+    crushClear(b);
     shakeScreen(true);
   };
 
@@ -11010,6 +11060,7 @@ function resolveTurn() {
         staggerCheck(b);
         stackAfterHit(target);     // 연계 추가타도 «공격» — 히트 · 염화가 쌓입니다(원작 «원호공격으로 인한 발동에도»)
         checkJoinIn();
+        crushAfterHit(target, false);   // 「파쇄」 — 맞힐 때마다 거는 인격(on: "hit")
         render();
         if (b.hp <= 0) return setTimeout(afterAllies, holdMs(RULE.turnGapMs));
         if (holdLeft(b) > 0) return setTimeout(() => { if (same()) next(); }, holdLeft(b));   // 흐트러짐 대사를 읽을 틈
@@ -11115,6 +11166,7 @@ function resolveTurn() {
     foeHit(0, dmg, crit, ty.type, who, linkMult !== 1);
     staggerCheck(b);               // 흐트선을 넘겼으면 흐트러뜨린다
     checkJoinIn();                 // 체력이 내려가면 난입할 것이 있는지 본다
+    crushAfterHit(who, !!b.mods[who + "_usedSkill"]);   // 「파쇄」 — 맞힌 공격이 거는 상태(crushOf)
     render();
 
     if (b.hp <= 0) return setTimeout(afterAllies, holdMs(RULE.turnGapMs));
@@ -19824,6 +19876,18 @@ function eventMission(ms) {
   const t = ms == null ? Date.now() : ms;
   return (t >= dayKeyMs(EVENT_MISSION.from) && t < dayKeyMs(EVENT_MISSION.to)) ? EVENT_MISSION : null;
 }
+/* 이벤트 미션의 표 — 지금 것(EVENT_MISSION)이거나 지난 것(EVENT_MISSION_PAST). 없으면 null */
+function evTableOf(id) {
+  if (typeof EVENT_MISSION !== "undefined" && EVENT_MISSION && EVENT_MISSION.id === id) return EVENT_MISSION;
+  return (typeof EVENT_MISSION_PAST !== "undefined" ? EVENT_MISSION_PAST : []).find(x => x.id === id) || null;
+}
+/* 그 진행 기록(S.reward.ev)이 이벤트를 모두 마쳤는가 — 모두 달성을 받았거나 미션이 다 찼거나 */
+function evFinished(ev) {
+  if (!ev) return false;
+  if (ev.all) return true;
+  const em = evTableOf(ev.id);
+  return !!em && em.tasks.every(t => (ev.prog && ev.prog[t.id] || 0) >= t.need);
+}
 function evTaskFull(t) { const r = rewardSync(); return !!(r && r.ev) && (r.ev.prog[t.id] || 0) >= t.need; }
 function evAllFull() { const em = eventMission(); return !!em && em.tasks.every(evTaskFull); }
 
@@ -19854,7 +19918,10 @@ function rewardSync() {
   ["attend", "prog", "done"].forEach(k => { if (!r.wk[k] || typeof r.wk[k] !== "object") r.wk[k] = {}; });
   if (r.wk.days.indexOf(today) < 0) r.wk.days.push(today);
   const em = eventMission(now);
-  if (em && (!r.ev || r.ev.id !== em.id)) r.ev = { id: em.id, prog: {}, done: {}, all: false };
+  if (em && (!r.ev || r.ev.id !== em.id)) {
+    if (evFinished(r.ev)) (r.evDone = r.evDone || {})[r.ev.id] = true;   // 지난 이벤트를 모두 마쳤으면 적어 두고 새 칸을 깝니다 — 이벤트 색 테마가 이것을 봅니다
+    r.ev = { id: em.id, prog: {}, done: {}, all: false };
+  }
   if (r.ev) ["prog", "done"].forEach(k => { if (!r.ev[k] || typeof r.ev[k] !== "object") r.ev[k] = {}; });
   return r;
 }
@@ -19995,7 +20062,15 @@ function rewardMerge(a, b) {
     const done = Object.assign({}, ea.done || {});
     for (const k in (eb.done || {})) if (eb.done[k]) done[k] = true;
     out.ev = { id: ea.id, prog, done, all: !!(ea.all || eb.all) };
-  } else if (ea || eb) out.ev = (ea && eb) ? ((ea.id > eb.id) ? ea : eb) : (ea || eb);
+  } else if (ea || eb) {
+    /* 이벤트가 다르면 나중에 시작한 쪽 — 표에 없는 이벤트(옛 판에서 본 새 것)는 가장 나중으로 봅니다 */
+    const at = ev => { const t = evTableOf(ev.id); return t ? dayKeyMs(t.from) : Infinity; };
+    out.ev = (ea && eb) ? (at(ea) > at(eb) ? ea : eb) : (ea || eb);
+  }
+  /* 모두 마친 이벤트 — 어느 한쪽이라도 마쳤으면 남깁니다. 밀려난 쪽의 기록도 함께 */
+  const fin = Object.assign({}, a.evDone || {}, b.evDone || {});
+  [ea, eb].forEach(ev => { if (ev && (!out.ev || ev.id !== out.ev.id) && evFinished(ev)) fin[ev.id] = true; });
+  if (Object.keys(fin).length) out.evDone = fin;
   return out;
 }
 
@@ -20042,7 +20117,7 @@ function evSection(em, r, giveTxt) {
   const allOpen = evAllFull() && !ev.all;
   const who = p ? SINNERS[p.who] : null;
   const idTxt = p ? stars(p.id.star) + ' ' + titleName({ title: p.id.title, name: who.name }) : eventGiveText(em.all.give);
-  return '<div class="rwhead">🎄 ' + em.name + ' — ' + (until.getMonth() + 1) + '월 ' + until.getDate() + '일까지</div>' +
+  return '<div class="rwhead">' + (em.mark ? em.mark + ' ' : '') + em.name + ' — ' + (until.getMonth() + 1) + '월 ' + until.getDate() + '일까지</div>' +
     '<div class="grid rwgrid">' + em.tasks.map(cell).join("") + '</div>' +
     '<div class="slot wide evall' + (ev.all ? ' sel' : '') + '"' + (allOpen ? ' data-rw="evall"' : '') + ' style="margin-top:8px">' +
       '<div class="evallrow">' +
@@ -21248,7 +21323,10 @@ const PALETTES = [
    * event — 그 이벤트 미션(data/reward.js EVENT_MISSION.id) 기간에는 누구나 쓰고 저절로 입혀지며(paletteEventOnce),
    *         끝난 뒤에는 그 미션을 모두 마친 사람에게만 남습니다(paletteEventEarned) */
   { key: "noel",    name: "성탄 전야",      sub: "나쁜 아이 명단은 오늘도 길어진다.", event: "xmas2026",
-    sw: ["#2a0b10", "#4a141d", "#6fdc95", "#fff6ee"] }
+    sw: ["#2a0b10", "#4a141d", "#6fdc95", "#fff6ee"] },
+  /* 새해 첫날 — 신년 미션의 이벤트 테마(2026-12-30). 해 뜨기 직전의 짙은 남보라 바탕 · 해돋이 주황 강조 */
+  { key: "newyear", name: "새해 첫날",      sub: "아직 어두운 수평선에, 붉은 것이 먼저 온다.", event: "newyear2027",
+    sw: ["#121430", "#2a2c58", "#ff9d5c", "#fff1e4"] }
 ];
 function paletteBy(key) { return PALETTES.find(p => p.key === key) || null; }
 function paletteOpen(p) {
@@ -21260,7 +21338,7 @@ function paletteOpen(p) {
 /* 잠긴 테마 칸에 적는 말 — «5장을 마치면» · «거울굴절철도 3호선을 마치면» */
 function paletteLockText(p) {
   if (p.event) {
-    const em = (typeof EVENT_MISSION !== "undefined" && EVENT_MISSION && EVENT_MISSION.id === p.event) ? EVENT_MISSION : null;
+    const em = evTableOf(p.event);
     if (em && Date.now() < dayKeyMs(em.from)) { const d = new Date(dayKeyMs(em.from)); return (d.getMonth() + 1) + "월 " + d.getDate() + "일에 열립니다"; }
     return "이벤트 한정 — " + (em ? em.name : "이벤트 미션") + "을 모두 마친 분만";
   }
@@ -21299,11 +21377,10 @@ function paletteFestaOnce() {
 /* 이벤트 테마 — 이벤트 미션 기간인가 · 그 미션을 모두 마쳤는가(S.reward.ev 가 그 이벤트이고 미션 넷이 다 찼거나 모두 달성을 받음) */
 function paletteEventLive(p) { const em = eventMission(); return !!(em && em.id === p.event); }
 function paletteEventEarned(p) {
-  const ev = S && S.reward && S.reward.ev;
-  if (!ev || ev.id !== p.event) return false;
-  if (ev.all) return true;
-  const em = (typeof EVENT_MISSION !== "undefined" && EVENT_MISSION && EVENT_MISSION.id === p.event) ? EVENT_MISSION : null;
-  return !!em && em.tasks.every(t => (ev.prog && ev.prog[t.id] || 0) >= t.need);
+  const r = S && S.reward;
+  if (!r) return false;
+  if (r.evDone && r.evDone[p.event]) return true;          // 다음 이벤트가 시작되어 칸이 갈린 뒤에도 남습니다
+  return !!(r.ev && r.ev.id === p.event && evFinished(r.ev));
 }
 /* 이벤트 기간에 들어서면 이 기기에서 한 번 그 테마로 갈아 입힙니다(사용자 지침 2026-12-22 — «기본으로 지급하고 자동으로 선택»).
  * 쓰던 테마는 EVENT_PREV_KEY 에 적어 두었다가, 끝난 뒤 잠기면 그것으로 돌려 놓습니다(paletteCheck). 기간 중에 다시 바꾼 사람은 그대로 둡니다 */

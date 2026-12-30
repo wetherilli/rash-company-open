@@ -80,16 +80,23 @@ const WEEKLY_ALL = {
  *  tasks 의 id 는 세는 것 — enk · mirror · rail · pull(주간 과제와 같은 자리에서 셉니다) · outline(마감전야 완주).
  *  기간 안에 한 것만 셉니다. all 은 넷을 다 «받으면»(채우면) 받는 것. id 를 바꾸면 진행이 처음으로 돌아갑니다. */
 const EVENT_MISSION = {
-  id: "xmas2026",
-  name: "크리스마스 미션",
-  from: "2026-12-24",
-  to:   "2026-12-28",          // 이날 0시에 닫힙니다 — 27일(일)까지
+  id: "newyear2027",
+  name: "신년 미션",
+  mark: "🌅",                  // [보상] 창의 제목 앞에 서는 그림 글자. 없어도 됩니다
+  from: "2026-12-31",
+  to:   "2027-01-07",          // 이날 0시에 닫힙니다 — 6일(수)까지(사용자 지침 2026-12-30)
   tasks: [
     { id: "enk",     name: "엔케팔린 쓰기",        need: 10, give: { codex: 3 } },
     { id: "mirror",  name: "거울 던전 완주",       need: 3,  give: { codex: 3 } },
     { id: "rail",    name: "거울굴절철도 완주",    need: 1,  give: { codex: 3 } },
     { id: "outline", name: "마감전야 클리어",      need: 1,  give: { codex: 3 } }
   ],
-  all: { name: "크리스마스 미션 모두 달성",
-         give: { id: { who: "kim_taeseong", star: 3, title: "크리스마스의 악몽" } } }
+  all: { name: "신년 미션 모두 달성",
+         give: { id: { who: "cha_minjun", star: 3, title: "흑수 권" } } }
 };
+/* 지난 이벤트 미션 — 새 미션으로 갈아 끼울 때 옛것을 여기로 옮깁니다(지우지 마십시오).
+ *  그 미션을 모두 마친 사람에게 이벤트 색 테마를 남기는 셈(engine.js evFinished)과, 기기끼리 합칠 때 어느 쪽이 나중 이벤트인지가 이 표를 봅니다. */
+const EVENT_MISSION_PAST = [
+  { id: "xmas2026", name: "크리스마스 미션", from: "2026-12-24", to: "2026-12-28",
+    tasks: [{ id: "enk", need: 10 }, { id: "mirror", need: 3 }, { id: "rail", need: 1 }, { id: "outline", need: 1 }] }
+];

@@ -54,6 +54,9 @@ const STAR_BASE = {
  *                                           short 를 달면 좁은 화면 카드에서 그 글자로 섭니다(염화 → 🔥).
  *                                           지원 작성위원 줄에도 적을 수 있습니다(김승채).
  *      stackLine: { key, min, text }        그 스택이 min 이상인 채 공격할 때 한마디(송하민 「전탄, 격발.」)
+ *      crush: { name, on, turns, line }     적에게 «파쇄»(다음 차례부터 turns 차례 방어 0 · 모든 공격이 약점)를 거는 고유 효과.
+ *                                           name 은 그 인격의 효과 이름(차민준 「흑수 권」 — 「돌격」). on: "skill" 고유 능력으로 친 공격 ·
+ *                                           "hit" 맞힐 때마다. 지원 작성위원 줄에도 적을 수 있습니다(engine.js CRUSH_RULE)
  *      avenge: { synergy, mult, label, line }  그 시너지가 켜진 동안, «다른 아군 가운데 흐트러졌거나
  *                                           쓰러진 사람» 이 있으면 그 차례의 공격이 mult 배
  *                                           (흑수 추 필두 — engine.js avengeFor). line 이 배열이면
@@ -505,7 +508,14 @@ const SINNERS = {
       { star: 2, tier: 2.0, title: "모나크 버틀러", atkType: "slash",          atk: 28, def: 6,  hp: 68,  note: "은쟁반은 무기가 아닙니다만" },
       { star: 3, tier: 3.0, title: "신해수랜드 실장",        atk: 24, def: 15, hp: 102, note: "여왕의 기사란.", portrait: "assets/enemy/혈귀화한 차민준.png" },   // portrait — 획득 연출에 서는 이 인격의 초상(없으면 기본 초상)
       /* 3.1성급 — 실효 예산 63.5 (머리말 「잣대」 참고). 표준형 29/13/109 */
-      { star: 3, tier: 3.1, title: "남부협회 2과",           atk: 29, def: 13, hp: 109, note: "협회 방식대로, 정면으로." }
+      { star: 3, tier: 3.1, title: "남부협회 2과",           atk: 29, def: 13, hp: 109, note: "협회 방식대로, 정면으로." },
+      /* 신년 미션(12-31 ~ 1-6, data/reward.js EVENT_MISSION)으로 오는 인격 — 1월 7일 0시부터 hiddenUntil 로 숨김이 풀려 배정에 섞입니다.
+       * 권(觠) — 굽은 뿔. 나수토케라톱스가 모티프(사용자 지침 2026-12-30). 8.5장 김두현 「흑수 각(角)」 은 트리케라톱스로 따로 둡니다.
+       * 3.3성급 — 공격은 낮게, 체력과 방어로 — 30 + 0.48×18 + 0.26×140 = 75.0. 공격 유형 타격.
+       * crush — 고유 효과 「돌격」: 고유 능력(흡혈)으로 친 공격이 맞으면 적에게 «파쇄» — 다음 한 차례 방어 0 · 모든 공격을 약점으로(engine.js CRUSH_RULE) */
+      { star: 3, tier: 3.3, title: "흑수 권", atkType: "blunt", atk: 30, def: 18, hp: 140, hidden: true, hiddenUntil: "2027-01-07",
+        note: "내가 들이받을 차례인가아?",
+        crush: { name: "돌격", on: "skill", turns: 1, line: "내가 방패를 부숴놨어 지성이형~" } }
     ]
   },
 
