@@ -503,7 +503,7 @@ const SINNERS = {
       /* 2성보다 20% 좋게, 대신 «유리대포» 로 — 모나크 인격은 공격만 높습니다.
        * 2성 평균 18/8/75 → 22/10/90 을 잡고, 방어·체력을 깎아 공격에 몰았습니다. */
       { star: 2, tier: 2.0, title: "모나크 버틀러", atkType: "slash",          atk: 28, def: 6,  hp: 68,  note: "은쟁반은 무기가 아닙니다만" },
-      { star: 3, tier: 3.0, title: "신해수랜드 실장",        atk: 24, def: 15, hp: 102, note: "여왕의 기사란." },
+      { star: 3, tier: 3.0, title: "신해수랜드 실장",        atk: 24, def: 15, hp: 102, note: "여왕의 기사란.", portrait: "assets/enemy/혈귀화한 차민준.png" },   // portrait — 획득 연출에 서는 이 인격의 초상(없으면 기본 초상)
       /* 3.1성급 — 실효 예산 63.5 (머리말 「잣대」 참고). 표준형 29/13/109 */
       { star: 3, tier: 3.1, title: "남부협회 2과",           atk: 29, def: 13, hp: 109, note: "협회 방식대로, 정면으로." }
     ]
@@ -619,7 +619,7 @@ const SINNERS = {
        * 지키되 이한범과 반대로 몰았습니다 — 이쪽은 버티는 쪽입니다. */
       { star: 2, tier: 2.0, title: "구C사 연구원",          atk: 18, def: 18, hp: 104, hidden: true, note: "실험일지는, 아직 덮지 않았다." },
       { star: 3, tier: 3.2, title: "LST E.G.O :: 악어괴인", atk: 33, def: 14, hp: 114, note: "괴인이라는 말도" },
-      { star: 3, tier: 3.3, title: "모나크 백룡야행", atkType: "slash",              atk: 35, def: 16, hp: 125, note: "다 찢어놓은 거야.", hitFx: "thunder"  },   // hitFx — 칠 때 금빛 낙뢰(engine.js ID_HIT_FX)
+      { star: 3, tier: 3.3, title: "모나크 백룡야행", atkType: "slash",              atk: 35, def: 16, hp: 125, note: "다 찢어놓은 거야.", hitFx: "thunder", portrait: "assets/enemy/마왕 이경원.png", portraitBox: [0.27, 0.006, 1, 1] },   // hitFx — 칠 때 금빛 낙뢰(engine.js ID_HIT_FX)
       /* 3.2성급 — 6장에서 만난 케빈의 힘을 담은 E.G.O (7.5장, 사용자 지침 2026-08-31 ⑤) */
       { star: 3, tier: 3.2, title: "L사 E.G.O :: 케빈", atk: 31, def: 14, hp: 122, note: "번개를 두른 손님.", hitFx: "thunder" },   // 타격 연출 — 6장 케빈과 같은 금빛 낙뢰(사용자 지침 2026-12-18)
       /* 3.3성급 · 유리대포 (7.5장 코드레드) — 김하주 「흑수 구」에 살짝 변주(사용자 지침 2026-10-14): 46 + 0.48×7 + 0.26×99 = 75.1 */
