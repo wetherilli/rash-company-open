@@ -1520,7 +1520,35 @@
   }
   .idveil.green .note{color:#d8f3df;text-shadow:0 0 18px rgba(156,240,180,.55);}
   .idveil.s-note .note{opacity:1;transition-duration:650ms;}
+  /* 보스 페이즈 전환(engine.js phaseReveal) — 적 그림 위로 금이 가고 그 아래에 대사 */
+  .idveil.phase{transition-duration:180ms;}
+  .idveil.phase .mark{padding-bottom:22vh;}
+  .idveil.phase .mark img{width:auto;height:auto;max-width:86vw;max-height:58vh;image-rendering:auto;-webkit-mask-image:linear-gradient(#000 84%,transparent);mask-image:linear-gradient(#000 84%,transparent);filter:drop-shadow(0 0 26px rgba(240,215,156,.6));}
+  .idveil.phase .say{
+    position:absolute;left:0;right:0;bottom:0;padding:9vh 7vw 6vh;text-align:center;opacity:0;background:linear-gradient(transparent,rgba(5,5,10,.86) 38%);transition:opacity 260ms ease;
+    color:#fff3d6;font-family:var(--font-dlg);font-weight:700;font-size:clamp(18px,min(3.6vw,6vh),32px);line-height:1.5;word-break:keep-all;
+    text-shadow:0 0 4px #000,0 2px 8px #000,0 0 22px #000;
+  }
+  .idveil.phase .say b{display:block;font-size:.58em;letter-spacing:.14em;color:var(--gold-hi);margin-bottom:.3em;}
+  .idveil.phase.s-say .say{opacity:1;}
+  .idveil.phase .white{position:absolute;inset:0;background:#fff8e6;opacity:0;pointer-events:none;}
+  .idveil.phase.s-out{animation:phaseout 320ms ease-out both;}
+  .idveil.phase.s-out .white{animation:phasewhite 320ms ease-out both;}
+  @keyframes phaseout{ 0%,30%{opacity:1;} 100%{opacity:0;} }
+  @keyframes phasewhite{ 0%{opacity:0;} 30%{opacity:.85;} 100%{opacity:.85;} }
+  /* 고유 능력 해금 · 강화 — 초상 옆에 능력 이름이 찍힘(engine.js uniqueSkillFlash). 닿는 때는 SKILL_STAMP_MS */
+  .flashfx.skillfx .stamp{display:inline-block;animation:skillstamp 620ms cubic-bezier(.3,0,.6,1) both;}
+  .flashfx.skillfx .verb{display:inline-block;margin-left:.2em;font-size:.6em;animation:idfig 300ms ease-out 480ms both;}
+  .flashfx.skillfx .txt .line{font-style:italic;font-weight:400;font-size:clamp(15px,2.4vw,20px);}
+  .flashfx.skillfx .fig{filter:drop-shadow(0 0 18px rgba(255,255,255,.5));}
+  .flashfx.skillfx .figrow{animation:skillquake 320ms linear 380ms;}
+  @keyframes skillstamp{ 0%{transform:scale(3.6);opacity:0;} 40%{opacity:1;} 61%{transform:scale(.9);opacity:1;} 80%{transform:scale(1.05);} 100%{transform:none;opacity:1;} }
+  @keyframes skillquake{ 0%{transform:none;} 18%{transform:translate(-6px,5px);} 40%{transform:translate(5px,-4px);} 65%{transform:translate(-3px,2px);} 100%{transform:none;} }
+  /* 졌을 때 무대만 잠깐 어두워짐(engine.js stageDim) */
+  .stagedim{position:fixed;z-index:30;pointer-events:none;background:#05050a;opacity:0;animation:stagedim 900ms ease-in-out both;}
+  @keyframes stagedim{ 0%{opacity:0;} 35%,55%{opacity:.82;} 100%{opacity:0;} }
   @media (prefers-reduced-motion:reduce){
+    .flashfx.skillfx .stamp,.flashfx.skillfx .verb,.flashfx.skillfx .figrow{animation:none !important;}
     .idveil .mark img,.flashfx .fig{animation:none !important;transform:none !important;}
   }
   /* 「눌러서 계속」 — 빛이 잦아든 뒤에 조용히 떠오른다 */
@@ -3219,29 +3247,29 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.10.0"></script>
-<script src="data/vault.js?v=3.10.0"></script>
-<script src="data/characters.js?v=3.10.0"></script>
-<script src="data/skills.js?v=3.10.0"></script>
-<script src="data/allies.js?v=3.10.0"></script>
-<script src="data/gifts.js?v=3.10.0"></script>
-<script src="data/pickup.js?v=3.10.0"></script>
-  <script src="data/hard.js?v=3.10.0"></script>
-<script src="data/achievements.js?v=3.10.0"></script>
-<script src="data/mail.js?v=3.10.0"></script>
-<script src="data/notice.js?v=3.10.0"></script>
-<script src="data/patch.js?v=3.10.0"></script>
-<script src="data/event.js?v=3.10.0"></script>
-<script src="data/reward.js?v=3.10.0"></script>
-<script src="data/tutorial.js?v=3.10.0"></script>
-<script src="data/foes.js?v=3.10.0"></script>
-<script src="data/figfit.js?v=3.10.0"></script>
-<script src="data/story.js?v=3.10.0"></script>
-<script src="data/mirrorpacks.js?v=3.10.0"></script>
-<script src="data/outline.js?v=3.10.0"></script>
-<script src="data/guides.js?v=3.10.0"></script>
-<script src="data/bgm.js?v=3.10.0"></script>
-<script src="engine.js?v=3.10.0"></script>
+<script src="data/access.js?v=3.10.1"></script>
+<script src="data/vault.js?v=3.10.1"></script>
+<script src="data/characters.js?v=3.10.1"></script>
+<script src="data/skills.js?v=3.10.1"></script>
+<script src="data/allies.js?v=3.10.1"></script>
+<script src="data/gifts.js?v=3.10.1"></script>
+<script src="data/pickup.js?v=3.10.1"></script>
+  <script src="data/hard.js?v=3.10.1"></script>
+<script src="data/achievements.js?v=3.10.1"></script>
+<script src="data/mail.js?v=3.10.1"></script>
+<script src="data/notice.js?v=3.10.1"></script>
+<script src="data/patch.js?v=3.10.1"></script>
+<script src="data/event.js?v=3.10.1"></script>
+<script src="data/reward.js?v=3.10.1"></script>
+<script src="data/tutorial.js?v=3.10.1"></script>
+<script src="data/foes.js?v=3.10.1"></script>
+<script src="data/figfit.js?v=3.10.1"></script>
+<script src="data/story.js?v=3.10.1"></script>
+<script src="data/mirrorpacks.js?v=3.10.1"></script>
+<script src="data/outline.js?v=3.10.1"></script>
+<script src="data/guides.js?v=3.10.1"></script>
+<script src="data/bgm.js?v=3.10.1"></script>
+<script src="engine.js?v=3.10.1"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {

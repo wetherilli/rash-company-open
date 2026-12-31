@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.10.0";
+const VERSION = "3.10.1";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -5851,7 +5851,7 @@ window.setTimeout = function (fn, ms, ...args) {
   return id;
 };
 window.clearTimeout = function (id) { PLAY_TIMERS.delete(id); _rawClearTimeout(id); };
-function clearPlayTimers() { PLAY_TIMERS.forEach(id => _rawClearTimeout(id)); PLAY_TIMERS.clear(); }
+function clearPlayTimers() { if (PHASE_VEIL) { PHASE_VEIL.el.remove(); PHASE_VEIL = null; } PLAY_TIMERS.forEach(id => _rawClearTimeout(id)); PLAY_TIMERS.clear(); }
 function clearLog() { $log.innerHTML = ""; AT_GLASS = false; }
 
 /* ── 무대 ─────────────────────────────────────────────────── */
@@ -6521,7 +6521,7 @@ const PX_SHEETS = {
   gain:      { src: "assets/fx/픽셀-획득.png",      n: 42, w: 112, h: 108, cols: 7, fps: 30, ax: 56,  ay: 62  },
   /* v2.28.2 — 빛 화면이 이미 있던 자리 넷. maxk 는 빛 화면 배율의 윗한(큰 시트가 화면을 넘지 않게) */
   shatter:   { src: "assets/fx/픽셀-깨짐.png",      n: 43, w: 224, h: 112, cols: 5, fps: 15, ax: 92,  ay: 100, maxk: 3 },   // 덩이가 칸 왼쪽에 서고 조각은 오른쪽으로 흩어짐 — 그 사이를 가운데로
-  firework:  { src: "assets/fx/픽셀-불꽃.png",      n: 37, w: 240, h: 248, cols: 7, fps: 10, ax: 120, ay: 170, maxk: 2 },   // 터지는 자리(칸 위쪽)가 큰 글자를 덮지 않게 위로
+  firework:  { src: "assets/fx/픽셀-불꽃.png",      n: 37, w: 240, h: 248, cols: 7, fps: 10, ax: 120, ay: 170, maxk: 2, lowk: 1 },   // 터지는 자리(칸 위쪽)가 큰 글자를 덮지 않게 위로
   fuse:      { src: "assets/fx/픽셀-합성.png",      n: 34, w: 208, h: 184, cols: 6, fps: 20, ax: 104, ay: 92,  maxk: 3 },
   giftUp:    { src: "assets/fx/픽셀-강화.png",      n: 24, w: 120, h: 86,  cols: 5, fps: 15, ax: 60,  ay: 50,  loop: true },
   /* v2.28.6 — UI 자리. ay 는 바닥(땅)이 닿는 점 */
@@ -6743,6 +6743,18 @@ function pxChestPlay() {
   if (!host) return;
   if (!RULE.gachaFxMs) { host.remove(); return; }
   pxAt("chest", host.getBoundingClientRect());
+}
+
+/* 졌을 때 — 무대만 잠깐 어두워졌다 돌아옵니다(2026-12-31). 재도전이 잦은 자리라 0.9초, 누름도 막지 않습니다.
+ * 무대가 그 사이 다시 그려져도 끊기지 않게 화면에 얹습니다. */
+function stageDim() {
+  const r = $stage && $stage.getBoundingClientRect();
+  if (!RULE.gachaFxMs || !r || !r.height) return;
+  const el = document.createElement("div");
+  el.className = "stagedim";
+  el.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px;";
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 900);
 }
 
 /* 보스를 쓰러뜨렸을 때 — 적 그림(#figure) 발치에 빛이 내리꽂힙니다(v2.28.14). 잡졸은 지금처럼 깜빡이며 사라지기만.
@@ -7438,8 +7450,15 @@ function buttons(list) {
  *  길이는 RULE.gachaFxMs 에서 고칩니다. 0 으로 두면 그냥 넘어갑니다.
  *  cls 로 색을 고릅니다 — 비우면 금빛, "green"/"red" 등 flashfx 변형 클래스.
  *  fig 를 넘기면 그 그림이 글자 왼쪽에 서고, line 은 따옴표 없이 적습니다(인격 획득 idFlash). */
+/* 빛과 함께 나는 소리 — px 열쇠로 고릅니다. 합성한 잠정 소리(tools/효과음-연출.py)라 같은 이름의 파일만 바꾸면 됩니다 */
+const FLASH_SFX = {
+  clear:    "assets/sound/장 종료.mp3",
+  firework: "assets/sound/표본실 완성.mp3",
+  fuse:     "assets/sound/기프트 합성.mp3"
+};
 function flashFx(headlineHTML, line, after, cls, px, fig) {
   if (!RULE.gachaFxMs) { if (after) after(); return; }
+  if (px && FLASH_SFX[px]) playSfx(FLASH_SFX[px]);
   const el = document.createElement("div");
   el.className = "flashfx" + (cls ? " " + cls : "") + (fig ? " withfig" : "");
   el.innerHTML = '<div class="ring"></div>' +
@@ -7459,6 +7478,8 @@ function flashFx(headlineHTML, line, after, cls, px, fig) {
     let pk = Math.min(pxFlashScale(), PX_SHEETS[px] && PX_SHEETS[px].maxk || 9);
     /* fit — 위로 높이 솟는 시트(장 종료 기둥)는 꼭대기가 화면 위로 잘리지 않게 화면 높이로 배율을 한 번 더 누릅니다 */
     if (PX_SHEETS[px] && PX_SHEETS[px].fit) pk = Math.max(2, Math.min(pk, Math.floor(window.innerHeight / 2 / (PX_SHEETS[px].ay + 34))));
+    /* lowk — 낮은 화면(휴대폰 가로)에서만 이 배율까지로 누릅니다. 폭죽 꼭대기가 화면 위로 잘리지 않게 */
+    if (PX_SHEETS[px] && PX_SHEETS[px].lowk && window.innerHeight < 480) pk = Math.min(pk, PX_SHEETS[px].lowk);
     /* 화석 탐사(digfx)는 큰 글자가 «성급 / 이름» 두 줄이라 그만큼 더 위로 */
     const two = cls && cls.indexOf("digfx") >= 0 ? -44 : 0;
     /* 초상이 서면 글자가 가운데에 있지 않으므로 글자 칸 가운데의 별 «위» 에 */
@@ -7499,7 +7520,7 @@ function starFlash(star, line, after, green) {
  *  → 예전의 빛. 다만 한마디 자리에 «인격 이름» 이, 그 왼쪽에 초상이 섭니다.
  *  누르면 다음 토막으로 건너뜁니다. 초상은 인격의 portrait, 없으면 그 작성위원의 기본 초상(지원 작성위원은 없으면 이름만).
  *    idFlash       인격 — 배정 · 선택 획득 · 교환소 · 인격 교환 · 선택권 · 이벤트 미션
- *    supportQueue  지원 작성위원 — 업적 · 우편. 한꺼번에 여럿이면 차례로
+ *    supportQueue  지원 작성위원 — 업적 · 우편, 업적으로 받은 ★★★ 인격({ idOf, id }). 한꺼번에 여럿이면 차례로
  *  ★★★ 아래는 예전 연출 그대로.
  *  마감전야도 예전 연출(starFlash) — 보관함이 아니라 그 판에서만 얻는 것이라(사용자 지침 2026-12-30). */
 const ID_FLASH = { fade: 300, hit: 230, split: 640, icon: 1500, out: 260, noteMin: 1700, notePer: 85, burstAt: 20 };
@@ -7530,6 +7551,7 @@ function supportQueue(sp) {
     if (!SUP_QUEUE.length) { SUP_QUEUE_ON = false; return; }
     if (document.querySelector(".flashfx,.idveil")) { setTimeout(next, 200); return; }
     const x = SUP_QUEUE.shift(), then = () => setTimeout(next, 0);
+    if (x.idOf) return idFlash(x.idOf, x.id, then);          // 업적으로 받은 ★★★ 인격
     if (x.star < 3) return starFlash(x.star, x.note || null, then);
     idReveal({ star: x.star, note: x.note, name: titleName(x), icon: supportIconName(x), portrait: x.portrait }, then);
   };
@@ -7698,12 +7720,18 @@ function syncFlash(level, quote, after) {
  * 대신 흰빛 하나로 뜨고, "동기화 n단계"는 큰 글자 아래 작은 글자로 붙는다.
  * 대사(quote)는 그대로 유지 — flashFx 의 line 자리(따옴표로 감싸는 자리)에 둔다.
  * (UNIQUE_SKILL_TIERS, UNIQUE_SKILLS 는 data/skills.js 에 있습니다) */
-function uniqueSkillFlash(level, quote, skillName, after) {
-  const big = "「" + skillName + "」 " + (level === 1 ? "해금" : "강화");
-  const headlineHTML = big +
-    '<span style="display:block;font-size:15px;letter-spacing:.18em;opacity:.75;margin-top:12px;">' +
+/* who 를 넘기면 초상이 왼쪽에 서고 능력 이름이 «쾅» 찍힙니다(.skillfx). 안 넘기면 예전 연출 —
+ * 마감전야는 예전 연출로 고정입니다(사용자 지침 2026-12-31). */
+const SKILL_STAMP_MS = 380;        // 이름이 바닥에 닿는 때 — index.html skillstamp 와 맞춥니다
+function uniqueSkillFlash(level, quote, skillName, after, who) {
+  const verb = level === 1 ? "해금" : "강화", src = who && SINNERS[who] && SINNERS[who].portrait;
+  const small = '<span style="display:block;font-size:15px;letter-spacing:.18em;opacity:.75;margin-top:12px;">' +
     '동기화 ' + level + '단계</span>';
-  flashFx(headlineHTML, quote, after, "white", "unlock");
+  if (!src || !RULE.gachaFxMs) return flashFx("「" + skillName + "」 " + verb + small, quote, after, "white", "unlock");
+  sfxLoad(ID_SFX.hit);
+  flashFx('<span class="stamp">「' + skillName + '」</span><span class="verb">' + verb + '</span>' + small,
+          quote ? '“' + quote + '”' : "", after, "white skillfx", "unlock", idFigHTML(src));
+  setTimeout(() => playSfx(ID_SFX.hit), SKILL_STAMP_MS);
 }
 
 /* 빛날 때 함께 보여 줄 한 줄.
@@ -9480,6 +9508,58 @@ function advisorBindTick(b) {
   }
 }
 function foeDef(b) { return (b && b.phaseDef) || (b && FOES[b.id]) || {}; }
+/* 페이즈가 바뀌는 순간 (2026-12-31) — 암전 → 적 그림에 금이 감 → 페이즈 대사(없으면 warn) → 빛과 함께 걷힘.
+ *  누르면 다음 토막으로 넘어갑니다. 그 턴의 나머지(예고 · 연계 · 손잡이)는 걷힌 뒤에 잇습니다 — beginTurn 이 after 를 겁니다.
+ *  연출을 끈 판(gachaFxMs 0)에서는 false 를 돌려주고 예전처럼 흔들리기만 합니다. */
+const PHASE_FX = { hit: 260, split: 700, line: 1000, lineMin: 1300, linePer: 45, out: 320 };
+let PHASE_VEIL = null;
+function phaseReveal(b, ph, before) {
+  if (!RULE.gachaFxMs || !before) return false;
+  const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const calm = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion:reduce)").matches);
+  const text = ph.line || ph.warn || "", el = document.createElement("div");
+  [ID_SFX.hit, ID_SFX.split].forEach(sfxLoad);
+  el.className = "idveil phase";
+  el.innerHTML = '<div class="black"></div><canvas class="crack"></canvas>' +
+    '<div class="mark"><img src="' + assetURL(before) + '" alt=""></div>' +
+    '<div class="say"><b>' + esc(b.name) + '</b>' + (ph.line ? '“' + esc(text) + '”' : esc(text)) + '</div><div class="white"></div>';
+  document.body.appendChild(el);
+  void el.offsetWidth;
+  el.classList.add("on", "s-icon");
+  const crack = idCracks(el.querySelector(".crack")), me = PHASE_VEIL = { el: el, after: null };
+  let step = 0, timers = [];
+  const wait = (f, ms) => timers.push(setTimeout(f, ms));
+  const quake = cls => { if (calm) return; el.classList.remove("q1", "q2"); void el.offsetWidth; el.classList.add(cls); };
+  const next = () => {
+    timers.forEach(clearTimeout); timers = [];
+    step++;
+    if (step === 1) {
+      crack.split(); quake("q2"); playSfx(ID_SFX.split);
+      if (ph.img) el.querySelector(".mark img").src = assetURL(ph.img);
+      el.classList.add("s-say");
+      wait(next, PHASE_FX.line - PHASE_FX.split + Math.max(PHASE_FX.lineMin, text.length * PHASE_FX.linePer));
+    } else if (step === 2) {
+      el.classList.add("s-out");
+      document.removeEventListener("keydown", onKey, true);
+      setTimeout(() => {
+        crack.stop(); el.remove();
+        if (PHASE_VEIL === me) PHASE_VEIL = null;
+        if (me.after) me.after();
+      }, PHASE_FX.out);
+    }
+  };
+  const onKey = e => {
+    if (e.key !== "Escape" && e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (step === 1) next();
+  };
+  /* 갈라지기 전의 누름은 버립니다 — 앞 턴에서 이어 누르던 손에 연출이 통째로 넘어가지 않게 */
+  el.onclick = e => { e.stopPropagation(); if (step === 1) next(); };
+  document.addEventListener("keydown", onKey, true);
+  wait(() => { crack.hit(); quake("q1"); playSfx(ID_SFX.hit); }, PHASE_FX.hit);
+  wait(next, PHASE_FX.split);
+  return true;
+}
 function checkPhase(b) {
   const list = b.phases || (FOES[b.id] || {}).phases;
   if (!list || !list.length) return;
@@ -9494,8 +9574,9 @@ function checkPhase(b) {
   b.phaseNo = n;
   b.phaseStart = b.turn;
   b.raged = false;
+  const before = b.img || (FOES[b.id] || {}).img;
   if (ph.img) b.img = ph.img;
-  shakeScreen(true);
+  if (!phaseReveal(b, ph, before)) shakeScreen(true);
   say("▶ " + withJosa(b.name, "이") + " " + (ph.warn || "결이 바뀌었다."), "heavy");
   if (ph.line) {
     const w = document.createElement("p");
@@ -9638,6 +9719,10 @@ function beginTurn() {
   /* 흐트러짐 — 다음 턴까지 쉬었으면 이 턴 머리에서 일어섭니다(staggerLinesFor 머리말) */
   if (staggerOn(b) && b.turn > b.stg.until) staggerEnd(b, "time");
   checkPhase(b);                 // 페이즈 턱을 넘었으면 이 턴부터 기믹 묶음을 갈아 끼웁니다
+  if (PHASE_VEIL) {              // 페이즈 연출이 걷힌 뒤에 나머지를 잇습니다(phaseReveal)
+    PHASE_VEIL.after = () => setTimeout(() => { if (S.battle === b && !b.done) turnBody(); }, holdLeft(b));
+    return;
+  }
   /* 페이즈로 흐트러짐을 떨치며 한마디 했으면, 읽을 틈을 두고 나머지(예고 · 연계 · 손잡이)를 잇습니다 (battleHold) */
   if (holdLeft(b) > 0) return setTimeout(() => { if (S.battle === b && !b.done) turnBody(); }, holdLeft(b));
   return turnBody();
@@ -10811,6 +10896,7 @@ function checkAchievements(foeName, cleared, only) {
             equipHp(p.who);
           }
           cards.push(idCard(p.who, p.id));
+          if (p.id.star >= 3) supportQueue({ idOf: p.who, id: p.id });
           if (p.id.note) notes.push("(" + p.id.note + ")");
         } else {
           const n = dupRefund(p.id.star);
@@ -12159,6 +12245,7 @@ function defeat() {
   }
   const scene = b.scene;
   S.battle = null;
+  stageDim();
   dropSpeaker();   // 다시 도전 화면에 전투 중 대사의 초상이 남지 않게
 
   /* 익스트림 거울 던전·거울굴절철도처럼 길잡이가 중간에 들르는 갈래는, 그 자리를
@@ -20952,7 +21039,7 @@ function openSync(back) {
         const settled = () => draw(s.name + " — 동기화 " + newLevel + "단계에 이르렀다.");
         const skill = UNIQUE_SKILLS[who];
         if (skill && UNIQUE_SKILL_TIERS.includes(newLevel))
-          uniqueSkillFlash(newLevel, s.quote, skill.name, settled);
+          uniqueSkillFlash(newLevel, s.quote, skill.name, settled, who);
         else syncFlash(newLevel, s.quote, settled);
       };
     });
@@ -22467,7 +22554,7 @@ function openSyncModuleUse(back) {
         const tier = skill
           ? UNIQUE_SKILL_TIERS.filter(t => t > lv && t <= newLevel).sort((a, b) => b - a)[0]
           : null;
-        if (tier) uniqueSkillFlash(tier, s.quote, skill.name, settled);
+        if (tier) uniqueSkillFlash(tier, s.quote, skill.name, settled, who);
         else syncFlash(newLevel, s.quote, settled);
       };
     });
@@ -23738,9 +23825,13 @@ function digFossilStates(b) {
 function digPlayFx(b) {
   const list = DIG_FX;
   DIG_FX = [];
-  if (!b || !list.length) return;
+  if (!b) return;
   const one = i => {
-    if (i >= list.length) return;
+    /* 이번 발굴로 현장 하나를 다 채웠으면 끝에 폭죽 — 조각으로 복원해 채웠을 때(digrestore)와 같은 것 */
+    if (i >= list.length) {
+      if (b.done && (b.done.pay || []).length) flashFx("표본실 완성", b.done.pay.join(" / "), null, null, "firework");
+      return;
+    }
     const e = list[i], f = b.fossils[e.f];
     if (!f) { one(i + 1); return; }
     const hit = digSpecBy(f.spec), star = hit ? hit.spec.star : 1;
@@ -24616,7 +24707,7 @@ function digSiteBind(again) {
   const leg = $sheet.querySelector(".diglegend");
   if (leg) leg.ontoggle = () => { DIG_LEGEND_OPEN = leg.open; };
   const end = document.getElementById("digend");
-  if (end) end.onclick = () => { digFinish(); again(); };
+  if (end) end.onclick = () => { const b = d.board; digFinish(); again(); digPlayFx(b); };
   const ok = document.getElementById("digok");
   if (ok) ok.onclick = () => { d.board = null; saveVault(); again(); };
 }
