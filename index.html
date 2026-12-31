@@ -446,6 +446,14 @@
     transform:translate(-50%,-50%);
     animation:dmgfx 1000ms cubic-bezier(.2,.8,.3,1) forwards;
   }
+  /* 타격 연출의 층(engine.js hitLayer) — 무대 칸과 같은 자리에 얹혀 조금 넘칩니다. 넘친 --pad 만큼은 옅어짐 */
+  .scenebox.hitlayer{position:fixed;z-index:31;overflow:visible;background:none;border:0;pointer-events:none;}
+  .hitlayer .hitclip{
+    position:absolute;inset:calc(var(--pad) * -1);overflow:hidden;pointer-events:none;
+    -webkit-mask-image:linear-gradient(transparent,#000 var(--pad),#000 calc(100% - var(--pad)),transparent),linear-gradient(90deg,transparent,#000 var(--pad),#000 calc(100% - var(--pad)),transparent);
+    mask-image:linear-gradient(transparent,#000 var(--pad),#000 calc(100% - var(--pad)),transparent),linear-gradient(90deg,transparent,#000 var(--pad),#000 calc(100% - var(--pad)),transparent);
+    -webkit-mask-composite:source-in;mask-composite:intersect;
+  }
   /* 치명타 — 금빛에 한 치수 크게, 위에 작게 「치명타」 */
   .scenebox .dmgfx.crit{
     color:#ffd77a;font-size:60px;
@@ -3247,29 +3255,29 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.10.1"></script>
-<script src="data/vault.js?v=3.10.1"></script>
-<script src="data/characters.js?v=3.10.1"></script>
-<script src="data/skills.js?v=3.10.1"></script>
-<script src="data/allies.js?v=3.10.1"></script>
-<script src="data/gifts.js?v=3.10.1"></script>
-<script src="data/pickup.js?v=3.10.1"></script>
-  <script src="data/hard.js?v=3.10.1"></script>
-<script src="data/achievements.js?v=3.10.1"></script>
-<script src="data/mail.js?v=3.10.1"></script>
-<script src="data/notice.js?v=3.10.1"></script>
-<script src="data/patch.js?v=3.10.1"></script>
-<script src="data/event.js?v=3.10.1"></script>
-<script src="data/reward.js?v=3.10.1"></script>
-<script src="data/tutorial.js?v=3.10.1"></script>
-<script src="data/foes.js?v=3.10.1"></script>
-<script src="data/figfit.js?v=3.10.1"></script>
-<script src="data/story.js?v=3.10.1"></script>
-<script src="data/mirrorpacks.js?v=3.10.1"></script>
-<script src="data/outline.js?v=3.10.1"></script>
-<script src="data/guides.js?v=3.10.1"></script>
-<script src="data/bgm.js?v=3.10.1"></script>
-<script src="engine.js?v=3.10.1"></script>
+<script src="data/access.js?v=3.10.2"></script>
+<script src="data/vault.js?v=3.10.2"></script>
+<script src="data/characters.js?v=3.10.2"></script>
+<script src="data/skills.js?v=3.10.2"></script>
+<script src="data/allies.js?v=3.10.2"></script>
+<script src="data/gifts.js?v=3.10.2"></script>
+<script src="data/pickup.js?v=3.10.2"></script>
+  <script src="data/hard.js?v=3.10.2"></script>
+<script src="data/achievements.js?v=3.10.2"></script>
+<script src="data/mail.js?v=3.10.2"></script>
+<script src="data/notice.js?v=3.10.2"></script>
+<script src="data/patch.js?v=3.10.2"></script>
+<script src="data/event.js?v=3.10.2"></script>
+<script src="data/reward.js?v=3.10.2"></script>
+<script src="data/tutorial.js?v=3.10.2"></script>
+<script src="data/foes.js?v=3.10.2"></script>
+<script src="data/figfit.js?v=3.10.2"></script>
+<script src="data/story.js?v=3.10.2"></script>
+<script src="data/mirrorpacks.js?v=3.10.2"></script>
+<script src="data/outline.js?v=3.10.2"></script>
+<script src="data/guides.js?v=3.10.2"></script>
+<script src="data/bgm.js?v=3.10.2"></script>
+<script src="engine.js?v=3.10.2"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {

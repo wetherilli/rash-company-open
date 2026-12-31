@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.10.1";
+const VERSION = "3.10.2";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -5851,7 +5851,7 @@ window.setTimeout = function (fn, ms, ...args) {
   return id;
 };
 window.clearTimeout = function (id) { PLAY_TIMERS.delete(id); _rawClearTimeout(id); };
-function clearPlayTimers() { if (PHASE_VEIL) { PHASE_VEIL.el.remove(); PHASE_VEIL = null; } PLAY_TIMERS.forEach(id => _rawClearTimeout(id)); PLAY_TIMERS.clear(); }
+function clearPlayTimers() { hitLayerDrop(); if (PHASE_VEIL) { PHASE_VEIL.el.remove(); PHASE_VEIL = null; } PLAY_TIMERS.forEach(id => _rawClearTimeout(id)); PLAY_TIMERS.clear(); }
 function clearLog() { $log.innerHTML = ""; AT_GLASS = false; }
 
 /* ── 무대 ─────────────────────────────────────────────────── */
@@ -6884,19 +6884,49 @@ function hitFxOrigin(box) {
   return { x, y, h };
 }
 /* 시트 한 장을 맞은 자리에 한 번 — 보통 타격은 key, 치명타는 critKey 시트(PX_SHEETS). 원본은 tools/픽셀연출/*.js → 픽셀연출-굽기.sh.
- *   크기는 적 그림 높이에 맞춘 정수 배율 — 피해량 계단 3 이상(2000~)이면 한 치수 크게. 좌우는 칠 때마다 무작위로 뒤집습니다. */
-const SHEET_HIT_RULE = { fill: 0.9, minK: 2, maxK: 5, bigLv: 3 };
+ *   크기는 적 그림 높이에 맞춘 정수 배율 — 피해량 계단 3 이상(2000~)이면 한 치수 크게. 좌우는 칠 때마다 무작위로 뒤집습니다.
+ *   big — 무대 높이가 이만큼(px) 되는 큰 무대(데스크탑 한 칸 · 두 칸)에서는 fill 대신 bigFill. 작은 무대는 minK 가 이미 그림보다 크게
+ *   부풀려 주는데 큰 무대는 그림 높이만큼만 되어 훨씬 작아 보였습니다(사용자 보고 2026-12-31). */
+const SHEET_HIT_RULE = { fill: 0.9, big: 235, bigFill: 1.6, minK: 2, maxK: 7, bigLv: 3 };
+/* 타격 연출과 피해 숫자가 서는 층 — 무대 칸은 넘친 그림을 딱 잘라 내므로(overflow), 같은 자리에 층을 하나 얹어
+ *  칸 밖으로 조금(HIT_LAYER.pad — 무대 높이의 몫, 많아야 max px) 넘치게 합니다(사용자 지침 2026-12-31). 넘친 가장자리는 옅어집니다.
+ *  클래스 scenebox 를 함께 달아 숫자의 글씨 규칙(.scenebox .dmgfx)을 그대로 씁니다. 마지막 한 방 뒤 idle 이 지나면 걷힙니다. */
+const HIT_LAYER = { pad: 0.16, max: 64, idle: 2600 };
+let HIT_LAYER_EL = null, HIT_LAYER_T = 0;
+function hitLayerPad(h) { return Math.round(Math.min(HIT_LAYER.max, h * HIT_LAYER.pad)); }
+function hitLayerDrop() { clearTimeout(HIT_LAYER_T); if (HIT_LAYER_EL) HIT_LAYER_EL.remove(); HIT_LAYER_EL = null; }
+function hitLayer(box) {
+  const r = box.getBoundingClientRect();
+  let el = HIT_LAYER_EL;
+  if (!el || !el.isConnected) {
+    el = HIT_LAYER_EL = document.createElement("div");
+    el.className = "scenebox hitlayer";
+    document.body.appendChild(el);
+  }
+  el.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px;";
+  clearTimeout(HIT_LAYER_T);
+  HIT_LAYER_T = setTimeout(hitLayerDrop, HIT_LAYER.idle);
+  return el;
+}
 function sheetHitFx(key, critKey, jitter) {   // jitter — 맞은 자리에서 흩뜨리는 폭(적 그림 높이의 몫). 기본 공격만 씁니다
   const fn = function (box, crit, dmg) {
     const R = SHEET_HIT_RULE, o = hitFxOrigin(box), br = box.getBoundingClientRect();
     const k0 = crit && critKey ? critKey : key, m = PX_SHEETS[k0];
     if (!m) return;
-    let k = Math.round(o.h * R.fill / m.h);
+    const big = br.height >= R.big;
+    let k = Math.round(o.h * (big ? R.bigFill : R.fill) / m.h);
+    if (jitter && big) k++;      // 기본 공격 시트는 그림이 칸의 절반 남짓이라, 큰 무대에서는 한 치수 더
     if (atkFxStep(dmg || 0) >= R.bigLv) k++;
-    if (m.top) k = Math.min(k, Math.floor(o.y / m.top));   // 맞는 점 위로 그림이 높이 서는 시트(top: 그림 윗끝까지의 칸 높이) — 무대 위로 잘리지 않게
+    const pad = hitLayerPad(br.height);
+    if (m.top) k = Math.min(k, Math.floor((o.y + pad) / m.top));   // 맞는 점 위로 그림이 높이 서는 시트(top: 그림 윗끝까지의 칸 높이) — 무대 위로 잘리지 않게
     k = Math.max(R.minK, Math.min(R.maxK, k));
     const jig = () => Math.round((Math.random() - 0.5) * 2 * (jitter || 0) * o.h);
-    pxFx(box, k0, { front: true, scale: k, dx: o.x - br.width / 2 + jig(), dy: o.y - br.height / 2 + jig(), flip: Math.random() < 0.5, z: jitter ? 3 : null });   // 기본 공격은 피해 숫자 아래에 깝니다 — 늘 뜨는 것이라 숫자가 가리면 안 됩니다
+    const host = document.createElement("div");
+    host.className = "hitclip";
+    host.style.cssText = "--pad:" + pad + "px;z-index:" + (jitter || big ? 3 : 6) + ";";   // 피해 숫자(5) 아래. 작은 무대의 인격 연출만 위 — 큰 무대에서는 연출이 커서 숫자를 다 가립니다
+    hitLayer(box).appendChild(host);
+    setTimeout(() => host.remove(), m.n / m.fps * 1000 + 600);
+    pxFx(host, k0, { front: true, scale: k, dx: o.x - br.width / 2 + jig(), dy: o.y - br.height / 2 + jig(), flip: Math.random() < 0.5, z: jitter ? 3 : null });   // 기본 공격은 피해 숫자 아래에 깝니다 — 늘 뜨는 것이라 숫자가 가리면 안 됩니다
   };
   fn.sheets = [key, critKey];   // 전투에 들어설 때 미리 받을 시트(preloadBattleFx)
   return fn;
@@ -6980,6 +7010,7 @@ const DMG_LANES = [
  * 그때는 큰 피해 문턱(bigHitMin)을 보지 않습니다. */
 function showBigDamage(box, dmg, crit, label) {
   if (!label && !(dmg >= RULE.bigHitMin)) return;
+  box = hitLayer(box);             // 타격 연출과 같은 층 — 앞뒤 순서를 지키려고
   const br = box.getBoundingClientRect();
   let x = br.width / 2, y = br.height * 0.42;
   const fig = document.getElementById("figure");
