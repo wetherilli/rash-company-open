@@ -1635,6 +1635,15 @@
     overflow-y:auto;overscroll-behavior:contain;padding:26px 14px;   /* 창 끝까지 굴려도 뒤 화면이 따라 굴러가지 않게(폰, v2.28.7) */
   }
   #modal.on{display:block;}
+  /* 묻고 알리는 창 — engine.js sysBox. 어느 창보다 위에 */
+  .sysbox{position:fixed;inset:0;z-index:10002;display:flex;align-items:center;justify-content:center;padding:14px;background:#000000b8;overscroll-behavior:contain;}
+  .syscard{width:100%;max-width:440px;max-height:100%;box-sizing:border-box;display:flex;flex-direction:column;background:var(--sheet);border:1px solid var(--line-2);
+           border-radius:12px;padding:18px 20px 14px;box-shadow:0 12px 40px #000000a0;}
+  #systext{overflow-y:auto;min-height:0;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;line-height:1.65;font-size:13.5px;color:var(--text);}
+  #systext b{display:block;font-size:15px;line-height:1.5;}
+  #systext span:not(:empty){display:block;margin-top:8px;}
+  .sysbtns{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex:none;}
+  .sysbtns button{min-width:84px;}
   .sheet{max-width:900px;margin:0 auto;background:var(--sheet);border:1px solid var(--line-2);padding:18px 20px;}
   .sheet h2{margin:0 0 4px;color:var(--red);font-size:16px;letter-spacing:.14em;}
   .sheet .hint{color:var(--dim);font-size:12.5px;margin-bottom:14px;}
@@ -3260,29 +3269,29 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.10.4"></script>
-<script src="data/vault.js?v=3.10.4"></script>
-<script src="data/characters.js?v=3.10.4"></script>
-<script src="data/skills.js?v=3.10.4"></script>
-<script src="data/allies.js?v=3.10.4"></script>
-<script src="data/gifts.js?v=3.10.4"></script>
-<script src="data/pickup.js?v=3.10.4"></script>
-  <script src="data/hard.js?v=3.10.4"></script>
-<script src="data/achievements.js?v=3.10.4"></script>
-<script src="data/mail.js?v=3.10.4"></script>
-<script src="data/notice.js?v=3.10.4"></script>
-<script src="data/patch.js?v=3.10.4"></script>
-<script src="data/event.js?v=3.10.4"></script>
-<script src="data/reward.js?v=3.10.4"></script>
-<script src="data/tutorial.js?v=3.10.4"></script>
-<script src="data/foes.js?v=3.10.4"></script>
-<script src="data/figfit.js?v=3.10.4"></script>
-<script src="data/story.js?v=3.10.4"></script>
-<script src="data/mirrorpacks.js?v=3.10.4"></script>
-<script src="data/outline.js?v=3.10.4"></script>
-<script src="data/guides.js?v=3.10.4"></script>
-<script src="data/bgm.js?v=3.10.4"></script>
-<script src="engine.js?v=3.10.4"></script>
+<script src="data/access.js?v=3.10.5"></script>
+<script src="data/vault.js?v=3.10.5"></script>
+<script src="data/characters.js?v=3.10.5"></script>
+<script src="data/skills.js?v=3.10.5"></script>
+<script src="data/allies.js?v=3.10.5"></script>
+<script src="data/gifts.js?v=3.10.5"></script>
+<script src="data/pickup.js?v=3.10.5"></script>
+  <script src="data/hard.js?v=3.10.5"></script>
+<script src="data/achievements.js?v=3.10.5"></script>
+<script src="data/mail.js?v=3.10.5"></script>
+<script src="data/notice.js?v=3.10.5"></script>
+<script src="data/patch.js?v=3.10.5"></script>
+<script src="data/event.js?v=3.10.5"></script>
+<script src="data/reward.js?v=3.10.5"></script>
+<script src="data/tutorial.js?v=3.10.5"></script>
+<script src="data/foes.js?v=3.10.5"></script>
+<script src="data/figfit.js?v=3.10.5"></script>
+<script src="data/story.js?v=3.10.5"></script>
+<script src="data/mirrorpacks.js?v=3.10.5"></script>
+<script src="data/outline.js?v=3.10.5"></script>
+<script src="data/guides.js?v=3.10.5"></script>
+<script src="data/bgm.js?v=3.10.5"></script>
+<script src="engine.js?v=3.10.5"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {

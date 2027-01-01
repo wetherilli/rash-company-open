@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.10.4";
+const VERSION = "3.10.5";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -867,15 +867,15 @@ function vaultMergeOnce(seed) {
  * 보관함 → S 순서를 타게 하는 편이 안전하다. */
 function importVaultFile(file) {
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     const seed = parseVaultSeedText(String(reader.result || ""));
     if (!seed) {
-      alert("이 파일에서 보관함을 읽지 못했습니다. [기록 · 내보내기] 로 받은 vault.js 가 맞는지 확인하십시오.");
+      sysTell("이 파일에서 보관함을 읽지 못했습니다. [기록 · 내보내기] 로 받은 vault.js 가 맞는지 확인하십시오.");
       return;
     }
-    if (!confirm("지금 이 브라우저에 저장된 보관함을 방금 고른 파일 내용으로 덮어씁니다.\n" +
+    if (!await sysAsk("지금 이 브라우저에 저장된 보관함을 방금 고른 파일 내용으로 덮어씁니다.\n" +
                  "지금 것은 되돌릴 수 없습니다 — 계속하기 전에 걱정되면 먼저 [내보내기] 로 받아 두십시오.\n\n" +
-                 "이미 받으신 우편과 이미 달성한 업적은 지워지지 않고 그대로 남습니다.\n\n계속할까요?")) return;
+                 "이미 받으신 우편과 이미 달성한 업적은 지워지지 않고 그대로 남습니다.\n\n계속할까요?", "덮어쓰기")) return;
 
     /* 들어온 파일이 «이미» 어긋나 있었는가. 합치기 전에 봐 두어야 합니다. */
     const 어긋남 = vaultTouched(seed);
@@ -895,13 +895,13 @@ function importVaultFile(file) {
      * [기록] 에서 [올리기] 를 누르라고 알립니다 (사용자 지침 2026-09-18). */
     if (Cloud.on()) {
       Cloud.push(raw)
-        .catch(e => { Store.del(KZ_AT_KEY); alert("파일은 들어왔지만 콘첸트라트에 올리지 못했습니다 — " + ((e && e.message) || "") + "\n[기록] 에서 [올리기] 를 눌러 주십시오."); })
+        .catch(e => { Store.del(KZ_AT_KEY); return sysTell("파일은 들어왔지만 콘첸트라트에 올리지 못했습니다 — " + ((e && e.message) || "") + "\n[기록] 에서 [올리기] 를 눌러 주십시오."); })
         .then(() => location.reload());
       return;
     }
     location.reload();
   };
-  reader.onerror = () => alert("파일을 읽지 못했습니다.");
+  reader.onerror = () => sysTell("파일을 읽지 못했습니다.");
   reader.readAsText(file, "utf-8");
 }
 
@@ -1137,8 +1137,8 @@ function openCloudConnect(back) {
       '<div class="modalfoot">' + foot + '<button id="kzback">돌아가기</button></div>';
     document.getElementById("kzback").onclick = () => { closeModal(); if (back) back(); };
   };
-  const fail = (e, again) => {
-    alert((e && e.message) || "실패했습니다.");
+  const fail = async (e, again) => {
+    await sysTell((e && e.message) || "실패했습니다.");
     again();
   };
   const busy = (btn, on) => { if (btn) { btn.disabled = on; btn.textContent = on ? "…" : btn.dataset.t; } };
@@ -1204,10 +1204,10 @@ function openCloudConnect(back) {
     const run = async () => {
       if (go.disabled) return;
       const v = nm.value.trim();
-      if (v.length < 2) { alert("실명을 적으십시오."); nm.focus(); return; }
-      if (!/^\d{4,6}$/.test(p1.value)) { alert("PIN 은 숫자 4~6자리로 정하십시오."); p1.focus(); return; }
-      if (p1.value !== p2.value) { alert("두 PIN 이 다릅니다."); p2.focus(); return; }
-      if (!confirm("«" + v + "» — 실명이 맞습니까?\n이 이름으로 어드민에게 신청이 갑니다.")) { nm.focus(); return; }
+      if (v.length < 2) { await sysTell("실명을 적으십시오."); nm.focus(); return; }
+      if (!/^\d{4,6}$/.test(p1.value)) { await sysTell("PIN 은 숫자 4~6자리로 정하십시오."); p1.focus(); return; }
+      if (p1.value !== p2.value) { await sysTell("두 PIN 이 다릅니다."); p2.focus(); return; }
+      if (!await sysAsk("«" + v + "» — 실명이 맞습니까?\n이 이름으로 어드민에게 신청이 갑니다.", "신청")) { nm.focus(); return; }
       busy(go, true);
       try {
         const r = await Cloud.call("gameApply", { code, name: v, pin: p1.value });
@@ -1283,7 +1283,7 @@ function openCloudConnect(back) {
       '</div>', "");
     document.getElementById("kzusecloud").onclick = () => { try { Cloud.adopt(row); } catch (e) { fail(e, stepFirst); } };
     document.getElementById("kzusemine").onclick = async () => {
-      if (!confirm("구름의 보관함을 이 기기 것으로 덮어씁니다. 계속할까요?")) return;
+      if (!await sysAsk("구름의 보관함을 이 기기 것으로 덮어씁니다. 계속할까요?", "덮어쓰기")) return;
       cloudLinkAchieve();
       try { await Cloud.push(); closeModal(); if (back) back(); }
       catch (e) { fail(e, stepFirst); }
@@ -12596,6 +12596,52 @@ function chapterEnd() {
  * ===================================================================== */
 function closeModal() { $modal.classList.remove("on"); }
 
+/* ── 묻고 알리는 창 (사용자 지침 2027-01-01) ────────────────────
+ *  브라우저의 alert() · confirm() 은 게임 밖의 창이라 뜨는 순간 전체 화면이 풀립니다. 그래서 쓰지 않습니다
+ *  (tools/check.js 가 짚습니다). 대신 이 둘을 씁니다 — 둘 다 기다려야 하므로 부르는 쪽은 await 로.
+ *    await sysAsk(글, "예 단추의 말")   → true · false   (Esc 는 아니오)
+ *    await sysTell(글)                  → 닫으면 이어짐
+ *  #modal 과 따로 서므로 뒤에 떠 있는 창은 그대로 남습니다. 첫 줄은 제목처럼 굵게, \n 은 줄바꿈입니다.
+ *  글은 textContent 로 넣습니다 — 태그를 적어도 글자로 나옵니다. */
+function sysAsk(text, yes) { return sysBox(text, [["아니오", false], [yes || "예", true]]); }
+function sysTell(text) { return sysBox(text, [["확인", true]]); }
+function sysBox(text, btns) {
+  return new Promise(done => {
+    const was = document.activeElement;
+    const box = document.createElement("div");
+    box.className = "sysbox";
+    box.innerHTML = '<div class="syscard" role="alertdialog" aria-modal="true" aria-describedby="systext"><div id="systext"><b></b><span></span></div><div class="sysbtns"></div></div>';
+    const t = String(text), cut = t.indexOf("\n");
+    box.querySelector("b").textContent = cut < 0 ? t : t.slice(0, cut);
+    box.querySelector("span").textContent = cut < 0 ? "" : t.slice(cut).trim();
+    const close = v => {
+      window.removeEventListener("keydown", onKey, true);
+      box.remove();
+      if (was && was.isConnected && was.focus) was.focus({ preventScroll: true });
+      done(v);
+    };
+    const els = btns.map(([label, v]) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      if (v && btns.length > 1) b.className = "primary";
+      b.onclick = () => close(v);
+      box.querySelector(".sysbtns").appendChild(b);
+      return b;
+    });
+    /* 떠 있는 동안 글쇠는 이 창만 받습니다. 뒤의 창이 Esc 로 닫히거나, 눌린 채인 Enter 가 바로 답해 버리지 않게 */
+    const onKey = e => {
+      if ([].slice.call(document.querySelectorAll(".sysbox")).pop() !== box) return;   // 겹쳐 뜨면 맨 위 것만
+      e.stopPropagation();
+      if (e.key === "Escape") { e.preventDefault(); close(btns.length === 1 ? btns[0][1] : false); }
+      else if (e.key === "Tab") { e.preventDefault(); els[(els.indexOf(document.activeElement) + (e.shiftKey ? els.length - 1 : 1)) % els.length].focus(); }
+      else if (e.repeat || els.indexOf(document.activeElement) < 0) e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey, true);
+    document.body.appendChild(box);
+    setTimeout(() => { if (box.isConnected) els[0].focus({ preventScroll: true }); }, 0);   // 부른 Enter 가 이 단추까지 누르지 않게 한 박자 뒤에
+  });
+}
+
 /* ── 창의 손잡이 줄은 맨 위 오른쪽에 (사용자 지침 2026-10-16) ─────────
  *  창마다 바닥에 [닫기] · [확정] · [돌아가기] 줄(.modalfoot)이 있어, 긴 창은 끝까지 내려야 나갈 수 있었습니다.
  *  창을 짓는 코드(마흔 군데 남짓)는 그대로 두고, $sheet 가 새로 그려질 때마다 «맨 끝의 .modalfoot» 을
@@ -12956,7 +13002,7 @@ function openParty(done) {
       const chosen = picking.filter(Boolean);
       /* 개요구축 — 세울 수 있는 사람이 셋보다 적으면 그만큼만 */
       const need = OUTLINE_LIVE ? Math.min(3, outlineReady().length) : 3;
-      if (chosen.length !== need) { alert(need + "명을 골라주세요."); return; }
+      if (chosen.length !== need) { sysTell(need + "명을 골라주세요."); return; }
       /* 그 장이 요구하는 사람은 «장 안에서도» 빼지 못합니다.
        * 예전에는 들어갈 때만 봤습니다 — 5장 도중에 성시윤을 빼도 그냥 넘어갔습니다.
        * 다만 지금 편성 금지된 사람(banParty — 예: 스스로 적으로 돌아선 차민준)은
@@ -12966,7 +13012,7 @@ function openParty(done) {
         const miss = chapterNeeds(c).filter(w =>
           chosen.indexOf(w) < 0 && !(S.partyBan && S.partyBan.indexOf(w) >= 0));
         if (miss.length) {
-          alert(c.no + "은 " + nameList(miss) + " 없이는 진행할 수 없습니다.");
+          sysTell(c.no + "은 " + nameList(miss) + " 없이는 진행할 수 없습니다.");
           return;
         }
       }
@@ -19378,7 +19424,7 @@ function copyText(text, okMsg, btn) {
   };
   const fail = () => {
     const msg = "복사에 실패했습니다. 화면을 캡처해 주세요.";
-    btn ? alert(msg) : say(msg, "bad");
+    btn ? sysTell(msg) : say(msg, "bad");
   };
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(done, fail);
@@ -19754,18 +19800,18 @@ function openRecord(back) {
   if (kzpush) kzpush.onclick = async () => {
     kzpush.disabled = true; kzpush.textContent = "올리는 중…";
     try { await Cloud.push(); openRecord(back); }
-    catch (e) { alert("올리지 못했습니다 — " + ((e && e.message) || "")); openRecord(back); }
+    catch (e) { await sysTell("올리지 못했습니다 — " + ((e && e.message) || "")); openRecord(back); }
   };
   const kzpull = document.getElementById("kzpull");
   if (kzpull) kzpull.onclick = async () => {
-    if (!confirm("구름의 보관함을 끌어와 이 기기 것과 합칩니다.\n이미 받은 우편·업적은 남고, 나머지는 구름 것이 됩니다. 새로고침합니다.\n\n계속할까요?")) return;
+    if (!await sysAsk("구름의 보관함을 끌어와 이 기기 것과 합칩니다.\n이미 받은 우편·업적은 남고, 나머지는 구름 것이 됩니다. 새로고침합니다.\n\n계속할까요?", "내려받기")) return;
     kzpull.disabled = true; kzpull.textContent = "내려받는 중…";
-    try { if (!(await Cloud.pull())) { alert("구름에 보관함이 없습니다. 먼저 [지금 올리기] 를 하십시오."); openRecord(back); } }
-    catch (e) { alert("내려받지 못했습니다 — " + ((e && e.message) || "")); openRecord(back); }
+    try { if (!(await Cloud.pull())) { await sysTell("구름에 보관함이 없습니다. 먼저 [지금 올리기] 를 하십시오."); openRecord(back); } }
+    catch (e) { await sysTell("내려받지 못했습니다 — " + ((e && e.message) || "")); openRecord(back); }
   };
   const kzoff = document.getElementById("kzoff");
-  if (kzoff) kzoff.onclick = () => {
-    if (!confirm("콘첸트라트 연결을 끊습니다. 구름에 올린 보관함은 그대로 남고, 이 기기 것도 그대로입니다.")) return;
+  if (kzoff) kzoff.onclick = async () => {
+    if (!await sysAsk("콘첸트라트 연결을 끊습니다. 구름에 올린 보관함은 그대로 남고, 이 기기 것도 그대로입니다.", "연결 끊기")) return;
     Cloud.disconnect(); openRecord(back);
   };
 
@@ -21251,7 +21297,7 @@ function openGiftUp(back) {
 /* ── E.G.O 기프트 합성 화면 ─────────────────────────────────
  *  data/gifts.js GIFT_FUSES 를 줄로 늘어놓는다 — 결과 ★★★★ 와 재료들, 드는 것.
  *  재료는 «지닌 것» 이어야 하고 합성하면 사라진다(강화 단계도 함께). 되돌릴 수
- *  없으니 confirm() 으로 한 번 묻는다(선택권과 같은 결). 손잡이는 모자라도
+ *  없으니 sysAsk() 로 한 번 묻는다(선택권과 같은 결). 손잡이는 모자라도
  *  눌리고, 눌러야 무엇이 모자란지 뜬다(동기화·강화 화면과 같은 규칙). */
 function openGiftFuse(back) {
   if (!giftFuseUnlocked()) { if (back) back(); return; }   // 손잡이를 이미 잠갔지만, 만약을 대비해
@@ -21310,7 +21356,7 @@ function openGiftFuse(back) {
     $sheet.innerHTML = h;
 
     $sheet.querySelectorAll("[data-fuse]").forEach(el => {
-      el.onclick = () => {
+      el.onclick = async () => {
         const f = fuses[+el.dataset.fuse];
         const r = f && giftById(f.result);
         if (!r) return;
@@ -21318,10 +21364,11 @@ function openGiftFuse(back) {
         const lack = lacking(f);
         if (lack.length) { draw(r.name + " — 모자랍니다: " + lack.join(", ")); return; }
         const gone = f.parts.map(pn => pn + (giftLv(pn) ? " " + "+".repeat(giftLv(pn)) : ""));
-        if (!confirm(stars(r.star) + " " + r.name + "\n\n재료로 사라지는 것 — " + gone.join(", ") +
+        if (!await sysAsk(stars(r.star) + " " + r.name + "\n\n재료로 사라지는 것 — " + gone.join(", ") +
                      "\n드는 것 — 황금교본 " + (f.codex || 0) + "권" +
                      (f.syncModule ? ", " + SYNC_MODULE.name + " " + f.syncModule + "개" : "") +
-                     "\n\n합성하시겠습니까? 되돌릴 수 없습니다.")) return;
+                     "\n\n합성하시겠습니까? 되돌릴 수 없습니다.", "합성")) return;
+        if (own(giftId(r)) || lacking(f).length) { draw(null); return; }   // 묻는 사이에 달라졌으면 다시 그립니다
         /* 재료를 걷어 냅니다 — 보유·강화 단계·지닌 칸 전부 */
         f.parts.forEach(pn => {
           delete S.giftsOwned[pn];
@@ -22622,16 +22669,17 @@ function openSyncModuleUse(back) {
     $sheet.innerHTML = h;
 
     $sheet.querySelectorAll("[data-mod]").forEach(el => {
-      el.onclick = () => {
+      el.onclick = async () => {
         const who = el.dataset.mod;
         const s = SINNERS[who];
         const up = syncModuleGain(who);
         if (!up || syncModuleCount() <= 0) return draw("지금은 쓸 수 없습니다.");
         /* 되돌릴 수 없는 자리라 한 번 묻습니다 — 선택권과 같은 결입니다 */
         const lv = syncLevel(who);
-        if (!confirm(s.name + " — 동기화 " + lv + "단계 → " + (lv + up) + "단계\n\n" +
+        if (!await sysAsk(s.name + " — 동기화 " + lv + "단계 → " + (lv + up) + "단계\n\n" +
                      "이 사람에게 쓰시겠습니까? " + SYNC_MODULE.name +
-                     " 한 개가 사라지고, 되돌릴 수 없습니다.")) return;
+                     " 한 개가 사라지고, 되돌릴 수 없습니다.", "사용")) return;
+        if (syncLevel(who) !== lv || syncModuleCount() <= 0) return draw(null);   // 묻는 사이에 달라졌으면 다시 그립니다
         S.syncModule = syncModuleCount() - 1;
         if (!S.sync) S.sync = {};
         S.sync[who] = lv + up;
@@ -22707,7 +22755,7 @@ function openPickTicketUse(kind, back) {
     $sheet.innerHTML = h;
 
     $sheet.querySelectorAll(".slot[data-pick]").forEach(el => {
-      el.onclick = () => {
+      el.onclick = async () => {
         const x = cands[+el.dataset.pick];
         if (!x) return;
         const label = (kind === "id")
@@ -22715,7 +22763,7 @@ function openPickTicketUse(kind, back) {
           : (kind === "advisor")
           ? stars(x.star) + " " + titleName(x)
           : stars(x.star) + " " + x.name;
-        if (!confirm(label + "\n\n이것으로 정하시겠습니까? 선택권 한 장이 사라지고, 되돌릴 수 없습니다.")) return;
+        if (!await sysAsk(label + "\n\n이것으로 정하시겠습니까? 선택권 한 장이 사라지고, 되돌릴 수 없습니다.", "정하기")) return;
         /* 고른 뒤에 다시 한 번 확인합니다 — 창을 열어 둔 사이에 다른 자리에서
          * 그 사람을 얻었거나 특정 배정이 바뀌었을 수 있습니다. */
         const still = kind === "id"
@@ -23311,13 +23359,13 @@ function openInstall(back, ask) {
       catch (e) { draw("붙여넣기가 막혀 있습니다 — 칸을 길게 눌러 «붙여넣기» 를 고르십시오."); }
     };
 
-    document.getElementById("aapply").onclick = () => {
+    document.getElementById("aapply").onclick = async () => {
       const o = moveParse(document.getElementById("apaste").value);
-      if (!o) { alert("옮기기 글을 읽지 못했습니다. [보관함 복사] 로 받은 글을 빠짐없이 붙여 넣었는지 확인하십시오."); return; }
+      if (!o) { sysTell("옮기기 글을 읽지 못했습니다. [보관함 복사] 로 받은 글을 빠짐없이 붙여 넣었는지 확인하십시오."); return; }
       const when = new Date(o.at || 0).toLocaleString("ko-KR");
-      if (!confirm("v" + o.ver + " 에서 " + when + " 에 복사한 보관함을 옮겨 담습니다.\n" +
+      if (!await sysAsk("v" + o.ver + " 에서 " + when + " 에 복사한 보관함을 옮겨 담습니다.\n" +
                    (moveHasVault() ? "지금 이 곳에 있는 보관함은 덮어써지고 되돌릴 수 없습니다.\n" : "") +
-                   "이미 받으신 우편과 업적은 지워지지 않습니다.\n\n계속할까요?")) return;
+                   "이미 받으신 우편과 업적은 지워지지 않습니다.\n\n계속할까요?", "옮겨 담기")) return;
       moveApply(o);
     };
 
