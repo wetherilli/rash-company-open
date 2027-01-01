@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.10.7";
+const VERSION = "3.10.8";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -5054,10 +5054,22 @@ function stackAtk(who) {
                                          S.arc.stacks[r.stack.key][who]) || 0; });
   return n;
 }
+/* 「적응」(김두현 「구C사 일등대리」, 사용자 지침 2027-01-01) — 공격을 마칠 때마다 지금 방어력의 adapt.def 배만큼 체력 회복.
+ * 방어력은 시너지 · 기프트 · 교육위원까지 얹힌 값(effStats)입니다. 가득 차 있으면 아무 말도 하지 않습니다 */
+function adaptHeal(who) {
+  const src = isSupport(who) ? supportBy(who) : personaOf(who);
+  const ad = src && src.adapt;
+  if (!ad) return;
+  const before = curHp(who);
+  setHp(who, before + Math.round(effStats(who).def * ad.def));
+  const got = curHp(who) - before;
+  if (got > 0) say(memberName(who) + " — " + got + " 회복 (" + ad.name + ")", "good");
+}
 /* 공격을 마친 자리에서 부릅니다(swing · 연계 추가타) */
 function stackAfterHit(who) {
   if (!S.battle || !alive(who)) return;
   sackSteal(who);                // 「선물 자루」 — 칠 때마다 적 방어를 빼앗음
+  adaptHeal(who);                // 「적응」 — 칠 때마다 방어력의 절반만큼 회복
   stackRulesFor(who).forEach(r => {
     const s = r.stack;
     const add = Math.floor((s.atk || 0) * r.scale * stackMultFor(s.key));
@@ -5254,6 +5266,9 @@ function abilityLinesOf(src) {
              "\n그대로 따르면 그 공격 · 방어만 ×1.5." +
              (c1 && c1.claw1Bonus ? "\n시너지 「" + c1.name + "」" + josa(c1.name, "이") + " 켜지면 ×" + (1.5 + c1.claw1Bonus).toFixed(2).replace(/0$/, "") + "." : ""));
   }
+  if (src.adapt)
+    out.push("고유 효과 <b>「" + src.adapt.name + "」</b> — 공격을 마칠 때마다(연계 추가타 포함) " +
+             (src.adapt.def === 0.5 ? "방어력의 절반" : "방어력의 " + Math.round(src.adapt.def * 100) + "%") + "만큼 체력을 되찾습니다.");
   if (src.crush)
     out.push("고유 효과 <b>「" + src.crush.name + "」</b> — " +
              (src.crush.on === "hit" ? "공격이 맞을 때마다" : "고유 능력으로 친 공격이 맞으면") + " 적에게 «" + CRUSH_RULE.name + "» 를 겁니다." +
@@ -7036,6 +7051,7 @@ function preloadBattleFx(b) {
     if (im.decode) im.decode().catch(() => {});   // 펼쳐 두기까지 — 첫 장에서 멈칫하지 않게
   };
   battleFxSheets(b).forEach(k => take(PX_SHEETS[k].src));
+  S.party.forEach(w => take(battlePortraitOf(w)));   // 전투 대사에 서는 인격 초상
   BATTLE_FX_KEEP = keep;
 }
 
@@ -7647,9 +7663,13 @@ function idFigHTML(src, cut) {
   /* 투명 여백을 뺀 «보이는 몸» 만 — data/figfit.js 의 테두리. 옆으로 넓은 그림은 인격의 portraitBox 로 더 좁게 자릅니다 */
   const f = typeof FIG_FIT !== "undefined" && FIG_FIT[src.replace(/^assets\//, "")];
   const fb = f ? f.box : [0, 0, 1, 1, 0.8], b = cut ? cut.concat(fb[4]) : fb, w = b[2] - b[0], h = b[3] - b[1];
-  return '<div class="fig' + (cut ? ' cut' : '') + '" style="--ar:' + (b[4] * w / h).toFixed(4) + '"><img src="' + assetURL(src) + '" alt="" style="width:' +
+  /* 자른 옆면은 스르르 사라지게 — 칸이 아니라 그림에 걸어야 후광이 네모로 잘리지 않습니다 */
+  const pc = x => (100 * x).toFixed(2) + "%";
+  const mask = !cut ? "" : "linear-gradient(90deg,transparent " + pc(b[0]) + ",#000 " + pc(b[0] + w * .14) +
+    (b[2] < fb[2] - .02 ? ",#000 " + pc(b[2] - w * .1) + ",transparent " + pc(b[2]) : "") + ")";
+  return '<div class="fig" style="--ar:' + (b[4] * w / h).toFixed(4) + '"><img src="' + assetURL(src) + '" alt="" style="width:' +
     (100 / w).toFixed(2) + '%;height:' + (100 / h).toFixed(2) + '%;left:' + (-100 * b[0] / w).toFixed(2) + '%;top:' + (-100 * b[1] / h).toFixed(2) +
-    '%" onerror="this.parentNode.style.display=\'none\'"></div>';
+    '%' + (mask ? ';-webkit-mask-image:' + mask + ';mask-image:' + mask : '') + '" onerror="this.parentNode.style.display=\'none\'"></div>';
 }
 function idFlash(who, id, after, green) {
   if (id.star < 3 || !SINNERS[who]) return starFlash(id.star, id.note || null, after, green);
@@ -10259,6 +10279,12 @@ function beginTurn() {
 function linkSkillList() {
   return (typeof LINK_SKILLS !== "undefined" && LINK_SKILLS) ? LINK_SKILLS : [];
 }
+/* 인격의 초상으로 말하기(사용자 지침 2027-01-01) — 편성에 선 사람이 낀 인격에 portraitTalk 가 켜져 있으면
+ * 전투 중 대사에 그 인격의 portrait 가 섭니다. 이야기 대화는 늘 작성위원의 기본 초상입니다 */
+function battlePortraitOf(who) {
+  const id = S.party && S.party.indexOf(who) >= 0 ? personaOf(who) : null;
+  return (id && id.portraitTalk && id.portrait) || null;
+}
 /* portraitSrc — 이 사람의 평소 초상 대신 쓸 그림. 안 주면 portraitOf(who).
  * 「연계 효과」처럼 같은 사람이 «다른 얼굴로» 말하는 자리에 씁니다
  * (data/skills.js 의 whoPortrait 참고). */
@@ -10280,7 +10306,7 @@ function battleSay(who, text, portraitSrc) {
    * 그래서 셋을 다 봅니다 — 열쇠 · 화면에 뜬 이름 · 그리고 찾아낸 초상이
    * 지금 그 적으로 걸려 있는 그림과 같은지. 마지막 것이 있어서 이름을
    * 또 다르게 적더라도(별칭·강타 그림 중이더라도) 겹쳐 그리지 않습니다. */
-  const pt = portraitSrc || portraitOf(who);
+  const pt = portraitSrc || battlePortraitOf(who) || portraitOf(who);
   const f  = foeDef(S.battle);
   const 적본인 = who === S.battle.id ||
                  who === S.battle.name ||

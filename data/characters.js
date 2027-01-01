@@ -57,6 +57,10 @@ const STAR_BASE = {
  *      crush: { name, on, turns, line }     적에게 «파쇄»(다음 차례부터 turns 차례 방어 0 · 모든 공격이 약점)를 거는 고유 효과.
  *                                           name 은 그 인격의 효과 이름(차민준 「흑수 권」 — 「돌격」). on: "skill" 고유 능력으로 친 공격 ·
  *                                           "hit" 맞힐 때마다. 지원 작성위원 줄에도 적을 수 있습니다(engine.js CRUSH_RULE)
+ *      portrait · portraitBox · portraitTalk  획득 연출에 서는 이 인격의 초상 · 거기서 보일 자리 ·
+ *                                           true 면 전투 중 대사에도 그 초상으로 섬(engine.js battlePortraitOf)
+ *      adapt: { name, def }                 고유 효과 — 공격을 마칠 때마다(연계 추가타 포함) 지금 방어력 × def 만큼 체력 회복.
+ *                                           지원 작성위원 줄에도 적을 수 있습니다(engine.js adaptHeal)
  *      avenge: { synergy, mult, label, line }  그 시너지가 켜진 동안, «다른 아군 가운데 흐트러졌거나
  *                                           쓰러진 사람» 이 있으면 그 차례의 공격이 mult 배
  *                                           (흑수 추 필두 — engine.js avengeFor). line 이 배열이면
@@ -781,7 +785,10 @@ const SINNERS = {
       { star: 3, tier: 3.2, title: "개화 E.G.O :: 울티마",  atk: 31, def: 15, hp: 120, note: "울티마 그 자체가 됨",
         hitFx: "maul",   // 타격 연출 — 괴수 할퀴기(사용자 지침 2026-12-19)
         was: "개화 E.G.O :: 궁극의 도마뱀" },   /* v2.29.6 에서 제목이 바뀜(사용자 지침 2026-11-14) — 옛 보관함이 잃지 않도록 */
-      { star: 3, tier: 3.0, title: "구C사 일등대리", atkType: "pierce",               atk: 25, def: 14, hp: 100, note: "보고드립니다!" },
+      /* 3.1성급(사용자 지침 2027-01-01, 예전 3.0 — 25/14/100) — 세 수치를 그대로 1.1배. 27 + 0.48×16 + 0.26×110 = 63.3.
+       * adapt — 고유 효과 「적응」: 공격을 마칠 때마다 지금 방어력의 절반만큼 체력 회복(engine.js adaptHeal) */
+      { star: 3, tier: 3.1, title: "구C사 일등대리", atkType: "pierce", atk: 27, def: 16, hp: 110, note: "보고드립니다!",
+        portrait: "assets/portrait/구C사 일등대리 김두현.png", portraitBox: [0.3,0.09,0.86,0.915], portraitTalk: true, adapt: { name: "적응", def: 0.5 } },
       /* 3.1성급 — 실효 예산 63.5 (머리말 「잣대」 참고). 표준형 29/13/109 */
       { star: 3, tier: 3.1, title: "G사 4등급 가면라이더", atkType: "blunt", atk: 29, def: 13, hp: 109, note: "이번 생은 조연도 나쁘지 않다." },
       /* 3.0성급 — 성급 평균 그대로 26/12/100 */

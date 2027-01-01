@@ -134,10 +134,11 @@ const FIG_FIT = {
   "portrait/chu_minsu.png": { box: [0.036,0.044,0.928,1,0.503] },
   "portrait/yu_ain.png": { box: [0,0.007,1,1,0.883] },
   "portrait/lee_gyeongwon.png": { box: [0.009,0.007,0.991,1,1.043] },
+  "enemy/마왕 이경원.png": { box: [0,0.006,1,1,1.492] },
   "portrait/seong_siyun.png": { box: [0,0,0.998,1,0.81] },
   "portrait/song_hamin.png": { box: [0.009,0.007,1,1,0.825] },
   "portrait/kim_taeseong.png": { box: [0,0.008,1,1,0.823] },
   "portrait/kim_haju.png": { box: [0.015,0.007,0.982,1,0.488] },
   "portrait/kim_duhyeon.png": { box: [0.011,0.007,0.992,1,0.919] },
-  "enemy/마왕 이경원.png": { box: [0,0.006,1,1,1.492] }
+  "portrait/구C사 일등대리 김두현.png": { box: [0.045,0.1,0.975,0.91,1.413] }
 };
