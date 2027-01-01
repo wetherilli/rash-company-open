@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.10.6";
+const VERSION = "3.10.7";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -7194,6 +7194,18 @@ function showCard(src, tag, placeName, placeDesc) {
   setBackdrop(src, placeName || null);
 }
 
+/* ── 새로고침 단추 (사용자 지침 2027-01-01) ──
+ *  휴대전화 「가로 화면」에서만 [설정] 왼쪽에 섭니다 — 눕혀 그린 화면에서는 당겨서 새로고침이 안 되고 주소줄도 숨습니다.
+ *  껍데기 안에서는 안쪽 문서만 다시 열리므로 전체 화면이 풀리지 않습니다.
+ *  유리창 밖에서는 기록하지 않은 진행을 잃으므로 먼저 묻습니다. */
+function reloadBtnHTML() {
+  return landOn() && touchDevice() ? '<button class="hdrbtn" data-hdr="reload" title="새로고침" aria-label="새로고침">' + iconMini("새로고침") + '</button>' : '';
+}
+async function reloadGame() {
+  if ((!AT_GLASS || S.battle) && !await sysAsk("새로고침하시겠습니까?\n마지막으로 기록한 자리 뒤로 진행한 것은 남지 않습니다.", "새로고침")) return;
+  location.reload();
+}
+
 function renderHeader() {
   const c = curChapter();
   /* 이야기를 타고 있지 않을 때(유리창 — SCENES 가 비어 있습니다)는 장 이름을 걸지 않고
@@ -7222,11 +7234,11 @@ function renderHeader() {
     /* [설정] 도 톱니바퀴 아이콘으로 맨 끝에 (사용자 지침 2026-10-17) */
     right += '<span class="hdrbtns">' + hb("mail", MAIL_RULE.name, mailWaiting()) +
              (rewardOn() ? hb("reward", REWARD_RULE.name, rewardWaiting()) : "") +
-             hb("settings", "설정", 0) + '</span>';
+             reloadBtnHTML() + hb("settings", "설정", 0) + '</span>';
   } else {
     /* 전투 · 이야기 · 거울 갈래 — [설정] 하나만. 소리 조절과 «저장하지 않고 유리창으로» 만 하는 작은 창(openPlaySettings,
      * 사용자 지침 2026-11-20). 유리창의 설정 화면과는 다른 창입니다. */
-    right += '<span class="hdrbtns"><button class="hdrbtn" data-hdr="playset" title="설정">' + iconMini("설정") + '</button></span>';
+    right += '<span class="hdrbtns">' + reloadBtnHTML() + '<button class="hdrbtn" data-hdr="playset" title="설정">' + iconMini("설정") + '</button></span>';
   }
   /* 이벤트 재화는 여기 적지 않습니다 — 상점과 이벤트 교환소 안에서만 보입니다 */
   /* 관리력은 머리에 숫자로 적지 않고, 아래쪽 눈금으로 보여 줍니다 (renderManage) */
@@ -7236,6 +7248,7 @@ function renderHeader() {
     el.onclick = () => k === "mail" ? openMail(() => glass())
                      : k === "reward" ? openReward(() => glass())
                      : k === "playset" ? openPlaySettings()
+                     : k === "reload" ? reloadGame()
                      : openSettings(() => glass());
   });
 }
@@ -22064,7 +22077,7 @@ function landSettingHTML() {
 }
 function landSettingBind(draw) {
   const b = document.getElementById("landbtn");
-  if (b) b.onclick = () => { landOn(!landOn()); if (AT_GLASS && landReload()) return; landApply(); fullApply(); draw(); };
+  if (b) b.onclick = () => { landOn(!landOn()); if (AT_GLASS && landReload()) return; landApply(); fullApply(); renderHeader(); draw(); };
   fullSettingBind(draw);
 }
 
@@ -22179,7 +22192,7 @@ function openSettings(back) {
     /* 색 테마는 기본으로 접어 둡니다 — 열 가지가 넘어 펴 두면 «다른 설정» 이 한참 아래로 밀립니다
      * (사용자 지침 2026-10-17). 고르면 다시 그리므로 펼친 것은 SET_PAL_OPEN 에 들고, [닫기] 로 나가면 다시 접힙니다. */
     const cur = paletteBy(paletteNow()) || PALETTES[0];
-    let h = '<h2>설 정</h2>' + aboutHTML() +
+    let h = '<h2>설 정</h2>' + aboutHTML() + kzInviteHTML() +
             '<details class="vfold setpal" id="setpal"' + (SET_PAL_OPEN ? ' open' : '') + '>' +
               '<summary><b>색 테마</b>　지금 「' + cur.name + '」</summary>' +
               '<div class="hint">' + PALETTE_NOTE + '</div>' + paletteGridHTML() +
@@ -22208,6 +22221,8 @@ function openSettings(back) {
     landSettingBind(draw);
     const here = () => openSettings(back);
     const go = k => $sheet.querySelector('[data-go="' + k + '"]');
+    const kz = document.getElementById("setkz");
+    if (kz) kz.onclick = () => openCloudConnect(here);
     go("bg").onclick    = () => openGlassBgPick(here);
     go("font").onclick  = () => openFontPick(here);
     go("rec").onclick   = () => openRecord(here);
@@ -22221,6 +22236,15 @@ function openSettings(back) {
   draw();
   liftSheetFoot();    // 짚을 머리줄(.sheettop)을 먼저 세웁니다 — 평소엔 MutationObserver 가 한 박자 늦게 세움
   tutorOnce("settings");    /* 설정에 처음 들어왔을 때 한 번 (UI-09) */
+}
+
+/* 콘첸트라트에 이어지지 않은 사람에게만 — 게임 소개와 색 테마 사이의 안내(사용자 지침 2027-01-01).
+ * 임시 연동 중인 사람도 이어진 것이라 나오지 않습니다. */
+function kzInviteHTML() {
+  if (Cloud.on()) return "";
+  return '<div class="setkz"><div><b>콘첸트라트 연동이 되어 있지 않습니다</b>' +
+           '<div class="hint">연동하면 보관함이 서버에도 남아, 기기를 바꾸거나 기록이 지워져도 이어서 할 수 있습니다.<br>목록에 이름이 없어도 신청할 수 있습니다.</div></div>' +
+           '<button id="setkz" class="primary">연동하기</button></div>';
 }
 
 /* 설정 맨 위 — 게임 소개와 만든 사람들 (사용자 지침 2026-11-09).

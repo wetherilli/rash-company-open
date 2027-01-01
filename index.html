@@ -401,6 +401,13 @@
   .setland b{white-space:nowrap;}
   .setland .hint{flex:1;margin:0;}
   .setland button{flex:none;white-space:nowrap;}
+  /* 콘첸트라트 연동 안내 — 이어지지 않은 사람에게만(engine.js kzInviteHTML) */
+  .setkz{display:flex;align-items:center;gap:14px;margin:12px 0;padding:12px 14px;border:1px solid var(--gold-line-2);border-radius:8px;background:var(--gold-bg);color:var(--text);}
+  .setkz > div{flex:1;min-width:0;}
+  .setkz b{color:var(--gold-hi);}
+  .setkz .hint{margin:4px 0 0;line-height:1.6;word-break:keep-all;}
+  .setkz button{flex:none;white-space:nowrap;}
+  @media (max-width:480px){ .setkz{flex-direction:column;align-items:stretch;gap:10px;} }
   .setsfxrow{display:contents;color:var(--text);}
   .setsfxrow b{white-space:nowrap;color:var(--text);}
   .setsfxrow input[type=range]{width:100%;min-width:0;margin:0;accent-color:var(--gold);}
@@ -2902,6 +2909,15 @@
     .landui #wallet .cur .icmini{width:14px;height:14px;}
     .landui #wallet .hdrbtns{margin-left:6px;gap:3px;}
     .landui #wallet .hdrbtn{width:28px;height:26px;padding:0;min-width:0;}
+    /* [새로고침] 까지 넷이 서는 휴대전화 — 좁은 폭에서 [설정] 이 밀려나지 않게 조입니다 */
+    @media (max-width:760px){
+      .landui #app > header{gap:4px;padding:0 5px;}
+      .landui header .brand{letter-spacing:0;font-size:12.5px;}
+      .landui header .brand .icmini{width:20px;height:20px;vertical-align:-5px;margin-right:3px;}
+      .landui #wallet .cur{margin-left:4px;}
+      .landui #wallet .hdrbtns{margin-left:4px;gap:2px;}
+      .landui #wallet .hdrbtn{width:25px;}
+    }
     /* 편성 카드 — 세로 화면(위 640px 규칙)과 같은 간추린 꼴. 넷이 서도 두 줄 단추 높이를 넘지 않게 */
     .landui .pcard{padding:8px 8px 4px;font-size:12px;}
     .landui .pcard .nm{font-size:12.5px;white-space:nowrap;overflow:hidden;}
@@ -3280,29 +3296,29 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.10.6"></script>
-<script src="data/vault.js?v=3.10.6"></script>
-<script src="data/characters.js?v=3.10.6"></script>
-<script src="data/skills.js?v=3.10.6"></script>
-<script src="data/allies.js?v=3.10.6"></script>
-<script src="data/gifts.js?v=3.10.6"></script>
-<script src="data/pickup.js?v=3.10.6"></script>
-  <script src="data/hard.js?v=3.10.6"></script>
-<script src="data/achievements.js?v=3.10.6"></script>
-<script src="data/mail.js?v=3.10.6"></script>
-<script src="data/notice.js?v=3.10.6"></script>
-<script src="data/patch.js?v=3.10.6"></script>
-<script src="data/event.js?v=3.10.6"></script>
-<script src="data/reward.js?v=3.10.6"></script>
-<script src="data/tutorial.js?v=3.10.6"></script>
-<script src="data/foes.js?v=3.10.6"></script>
-<script src="data/figfit.js?v=3.10.6"></script>
-<script src="data/story.js?v=3.10.6"></script>
-<script src="data/mirrorpacks.js?v=3.10.6"></script>
-<script src="data/outline.js?v=3.10.6"></script>
-<script src="data/guides.js?v=3.10.6"></script>
-<script src="data/bgm.js?v=3.10.6"></script>
-<script src="engine.js?v=3.10.6"></script>
+<script src="data/access.js?v=3.10.7"></script>
+<script src="data/vault.js?v=3.10.7"></script>
+<script src="data/characters.js?v=3.10.7"></script>
+<script src="data/skills.js?v=3.10.7"></script>
+<script src="data/allies.js?v=3.10.7"></script>
+<script src="data/gifts.js?v=3.10.7"></script>
+<script src="data/pickup.js?v=3.10.7"></script>
+  <script src="data/hard.js?v=3.10.7"></script>
+<script src="data/achievements.js?v=3.10.7"></script>
+<script src="data/mail.js?v=3.10.7"></script>
+<script src="data/notice.js?v=3.10.7"></script>
+<script src="data/patch.js?v=3.10.7"></script>
+<script src="data/event.js?v=3.10.7"></script>
+<script src="data/reward.js?v=3.10.7"></script>
+<script src="data/tutorial.js?v=3.10.7"></script>
+<script src="data/foes.js?v=3.10.7"></script>
+<script src="data/figfit.js?v=3.10.7"></script>
+<script src="data/story.js?v=3.10.7"></script>
+<script src="data/mirrorpacks.js?v=3.10.7"></script>
+<script src="data/outline.js?v=3.10.7"></script>
+<script src="data/guides.js?v=3.10.7"></script>
+<script src="data/bgm.js?v=3.10.7"></script>
+<script src="engine.js?v=3.10.7"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {
