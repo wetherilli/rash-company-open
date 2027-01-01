@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.10.5";
+const VERSION = "3.10.6";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -3994,7 +3994,7 @@ function eventGiveApply(g) {
     if (ad) {
       if (!S.advisorsOwned) S.advisorsOwned = {};
       if (S.advisorsOwned[g.advisor]) { S.codex += dupRefund(ad.star); got.push("이미 함께하는 교육위원이라 황금교본 " + dupRefund(ad.star) + "권"); }
-      else { S.advisorsOwned[g.advisor] = true; got.push("보조 교육위원 " + stars(ad.star) + " " + titleName(ad)); }
+      else { S.advisorsOwned[g.advisor] = true; got.push("보조 교육위원 " + stars(ad.star) + " " + titleName(ad)); advQueue(ad); }
     }
   }
   if (g.enk) {
@@ -6576,6 +6576,7 @@ function foeHit(delay, dmg, crit, type, who, boost) {   // boost — 연계 효�
 const PX_SHEETS = {
   starGold:  { src: "assets/fx/픽셀-별빛-금.png",   n: 40, w: 128, h: 128, cols: 7, fps: 10, ax: 64,  ay: 64,  loop: true },
   starGreen: { src: "assets/fx/픽셀-별빛-초록.png", n: 40, w: 128, h: 128, cols: 7, fps: 10, ax: 64,  ay: 64,  loop: true },
+  starSky:   { src: "assets/fx/픽셀-별빛-초록.png", n: 40, w: 128, h: 128, cols: 7, fps: 10, ax: 64,  ay: 64,  loop: true, hue: 60 },   // 교육위원 — 초록 시트의 색만 하늘로 돌림
   sync:      { src: "assets/fx/픽셀-동기화.png",    n: 37, w: 208, h: 150, cols: 6, fps: 20, ax: 104, ay: 96  },
   unlock:    { src: "assets/fx/픽셀-해금.png",      n: 60, w: 200, h: 220, cols: 9, fps: 15, ax: 100, ay: 204 },
   gain:      { src: "assets/fx/픽셀-획득.png",      n: 42, w: 112, h: 108, cols: 7, fps: 30, ax: 56,  ay: 62  },
@@ -6659,7 +6660,7 @@ function pxFx(host, key, opt) {
     "image-rendering:crisp-edges;image-rendering:pixelated;z-index:" + (opt.z != null ? opt.z : opt.front ? 6 : 0) + ";" +
     "width:" + m.w * k + "px;height:" + m.h * k + "px;" +
     "margin-left:" + ((opt.dx || 0) - (opt.flip ? m.w - m.ax : m.ax) * k) + "px;margin-top:" + ((opt.dy || 0) - m.ay * k) + "px;" +
-    (opt.flip ? "transform:scaleX(-1);" : "") +
+    (opt.flip ? "transform:scaleX(-1);" : "") + (m.hue ? "filter:hue-rotate(" + m.hue + "deg);" : "") +
     "background-size:" + m.cols * m.w * k + "px auto;";
   const url = assetURL(m.src);
   let f = 0;
@@ -7600,9 +7601,17 @@ function flashFx(headlineHTML, line, after, cls, px, fig) {
   }, RULE.gachaFxMs);
 }
 
-/* 배정에서 ★★★ 이 나왔을 때. green 을 켜면 금빛 대신 초록빛 — 특정 배정의 대상이 나왔을 때 */
-function starFlash(star, line, after, green) {
-  flashFx(stars(star), line, after, green ? "green" : null, green ? "starGreen" : "starGold");
+/* 획득 연출의 색 — 비우면 금빛, true 나 "green" 은 초록빛(특정 배정의 대상), "sky" 는 하늘빛(교육위원) */
+const FLASH_TONE = {
+  gold:  { cls: null,    px: "starGold",  rgb: "255,214,130" },
+  green: { cls: "green", px: "starGreen", rgb: "120,240,160" },
+  sky:   { cls: "sky",   px: "starSky",   rgb: "120,205,255" }
+};
+function flashTone(t) { return FLASH_TONE[t === true ? "green" : t || "gold"] || FLASH_TONE.gold; }
+/* 배정에서 ★★★ 이 나왔을 때 */
+function starFlash(star, line, after, tone) {
+  const t = flashTone(tone);
+  flashFx(stars(star), line, after, t.cls, t.px);
 }
 
 /* ── ★★★ 인격 획득 (사용자 지침 2026-12-30) ──
@@ -7612,6 +7621,9 @@ function starFlash(star, line, after, green) {
  *  누르면 다음 토막으로 건너뜁니다. 초상은 인격의 portrait, 없으면 그 작성위원의 기본 초상(지원 작성위원은 없으면 이름만).
  *    idFlash       인격 — 배정 · 선택 획득 · 교환소 · 인격 교환 · 선택권 · 이벤트 미션
  *    supportQueue  지원 작성위원 — 업적 · 우편, 업적으로 받은 ★★★ 인격({ idOf, id }). 한꺼번에 여럿이면 차례로
+ *    advFlash      교육위원 — 배정 · 파견 요청 · 선택 획득 · 선택권. 늘 하늘빛(사용자 지침 2027-01-01)
+ *    advQueue      교육위원 — 이야기 · 업적 · 우편 · 이벤트에서 얻은 ★★★. supportQueue 의 줄에 함께 섭니다
+ *                  초상은 data/characters.js ADVISORS 의 그 카드 portrait(옆으로 넓으면 portraitBox). null 이면 이름만 섭니다
  *  ★★★ 아래는 예전 연출 그대로.
  *  마감전야도 예전 연출(starFlash) — 보관함이 아니라 그 판에서만 얻는 것이라(사용자 지침 2026-12-30). */
 const ID_FLASH = { fade: 300, hit: 230, split: 640, icon: 1500, out: 260, noteMin: 1700, notePer: 85, burstAt: 20 };
@@ -7631,6 +7643,11 @@ function idFlash(who, id, after, green) {
   idReveal({ star: id.star, note: id.note, name: titleName({ title: id.title, name: SINNERS[who].name }), icon: memberIconName(who),
              portrait: id.portrait || SINNERS[who].portrait, cut: id.portrait && id.portraitBox }, after, green);
 }
+function advFlash(a, after) {
+  if (a.star < 3) return starFlash(a.star, flavorLine(a), after, "sky");
+  idReveal({ star: a.star, note: flavorLine(a), name: titleName(a), icon: advisorIconName(a), portrait: a.portrait, cut: a.portrait && a.portraitBox }, after, "sky");
+}
+function advQueue(a) { if (a && a.star >= 3) supportQueue({ advOf: a }); }
 /* 업적은 전투가 끝나는 줄글 사이에서 주어지므로, 다른 빛(장 종료 …)이 떠 있으면 걷힐 때까지 기다렸다 뜹니다 */
 const SUP_QUEUE = [];
 let SUP_QUEUE_ON = false;
@@ -7643,6 +7660,7 @@ function supportQueue(sp) {
     if (document.querySelector(".flashfx,.idveil")) { setTimeout(next, 200); return; }
     const x = SUP_QUEUE.shift(), then = () => setTimeout(next, 0);
     if (x.idOf) return idFlash(x.idOf, x.id, then);          // 업적으로 받은 ★★★ 인격
+    if (x.advOf) return advFlash(x.advOf, then);
     if (x.star < 3) return starFlash(x.star, x.note || null, then);
     idReveal({ star: x.star, note: x.note, name: titleName(x), icon: supportIconName(x), portrait: x.portrait }, then);
   };
@@ -7651,7 +7669,7 @@ function supportQueue(sp) {
 
 /* 암전 바닥의 균열 — 가운데에서 뻗는 금과 그 사이를 잇는 금으로 바닥을 조각내고, 조각을 바깥으로 밀어 틈을 냅니다.
  * 도트 결에 맞춰 화면의 1/3 크기로 그려 늘립니다. 돌려주는 것은 { hit, split, dim, stop } */
-function idCracks(cv, green) {
+function idCracks(cv, tone) {
   const PX = 3, W = Math.ceil(cv.clientWidth / PX), H = Math.ceil(cv.clientHeight / PX), g = cv.getContext("2d");
   const none = () => {};
   if (!W || !H || !g) return { hit: none, split: none, dim: none, stop: none };
@@ -7682,7 +7700,7 @@ function idCracks(cv, green) {
     cells.push({ pts, mx, my, ux: (mx - cx) / d, uy: (my - cy) / d, r: rings[k], w: R(0.55, 1.25),
                  size: Math.max.apply(null, pts.map(q => Math.hypot(q[0] - mx, q[1] - my))), c: Math.floor(R(8, 17)) });
   }
-  const rgb = green ? "120,240,160" : "255,214,130";
+  const rgb = flashTone(tone).rgb;
   let tHit = 0, tSplit = 0, tDim = 0, raf = 0;
   const out = x => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
   const draw = () => {
@@ -7722,7 +7740,8 @@ function idCracks(cv, green) {
 }
 
 /* o — { star, note, name, icon(아이콘 이름), portrait, cut(자를 테두리) } */
-function idReveal(o, after, green) {
+function idReveal(o, after, tone) {
+  const tn = flashTone(tone);
   const note = o.note && o.note !== "TODO" ? o.note : "";
   if (!RULE.gachaFxMs) { if (after) after(); return; }
   const calm = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion:reduce)").matches);
@@ -7732,14 +7751,14 @@ function idReveal(o, after, green) {
   Object.values(ID_SFX).forEach(sfxLoad);
 
   const el = document.createElement("div");
-  el.className = "idveil" + (green ? " green" : "");
+  el.className = "idveil" + (tn.cls ? " " + tn.cls : "");
   el.innerHTML = '<div class="black"></div><canvas class="crack"></canvas>' +
     '<div class="mark"><img src="' + iconSrc(o.icon) + '" alt=""></div>' +
     '<div class="note">' + (note ? '“' + note + '”' : '') + '</div>';
   ($modal.classList.contains("on") ? $modal : document.body).appendChild(el);
   void el.offsetWidth;
   el.classList.add("on");
-  const crack = idCracks(el.querySelector(".crack"), green);
+  const crack = idCracks(el.querySelector(".crack"), tone);
 
   let step = 0, timers = [];
   const born = Date.now();
@@ -7765,7 +7784,7 @@ function idReveal(o, after, green) {
   };
   let burst = () => {
     burst = () => {};
-    flashFx(stars(o.star), o.name, after, green ? "green" : null, green ? "starGreen" : "starGold", idFigHTML(o.portrait, o.cut));
+    flashFx(stars(o.star), o.name, after, tn.cls, tn.px, idFigHTML(o.portrait, o.cut));
   };
   const end = () => { document.removeEventListener("keydown", onKey, true); burst(); el.remove(); };
   const wipe = () => {
@@ -7851,6 +7870,7 @@ function starFlashAll(wins, lineOf, green, done) {
     const w = wins[i++];
     const st = (w && (w.star || (w.id && w.id.star) || (w.adv && w.adv.star))) || 3;
     if (w && w.kind === "id") return idFlash(w.who, w.id, next, !!(green && green(w)));
+    if (w && w.adv) return advFlash(w.adv, next);          // 교육위원은 특정 배정의 대상이어도 하늘빛
     starFlash(st, lineOf(w), next, !!(green && green(w)));
   };
   next();
@@ -11010,6 +11030,7 @@ function checkAchievements(foeName, cleared, only) {
         } else {
           S.advisorsOwned[g.advisor] = true;
           cards.push(advisorCard(ad));
+          advQueue(ad);
           if (ad.desc) notes.push("(" + ad.desc + ")");
         }
       } else say("(보상 교육위원을 찾지 못했습니다: " + g.advisor + ")", "todo");
@@ -15232,7 +15253,7 @@ function openPickupSpark(p, back) {
       say("선택 획득 — " + line, "gain");
       /* 새로 얻었으면 특정 배정과 같은 초록빛 (교환소와 같은 결 — 성급을 가리지 않습니다) */
       if (isNew && t.kind === "id") idFlash(t.who, t.id, back, true);
-      else if (isNew) starFlash(t.star, flavorLine(t.adv), back, true);
+      else if (isNew) advFlash(t.adv, back);
       else back();
     };
   };
@@ -15288,7 +15309,7 @@ function pullAdvisorOnce() {
     if (!advisorOnList().length) { S.advisorOn = [key]; S.advisor = key; }
   } else S.money += dupRefund(pick.star);
   return { star: pick.star, name: titleName(pick), desc: pick.note || pick.desc, flavor: flavorLine(pick), isNew,
-           ic: advisorIconName(pick) };
+           ic: advisorIconName(pick), adv: pick };
 }
 
 function openStockGacha(kind, done) {
@@ -19940,7 +19961,7 @@ function giveApply(g) {
     if (ad) {
       if (!S.advisorsOwned) S.advisorsOwned = {};
       if (S.advisorsOwned[g.advisor]) { S.codex += dupRefund(ad.star); got.push("이미 함께하는 교육위원이라 황금교본 " + dupRefund(ad.star) + "권"); cards.push(codexCard(dupRefund(ad.star), "이미 함께하는 교육위원")); }
-      else { S.advisorsOwned[g.advisor] = true; got.push("보조 교육위원 " + stars(ad.star) + " " + titleName(ad)); cards.push(advisorCard(ad)); }
+      else { S.advisorsOwned[g.advisor] = true; got.push("보조 교육위원 " + stars(ad.star) + " " + titleName(ad)); cards.push(advisorCard(ad)); advQueue(ad); }
     }
   }
   /* E.G.O 기프트 — 이름으로 적습니다. 이미 지녔으면 상점 배정에서 겹쳤을 때와
@@ -21050,6 +21071,7 @@ function grantAdvisor(s) {
   if (a.flavor) say("“" + a.flavor + "”", "d");
   say(a.desc, "sys");
   saveVault(); render();
+  advQueue(a);
 }
 
 /* ── 동기화 화면 ─────────────────────────────────────────────
@@ -22794,6 +22816,7 @@ function openPickTicketUse(kind, back) {
         }
         saveVault(); render();
         if (kind === "id") idFlash(x.who, x.id, () => openVault(back), true);
+        else if (kind === "advisor") advFlash(x, () => openVault(back));
         else openVault(back);
       };
     });
