@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.10.9";
+const VERSION = "3.10.10";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -6609,6 +6609,18 @@ const PX_SHEETS = {
   heal:      { src: "assets/fx/픽셀-회복.png",      n: 30, w: 38,  h: 77,  cols: 8, fps: 15, ax: 19,  ay: 77,  card: 1   },   // 전투 퇴고 — 고친 사람 카드
   revive:    { src: "assets/fx/픽셀-부활.png",      n: 46, w: 159, h: 156, cols: 7, fps: 12, ax: 80,  ay: 156, card: 1.6 },   // 전투 첨삭 — 날개가 카드 위로 조금 넘침
   spark:     { src: "assets/fx/픽셀-불똥.png",      n: 16, w: 136, h: 80,  cols: 4, fps: 30, ax: 44,  ay: 64  },   // 화석 탐사 망치질 — 내리친 칸
+  /* 화석 탐사의 손질(v3.10.10) — tools/픽셀연출/dig-*.js. 한 칸 = 24px, 흙빛은 현장의 dust 로 돌립니다(digHitFx) */
+  digBrush:  { src: "assets/fx/픽셀-붓질.png",     n: 13, w: 72,  h: 48, cols: 3, fps: 30, ax: 30, ay: 26 },
+  digChip:   { src: "assets/fx/픽셀-돌조각.png",   n: 18, w: 112, h: 96, cols: 4, fps: 30, ax: 56, ay: 54 },
+  digPuff:   { src: "assets/fx/픽셀-돌먼지.png",   n: 10, w: 112, h: 96, cols: 3, fps: 30, ax: 56, ay: 54 },   // 망치에 함께 들춰진 둘레 칸
+  digProbe:  { src: "assets/fx/픽셀-탐침물결.png", n: 13, w: 80,  h: 80, cols: 4, fps: 30, ax: 40, ay: 40 },   // 둘레 3×3 까지 퍼지는 물결
+  digGlint:  { src: "assets/fx/픽셀-화석반짝.png", n: 16, w: 56,  h: 56, cols: 4, fps: 30, ax: 28,  ay: 28 },   // 화석이 처음 드러난 칸
+  digShine:  { src: "assets/fx/픽셀-화석빛.png",   n: 19, w: 44,  h: 64, cols: 6, fps: 30, ax: 22,  ay: 44 },   // 다 캐낸 화석 — 칸마다 차례로
+  digCrack:  { src: "assets/fx/픽셀-화석금.png",   n: 19, w: 88,  h: 88, cols: 5, fps: 30, ax: 44,  ay: 44 },   // 깨진 칸
+  digLand:   { src: "assets/fx/픽셀-슬랩착지.png", n: 19, w: 248, h: 56, cols: 3, fps: 30, ax: 124, ay: 36 },   // 판이 놓일 때 — 아래 변의 가운데
+  /* 캐낸 표본의 성급 빛 — ★★★ 은 starGold, 아래 둘은 「획득」 시트를 구릿빛 · 은빛으로 돌려 한 번만 */
+  digStar1:  { src: "assets/fx/픽셀-획득.png",     n: 42, w: 112, h: 108, cols: 7, fps: 30, ax: 56, ay: 62, maxk: 2, filter: "sepia(1) saturate(6) hue-rotate(-24deg) brightness(.8)" },
+  digStar2:  { src: "assets/fx/픽셀-획득.png",     n: 42, w: 112, h: 108, cols: 7, fps: 30, ax: 56, ay: 62, maxk: 3, filter: "grayscale(1) brightness(1.25)" },
   guard:     { src: "assets/fx/픽셀-교정.png",      n: 36, w: 66,  h: 68,  cols: 7, fps: 15, ax: 33,  ay: 66,  card: 1, op: 0.45 },   // 전투 교정 — 카드를 덮되 비치게
   push:      { src: "assets/fx/픽셀-독촉.png",      n: 18, w: 52,  h: 57,  cols: 5, fps: 15, ax: 26,  ay: 55,  card: 1, rep: 2 },     // 전투 독촉 — 씩씩대는 김
   clear:     { src: "assets/fx/픽셀-장종료.png",    n: 49, w: 176, h: 138, cols: 7, fps: 15, ax: 88,  ay: 114, maxk: 3, fit: 1 },   // 장을 처음 마칠 때 — 금빛 기둥이 솟고 반짝임(v2.28.14)
@@ -6677,7 +6689,7 @@ function pxFx(host, key, opt) {
     "image-rendering:crisp-edges;image-rendering:pixelated;z-index:" + (opt.z != null ? opt.z : opt.front ? 6 : 0) + ";" +
     "width:" + m.w * k + "px;height:" + m.h * k + "px;" +
     "margin-left:" + ((opt.dx || 0) - (opt.flip ? m.w - m.ax : m.ax) * k) + "px;margin-top:" + ((opt.dy || 0) - m.ay * k) + "px;" +
-    (opt.flip ? "transform:scaleX(-1);" : "") + (m.hue ? "filter:hue-rotate(" + m.hue + "deg);" : "") +
+    (opt.flip ? "transform:scaleX(-1);" : "") + (m.hue ? "filter:hue-rotate(" + m.hue + "deg);" : m.filter ? "filter:" + m.filter + ";" : "") +
     "background-size:" + m.cols * m.w * k + "px auto;";
   const url = assetURL(m.src);
   let f = 0;
@@ -6794,16 +6806,23 @@ function pxAt(key, rect, opt) {
     (m.op ? "opacity:" + m.op + ";" : "") +
     "image-rendering:crisp-edges;image-rendering:pixelated;" +
     "left:" + left + "px;top:" + top + "px;width:" + W + "px;height:" + H + "px;" +
+    (opt.filter ? "filter:" + opt.filter + ";" : "") +
+    /* opt.clip — 이 네모(화면 기준) 밖으로 나간 그림은 자릅니다 */
+    (opt.clip ? "clip-path:inset(" + [opt.clip.top - top, left + W - opt.clip.right, top + H - opt.clip.bottom, opt.clip.left - left]
+      .map(v => Math.max(0, v) + "px").join(" ") + ");" : "") +
     "background-size:" + m.cols * W + "px " + Math.ceil(m.n / m.cols) * H + "px;";
   let f = 0;
   const show = () => { el.style.backgroundPosition = "-" + (f % m.cols) * W + "px -" + Math.floor(f / m.cols) * H + "px"; };
   const url = assetURL(m.src), img = new Image();
   img.onload = () => {
     el.style.backgroundImage = 'url("' + url + '")';
-    show(); document.body.appendChild(el);
-    const total = m.n * (m.rep || 1);
-    let i = 0;
-    const t = setInterval(() => { if (++i >= total) { clearInterval(t); el.remove(); return; } f = i % m.n; show(); }, 1000 / m.fps);
+    const go = () => {
+      show(); document.body.appendChild(el);
+      const total = m.n * (m.rep || 1);
+      let i = 0;
+      const t = setInterval(() => { if (++i >= total) { clearInterval(t); el.remove(); return; } f = i % m.n; show(); }, 1000 / m.fps);
+    };
+    if (opt.delay) setTimeout(go, opt.delay); else go();
   };
   img.src = url;
 }
@@ -23676,7 +23695,7 @@ const DIG_RULE = {
  *        color 는 밝기는 두고 빛깔만, multiply 는 짙게. 칸 안의 글자(탐침 수 · 흔적)는 안 물듭니다. */
 const DIG_SITES = [
   { key: "messel", gift: "다르위니우스", open: "ch4", en: "Messel Pit", at: [49.92, 8.75], name: "메셀 피트", where: "독일 · 에오세 약 4,700만 년 전",
-    soil: { mode: "multiply", tint: "rgba(96,88,84,.45)" },      /* 흑색 — 검은 오일셰일 */
+    soil: { mode: "multiply", tint: "rgba(96,88,84,.45)", dust: "saturate(.3) brightness(.85)" },      /* 흑색 — 검은 오일셰일 */
     /* 무른 오일셰일 — 붓이 두 겹씩 들춥니다. 대신 화석 칸을 꼭 0 으로 내려도 금이 갑니다(B2). */
     trait: { name: "무른 오일셰일", note: "붓이 두 겹씩 들춘다. 대신 망치가 화석을 스치기만 해도 금이 간다.",
              brushDepth: 2, hammerCrackOn0: true },
@@ -23689,7 +23708,7 @@ const DIG_SITES = [
       { name: "메셀 비단벌레", star: 2, note: "4,700만 년이 지나도 금속빛 구조색이 그대로." }
     ] },
   { key: "jehol", gift: "시노사우롭테릭스", open: "ch4", en: "Jehol Biota", at: [41.60, 120.78], name: "열하 생물군", where: "중국 랴오닝 · 백악기 전기 약 1억 2,500만 년 전",
-    soil: { mode: "color",    tint: "rgba(128,126,122,.45)" },   /* 회색 — 화산재 */
+    soil: { mode: "color",    tint: "rgba(128,126,122,.45)", dust: "saturate(.12)" },   /* 회색 — 화산재 */
     /* 화산재 한 겹 — 판 전체가 한 겹씩 얕습니다. 첫 손질이 빠릅니다(B2). */
     trait: { name: "화산재 한 겹", note: "맨 위 한 겹이 재라 얇다. 어디를 파도 한 겹 먼저 들춰져 있다.",
              topThin: true },
@@ -23702,7 +23721,7 @@ const DIG_SITES = [
       { name: "레페노마무스", star: 2, note: "새끼 공룡을 삼킨 채 남은 포유류." }
     ] },
   { key: "solnhofen", gift: "시조새", open: "ch4", en: "Solnhofen", at: [48.90, 11.00], name: "졸른호펜", where: "독일 바이에른 · 쥐라기 후기 약 1억 5,000만 년 전",
-    soil: { mode: "color",    tint: "rgba(220,196,128,.32)" },   /* 옅은 황색 — 크림빛 석회암 석판 */
+    soil: { mode: "color",    tint: "rgba(220,196,128,.32)", dust: "brightness(1.12)" },   /* 옅은 황색 — 크림빛 석회암 석판 */
     /* 석판 — 망치가 십자 대신 가로로 들춥니다. 켜가 결대로 갈라집니다(B2). */
     trait: { name: "석판", note: "켜가 결대로 갈라진다. 망치가 십자가 아니라 가로로 들춘다.",
              hammerRow: true },
@@ -23715,7 +23734,7 @@ const DIG_SITES = [
       { name: "아이게르", star: 1, note: "긴 더듬이의 새우." }
     ] },
   { key: "burgess", gift: "오파비니아", open: "ch5", en: "Burgess Shale", at: [51.43, -116.47], name: "버제스 셰일", where: "캐나다 브리티시컬럼비아 · 캄브리아기 중기 약 5억 800만 년 전",
-    soil: { mode: "color",    tint: "rgba(104,138,88,.32)" },    /* 녹색 — 녹회색 셰일 */
+    soil: { mode: "color",    tint: "rgba(104,138,88,.32)", dust: "hue-rotate(45deg) saturate(.8) brightness(.92)" },    /* 녹색 — 녹회색 셰일 */
     /* 납작하게 눌린 화석 — 망치 둘레 한 겹에도 금이 갑니다(B2). */
     trait: { name: "납작하게 눌린 화석", note: "눌려 얇다. 망치가 둘레를 스치기만 해도 금이 간다.",
              edgeCrack: true },
@@ -23728,7 +23747,7 @@ const DIG_SITES = [
       { name: "위왁시아", star: 1, note: "비늘과 가시로 덮인 연체동물." }
     ] },
   { key: "chengjiang", gift: "하이코우이크티스", open: "ch6", en: "Chengjiang Biota", at: [24.67, 102.98], name: "청장 생물군", where: "중국 윈난 · 캄브리아기 전기 약 5억 1,800만 년 전",
-    soil: { mode: "color",    tint: "rgba(190,104,52,.32)" },    /* 황토빛 붉은색 — 풍화된 노란 셰일, 쇳물이 배어 */
+    soil: { mode: "color",    tint: "rgba(190,104,52,.32)", dust: "hue-rotate(-14deg) saturate(1.9) brightness(.95)" },    /* 황토빛 붉은색 — 풍화된 노란 셰일, 쇳물이 배어 */
     /* 풍화된 노란 셰일 — 판이 얕은 대신 화석이 하나 덜 묻혀 있습니다(B2). */
     trait: { name: "풍화된 노란 셰일", note: "오래 풍화되어 얕다. 대신 남은 것도 그만큼 적다.",
              shallow: true, fossilDelta: -1 },
@@ -23741,7 +23760,7 @@ const DIG_SITES = [
       { name: "베툴리콜라", star: 1, note: "몸이 두 토막인 수수께끼 동물." }
     ] },
   { key: "sirius", gift: "티모레베스티아", open: "ch7", en: "Sirius Passet", at: [82.80, -42.00], name: "시리우스 파셋", where: "그린란드 북부 · 캄브리아기 전기 약 5억 1,800만 년 전",
-    soil: { mode: "color",    tint: "rgba(96,124,160,.42)" },    /* 청회색 — 언 땅 */
+    soil: { mode: "color",    tint: "rgba(96,124,160,.42)", dust: "hue-rotate(172deg) saturate(.9) brightness(1.12)" },    /* 청회색 — 언 땅 */
     /* 언 땅 — 칸마다 첫 손질은 피로가 쌓이지 않습니다. 대신 화석이 하나 더(B2). */
     trait: { name: "언 땅", note: "얼어붙어 손이 많이 간다 — 대신 칸마다 첫 손질은 피로가 쌓이지 않는다. 아무도 건드리지 않아 더 남았다.",
              firstFree: true, fossilDelta: 1 },
@@ -23757,7 +23776,7 @@ const DIG_SITES = [
    * 다른 현장과 달리 «어렵게» 짠 현장입니다 — 슬랩 한 장에 지질망치 둘, 흙이 한 겹 더 깊고,
    * 화석이 서로 맞닿아 묻혀 망치 둘레가 곁의 화석을 치기 쉽습니다. */
   { key: "ukhaa", gift: "키티파티", open: "ch8", cost: 2, en: "Ukhaa Tolgod", at: [43.6, 101.0], name: "우하 톨고드", where: "몽골 고비 · 백악기 후기 약 7,500만 년 전",
-    soil: { mode: "color",    tint: "rgba(236,150,96,.38)" },    /* 살굿빛 — 고비의 붉은 사암 */
+    soil: { mode: "color",    tint: "rgba(236,150,96,.38)", dust: "hue-rotate(-16deg) saturate(1.6) brightness(1.1)" },    /* 살굿빛 — 고비의 붉은 사암 */
     /* 무너진 사구 — 화석 아닌 흙이 한 겹 더 깊고(deep), 화석끼리 맞닿아 묻힙니다(cluster). */
     trait: { name: "무너진 사구", note: "모래 언덕이 한꺼번에 무너져 덮었다. 흙이 한 겹 더 깊고, 화석이 서로 맞닿아 묻혀 망치가 곁의 화석까지 치기 쉽다.",
              deep: true, cluster: true },
@@ -23774,7 +23793,7 @@ const DIG_SITES = [
    * 표본 출처(2026-11-25 조사): Wikipedia 「Emu Bay Shale」 · 「Balcoracania」 · 「Nesonektris」,
    * Paterson 외 2010(Oestokerkus, Acta Palaeontologica Polonica). 「아노말로카리스」 는 버제스 ★2 로 이미 있어 뺐습니다. */
   { key: "emubay", gift: "레들리키아", open: "ch8", cost: 2, en: "Emu Bay Shale", at: [-35.59, 137.48], name: "에뮤 베이 셰일", where: "호주 캥거루섬 · 캄브리아기 전기 약 5억 1,400만 년 전",
-    soil: { mode: "multiply", tint: "rgba(92,112,124,.42)" },   /* 청회색 — 짙은 이암 */
+    soil: { mode: "multiply", tint: "rgba(92,112,124,.42)", dust: "hue-rotate(165deg) saturate(.5) brightness(.75)" },   /* 청회색 — 짙은 이암 */
     /* 인산염 보존 — 연조직까지 광물로 굳었습니다. 화석 칸이 한 겹 더 단단하고(hardFossil),
      * 망치 «가운데» 로 친 화석 칸은 금이 가지 않습니다(hammerSafe — 둘레는 평소대로). 메셀(무르고 잘 깨짐)의 반대 결 */
     trait: { name: "인산염 보존", note: "장과 근육까지 광물로 굳어 단단하다. 화석이 한 겹 더 깊지만, 망치 가운데로 친 화석은 금이 가지 않는다.",
@@ -24104,7 +24123,7 @@ function digPlayFx(b) {
      * 한 줄에 서면 좁은 화면에서 넘칩니다(digfx 가 글씨를 줄입니다). */
     if (e.t === "found")
       flashFx('<span class="st">' + stars(star) + '</span><span class="nm">' + f.spec + '</span>',
-              (hit && hit.spec.note) || null, next, "digfx", star >= 3 ? "starGold" : null);
+              (hit && hit.spec.note) || null, next, "digfx", star >= 3 ? "starGold" : star === 2 ? "digStar2" : "digStar1");
     else
       /* 깨진 쪽에는 이름을 안 적습니다 (사용자 지침 2026-11-04) — 무엇이었는지
        * 알려 주면 잃은 것이 더 또렷해질 뿐이고, 이름은 결과 상자가 어차피 적습니다. */
@@ -24217,6 +24236,8 @@ function digSfx(mode) {
   if (mode === "brush")       noise(2600, 900, 0.20, 0.30);            /* 쓸리는 소리 */
   else if (mode === "hammer") { tone(150, 55, 0.18, 0.85, 0, "sine");  /* 둔한 울림 */
                                 noise(3200, 1600, 0.07, 0.45, "highpass"); }  /* 돌 깨지는 결 */
+  else if (mode === "land")   { tone(95, 42, 0.22, 0.80, 0, "sine");   /* 슬랩이 내려앉는 소리 */
+                                noise(700, 260, 0.20, 0.35); }
   else                        { tone(1500, null, 0.05, 0.30);          /* 쇠 탐침이 닿는 소리 */
                                 tone(2250, null, 0.05, 0.22, 0.045); }
 }
@@ -24228,6 +24249,93 @@ function digShake() {
   void el.offsetWidth;
   el.classList.add("shake");
   setTimeout(() => el.classList.remove("shake"), DIG_RULE.shakeMs);
+}
+
+/* 손질한 칸 위의 픽셀 연출(v3.10.10). 판을 다시 그린 «뒤» 에 부릅니다 — 그림은 body 에 얹히고 눌림을 막지 않아,
+ * 도는 중에도 다음 칸을 바로 팔 수 있습니다.
+ *   at 손댄 칸 · was 손대기 전 칸마다의 { d 깊이, c 깨짐 } · mk 이번에 달라진 화석(digMarks) */
+function digHitFx(b, mode, at, was, mk) {
+  const cellOf = i => $sheet.querySelector('.diggrid [data-dc="' + i + '"]');
+  const cell = cellOf(at), site = digSiteBy(b.site);
+  if (!cell) return;
+  const r = viewRect(cell), k = Math.max(1, Math.round(r.width / 24));
+  const filter = (site && site.soil && site.soil.dust) || "";
+  if (mode === "brush") pxAt("digBrush", r, { mid: true, scale: k, filter: filter });
+  else if (mode === "hammer") {
+    /* 둘레는 «실제로 들춰진» 칸만 — 석판은 가로 한 줄, 그 밖에는 사방 한 칸이 저절로 갈립니다 */
+    b.cells.forEach((c, i) => {
+      const o = i !== at && c.d < was[i].d && cellOf(i);
+      if (o) pxAt("digPuff", viewRect(o), { mid: true, scale: k, filter: filter, delay: 70 });
+    });
+    pxAt("digChip", r, { mid: true, scale: k, filter: filter });
+    pxAt("spark", r, { mid: true });
+  } else {
+    const box = $sheet.querySelector(".diggrid .prange");
+    pxAt("digProbe", r, { mid: true, scale: k, clip: box ? viewRect(box) : null });
+    cell.classList.add("reading");   /* 수는 물결이 지나간 뒤에 뜹니다 */
+  }
+  const on = (key, i, delay) => { const o = cellOf(i); if (o) pxAt(key, viewRect(o), { mid: true, scale: k, delay: delay }); };
+  mk.crack.forEach(i => on("digCrack", i, 40));
+  mk.glint.forEach(i => on("digGlint", i, mk.at));
+  mk.shine.forEach((i, n) => on("digShine", i, mk.at + n * DIG_SHINE_STEP));
+}
+/* 이번 손질로 달라진 화석 — 깨진 칸 · 처음 드러난 칸 · 다 캐낸 화석의 칸들(왼쪽 위부터).
+ * 한 화석에는 하나만 — 깨짐 > 다 캐냄 > 처음 보임.
+ *   at 먼지가 걷혀 화석이 보일 때 · ms 판 위의 연출이 다 보일 때까지(그 뒤에 빛 화면이나 결과로) */
+const DIG_SHINE_STEP = 60;
+function digMarks(b, mode, was) {
+  const mk = { crack: [], glint: [], shine: [], at: mode === "hammer" ? 240 : 170, ms: mode === "hammer" ? 560 : 420 };
+  b.fossils.forEach((f, k) => {
+    const 금 = f.cells.filter(i => b.cells[i].c && !was[i].c);
+    if (금.length) { mk.crack.push.apply(mk.crack, 금); return; }
+    if (digFossilBroken(b, k)) return;
+    const 새로 = f.cells.filter(i => b.cells[i].d <= 0 && was[i].d > 0);
+    if (!새로.length) return;
+    if (digFossilClear(b, k))
+      mk.shine.push.apply(mk.shine, f.cells.slice().sort((p, q) => (p % DIG_RULE.w + Math.floor(p / DIG_RULE.w)) - (q % DIG_RULE.w + Math.floor(q / DIG_RULE.w))));
+    else if (새로.length === f.cells.filter(i => b.cells[i].d <= 0).length) mk.glint.push.apply(mk.glint, 새로);
+  });
+  if (mk.crack.length) mk.ms = Math.max(mk.ms, 600);
+  if (mk.glint.length) mk.ms = Math.max(mk.ms, mk.at + 400);
+  if (mk.shine.length) mk.ms = Math.max(mk.ms, mk.at + (mk.shine.length - 1) * DIG_SHINE_STEP + 430);
+  return mk;
+}
+/* 판 위의 연출이 끝난 뒤에 이어질 것 — 마지막 손질이면 결과 화면으로 넘기고, 모아 둔 빛 화면(DIG_FX)을 틉니다.
+ * DIG_HOLD 는 «이미 끝났지만 아직 판을 보여 주는» 슬랩입니다. 기록(b.done)은 먼저 저장되므로 그 사이 껐다 켜도 잃지 않습니다.
+ * 기다리는 동안 창을 닫거나 표본실로 갔으면 아무것도 띄우지 않습니다 — 다시 열면 바로 결과입니다. */
+let DIG_HOLD = null, DIG_WAIT = null;
+function digSettle(b, again, ms) {
+  clearTimeout(DIG_WAIT);
+  const go = () => {
+    const held = DIG_HOLD === b;
+    DIG_WAIT = DIG_HOLD = null;
+    if (!$modal.classList.contains("on") || digState().board !== b || !$sheet.querySelector(".digfield,.digres")) { DIG_FX = []; return; }
+    if (held) again();
+    digPlayFx(b);
+  };
+  if (ms) DIG_WAIT = setTimeout(go, ms); else go();
+}
+/* 새 슬랩이 쿵 내려앉습니다 — 처음 파는 사람에게는 안내가 판을 짚고 있으므로 건너뜁니다 */
+const DIG_LAND_MS = 200;
+function digLandFx() {
+  const g = $sheet.querySelector(".diggrid"), b = digState().board;
+  if (!g || !b || !RULE.gachaFxMs || !tutorSaw("digslab")) return;
+  g.classList.add("land");
+  setTimeout(() => {
+    if (!g.isConnected || !$modal.classList.contains("on")) return;   /* 그 사이 손을 댔거나 닫았습니다 */
+    g.classList.remove("land");
+    const site = digSiteBy(b.site), cell = g.querySelector(".dc");
+    pxAt("digLand", viewRect(g), { scale: Math.max(1, Math.round(viewRect(cell).width / 24)), filter: (site && site.soil && site.soil.dust) || "" });
+    digSfx("land");
+    digShake();
+  }, DIG_LAND_MS);
+}
+/* 첫 손질부터 늦지 않게 — 판을 열 때 그림을 미리 받습니다 */
+let DIG_FX_READY = false;
+function digFxPreload() {
+  if (DIG_FX_READY) return;
+  DIG_FX_READY = true;
+  ["digBrush", "digChip", "digPuff", "digProbe", "digGlint", "digShine", "digCrack", "digLand", "digStar1", "spark"].forEach(k => { new Image().src = assetURL(PX_SHEETS[k].src); });
 }
 
 /* 판을 마칩니다 — 표본 · 조각을 셈하고 결과 줄을 판에 남깁니다(창을 닫았다 와도 보이게) */
@@ -24341,6 +24449,7 @@ let DIG_PICK = null;     // 표본실에서 눌러 본 표본 이름
     /* 탐침으로 읽은 수(B1) — 둘레에 화석이 많을수록 뜨겁게. 0 은 흐리게 둡니다 */
     ".diggrid .dc.probed,.diglegend .dc.probed{font-weight:700;font-variant-numeric:tabular-nums;}" +
     ".diggrid .dc.probed.p0{color:#9a8a70;} .diggrid .dc.probed.p1{color:#e8dfd0;}" +
+    ".diggrid .dc.reading{animation:digread .3s linear;}@keyframes digread{0%,70%{color:transparent;}}" +
     ".diggrid .dc.probed.p2,.diglegend .dc.probed.p2{color:#f0c86a;}" +
     ".diggrid .dc.probed.p3,.diggrid .dc.probed.p4{color:#e8905a;}" +
     ".diggrid .dc.probed.trace::after{content:'';}" +   /* 수가 흔적과 겹쳐 보이지 않게 */
@@ -24447,6 +24556,8 @@ let DIG_PICK = null;     // 표본실에서 눌러 본 표본 이름
     "@keyframes digshake{0%,100%{transform:translate(0,0);}" +
       "15%{transform:translate(-3px,2px);}  35%{transform:translate(3px,-2px);}" +
       "55%{transform:translate(-2px,1px);}  75%{transform:translate(2px,-1px);}}" +
+    ".diggrid.land{animation:digland " + DIG_LAND_MS + "ms cubic-bezier(.6,0,1,1) both;}" +
+    "@keyframes digland{from{transform:translateY(-34px);opacity:0;}60%{opacity:1;}to{transform:none;opacity:1;}}" +
     ".diggrid.shake{animation:digshake " + DIG_RULE.shakeMs + "ms ease-in-out;}" +
     /* 탐침이 읽은 둘레 3×3 — 점선 상자 하나. 칸 사이 틈(gap 3px)까지 덮도록 조금 넓힙니다 */
     /* 격자 칸을 밀어내지 않도록 자리에서 띄웁니다 — grid-column/row 로 «어느 칸 위인가»
@@ -24705,7 +24816,7 @@ function digSiteHTML() {
               '<span class="wh">' + site.where + '</span></div>' +
             (t ? '<div class="tr"><b>' + t.name + '</b>　' + t.note + '</div>' : '') +
           '</div>';
-  if (b.done) {
+  if (b.done && DIG_HOLD !== b) {
     /* 결과는 한 상자에 담습니다 (사용자 지침 2026-11-04) — 표본 줄 · 조각 줄 · 완성
      * 보상 줄이 바탕 위에 그냥 얹혀 있어, 어디까지가 이 슬랩에서 나온 것인지 몰랐습니다. */
     h += '<div class="digres"><div class="hd">' + DIG_SLAB + '에서 나온 것</div>';
@@ -24912,7 +25023,9 @@ function digSiteBind(again) {
     d.brush -= digCost(s);
     d.board = digNewBoard(s);
     saveVault();
+    digFxPreload();
     again();
+    digLandFx();
   };
   /* 지도의 점과 오른쪽 줄은 한 번 누르면 «고르기» 만 합니다 — 잠긴 현장도 눌러 볼 수 있습니다.
    * 같은 현장을 곧바로 한 번 더 누르거나(두 번 누르기) 꾹 누르면 바로 팝니다(사용자 지침 2026-11-25).
@@ -24938,21 +25051,26 @@ function digSiteBind(again) {
   });
   $sheet.querySelectorAll("[data-dig-go]").forEach(el => el.onclick = () => digGo(el.dataset.digGo));
   $sheet.querySelectorAll("[data-dm]").forEach(el => el.onclick = () => { d.board.mode = el.dataset.dm; saveVault(); again(); });
+  if (d.board) digFxPreload();
   if (d.board && !d.board.done)
     $sheet.querySelectorAll("[data-dc]").forEach(el => el.onclick = () => {
       /* 모드를 먼저 쥡니다 — digAct 가 판을 마치면 board 가 결과 쪽으로 넘어갑니다 */
-      const mode = d.board.mode;
+      const mode = d.board.mode, was = d.board.cells.map(c => ({ d: c.d, c: c.c }));
       if (!digAct(+el.dataset.dc)) return;      /* 헛손질에는 소리도 흔들림도 없습니다 */
       const board = d.board;                     /* digFinish 가 돌아도 같은 판입니다 */
       saveVault();
+      const mk = digMarks(board, mode, was), 기다림 = RULE.gachaFxMs ? mk.ms : 0;
+      if (board.done && 기다림) DIG_HOLD = board;   /* 마지막 손질도 판 위에서 보이고 나서 결과로 */
       again();                                   /* 판을 다시 그린 «뒤» 에 연출을 겁니다 */
       digSfx(mode);
-      if (mode === "hammer") {
-        digShake();
-        const cell = $sheet.querySelector('[data-dc="' + el.dataset.dc + '"]');
-        if (cell) pxAt("spark", viewRect(cell), { mid: true });   // 내리친 칸에서 불똥(v2.28.6)
-      }
-      digPlayFx(board);                          /* 캐냈거나 깨뜨렸으면 그 순간을 */
+      /* 다시 그린 바로 그때는 창 머리가 덜 자리 잡아 칸이 몇 px 위에 있습니다 — 그리기 직전에 잽니다.
+       * 흔들기는 자리를 잰 다음입니다 */
+      requestAnimationFrame(() => {
+        digHitFx(board, mode, +el.dataset.dc, was, mk);
+        if (mode === "hammer") digShake();
+      });
+      /* 캐냈거나 깨뜨렸으면 판 위의 연출에 이어 그 순간을. 기다리는 중에 또 손질하면 그 뒤로 미룹니다 */
+      if (board.done || DIG_FX.length) digSettle(board, again, 기다림);
     });
   $sheet.querySelectorAll("[data-team]").forEach(el => el.onclick = () => {
     DIG_TEAM_OPEN = DIG_TEAM_OPEN === el.dataset.team ? null : el.dataset.team;
@@ -24971,7 +25089,7 @@ function digSiteBind(again) {
   const leg = $sheet.querySelector(".diglegend");
   if (leg) leg.ontoggle = () => { DIG_LEGEND_OPEN = leg.open; };
   const end = document.getElementById("digend");
-  if (end) end.onclick = () => { const b = d.board; digFinish(); again(); digPlayFx(b); };
+  if (end) end.onclick = () => { const b = d.board; digFinish(); DIG_HOLD = null; again(); digSettle(b, again, 0); };
   const ok = document.getElementById("digok");
   if (ok) ok.onclick = () => { d.board = null; saveVault(); again(); };
 }
