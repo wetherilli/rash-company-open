@@ -83,6 +83,8 @@ const EVENT_MISSION = {
   id: "newyear2027",
   name: "신년 미션",
   mark: "🌅",                  // [보상] 창의 제목 앞에 서는 그림 글자. 없어도 됩니다
+  art: { sky: "sunrise",       // 초상 뒤의 바탕(index.html 의 .evposter.sunrise). 없으면 지금 색 테마로 은은하게
+         fx: { key: "hornX", cell: 10 } },   // 곁에 서는 그림 한 칸 — engine.js PX_SHEETS 의 이름과 몇째 칸(0부터). 없어도 됩니다
   from: "2026-12-31",
   to:   "2027-01-07",          // 이날 0시에 닫힙니다 — 6일(수)까지(사용자 지침 2026-12-30)
   tasks: [

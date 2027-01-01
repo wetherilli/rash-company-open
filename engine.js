@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.10.11";
+const VERSION = "3.10.12";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -20433,12 +20433,19 @@ function rewardMerge(a, b) {
  * 넓은 화면은 접는 칸 없이 한 격자에 차례대로 늘어놓습니다 — 나눠 두면 칸이 넷인데도
  * 두 줄로 갈립니다 (사용자 지침 2026-10-16).
  * 좁은 화면에서 펼친 것은 받아서 다시 그릴 때 이어 가고, [닫기] 로 나가면 다시 접힙니다. */
-const RW_OPEN = { week: false, tasks: false };
+const RW_OPEN = { week: false, tasks: false, secWeek: null, secTasks: null };
+/* 「이번 주 출석」·「주간 과제」 한 묶음 — 받을 것이 없으면 접어 둡니다(사용자 지침 2027-01-02).
+ * 접을지는 창을 열 때 한 번만 정합니다(null → 받을 것이 있는가). 마지막 것을 받은 순간 접히면 아래가 밀려 올라오므로, 접히는 것은 다음에 열 때 */
+function rwSection(key, title, n, html) {
+  if (RW_OPEN[key] == null) RW_OPEN[key] = n > 0;
+  return '<details class="rwsec" data-rwfold="' + key + '"' + (RW_OPEN[key] ? ' open' : '') + '>' +
+    '<summary class="rwhead"><span>' + title + '</span>' + (n > 0 ? '<b>받을 것 ' + n + '</b>' : '') + '</summary>' + html + '</details>';
+}
 function rwNarrow() { return !!(window.matchMedia && window.matchMedia("(max-width:640px)").matches); }
 
 /* items: [{ html, ok }] — ok 인 것(받았거나 받을 수 있는 것)만 내놓고 나머지는 접습니다 */
-function rwFoldGrid(key, items, label, empty) {
-  if (!rwNarrow()) return '<div class="grid rwgrid">' + items.map(x => x.html).join("") + '</div>';
+function rwFoldGrid(key, items, label, empty, flat) {
+  if (flat || !rwNarrow()) return '<div class="grid rwgrid">' + items.map(x => x.html).join("") + '</div>';
   const ok = items.filter(x => x.ok), left = items.filter(x => !x.ok);
   let h = ok.length ? '<div class="grid rwgrid">' + ok.map(x => x.html).join("") + '</div>'
                     : (empty ? '<div class="hint" style="margin:0">' + empty + '</div>' : '');
@@ -20451,45 +20458,50 @@ function rwFoldGrid(key, items, label, empty) {
 }
 
 function evThemeKeep(em) { return (typeof PALETTES !== "undefined" && PALETTES.find(p => p.event === em.id)) || null; }
-/* 이벤트 미션 칸 — 매일 출석 자리. 미션 넷(받으면 원고료) + 모두 달성(인격) */
+/* 이벤트 미션 — 톡방 공지 그림처럼 초상을 크게 세운 한 장(.evposter, 사용자 지침 2027-01-02). [보상] 창의 맨 위.
+ * 해돋이 · 바탕은 미션 표(data/reward.js)의 art.sky, 곁에 서는 그림 한 칸은 art.fx 로 고릅니다. 둘 다 없어도 섭니다.
+ * 넓으면 왼쪽에 사람 · 오른쪽에 미션, 좁으면 위에 사람 · 아래에 미션(index.html 의 @container) */
 function evSection(em, r, giveTxt) {
-  const ev = r.ev || { prog: {}, done: {} };
+  const ev = r.ev || { prog: {}, done: {} }, art = em.art || {};
   const until = new Date(dayKeyMs(em.to) - 1);
-  const p = eventGiveId(em.all.give);
+  const p = eventGiveId(em.all.give), who = p ? SINNERS[p.who] : null;
+  const src = p ? p.id.portrait || who.portrait : null, theme = evThemeKeep(em);
   const gauge = (n, need) =>
-    '<span class="rwgauge' + (n >= need ? ' full' : '') + '"><i style="width:' + Math.round(Math.min(n, need) / need * 100) + '%"></i></span>' +
-    '<span class="rwgnum">' + Math.min(n, need) + ' / ' + need + '</span>';
+    '<div class="evg"><span class="rwgauge' + (n >= need ? ' full' : '') + '"><i style="width:' + Math.round(Math.min(n, need) / need * 100) + '%"></i></span>' +
+    '<span class="rwgnum">' + Math.min(n, need) + ' / ' + need + '</span></div>';
+  const foot = (got, open, wait) => '<span class="evst' + (open ? ' on' : '') + '">' + (got ? '✓ 받음' : open ? '눌러서 받기' : wait) + '</span>';
   const cell = t => {
-    const full = evTaskFull(t), got = !!ev.done[t.id], open = full && !got;
+    const got = !!ev.done[t.id], open = evTaskFull(t) && !got;
     return '<div class="slot' + (got ? ' sel' : '') + '"' + (open ? ' data-rw="ev:' + t.id + '"' : '') + '>' +
-      '<div class="' + (full || got ? 'nm' : 'lock') + '">' + (got ? '✓ ' : open ? '● ' : '') + t.name + ' ' + t.need + '회</div>' +
-      '<div class="sub">' + gauge(ev.prog[t.id] || 0, t.need) + '</div>' +
-      '<div class="sub"><span class="star">보상</span> ' + giveTxt(t.give) + '</div>' +
-      '<div class="sub mailfoot"' + (open ? ' style="color:var(--gold)"' : '') + '>' + (got ? '받았습니다' : open ? '<b>눌러서 받기</b>' : '아직') + '</div>' +
-    '</div>';
+      '<div class="nm">' + t.name + ' ' + t.need + '회</div>' + gauge(ev.prog[t.id] || 0, t.need) +
+      '<div class="evft"><span>' + giveTxt(t.give) + '</span>' + foot(got, open, '') + '</div></div>';
   };
-  const doneN = em.tasks.filter(t => ev.done[t.id]).length;
   const allOpen = evAllFull() && !ev.all;
-  const who = p ? SINNERS[p.who] : null;
-  const idTxt = p ? stars(p.id.star) + ' ' + titleName({ title: p.id.title, name: who.name }) : eventGiveText(em.all.give);
-  return '<div class="rwhead">' + (em.mark ? em.mark + ' ' : '') + em.name + ' — ' + (until.getMonth() + 1) + '월 ' + until.getDate() + '일까지</div>' +
-    '<div class="grid rwgrid">' + em.tasks.map(cell).join("") + '</div>' +
-    '<div class="slot wide evall' + (ev.all ? ' sel' : '') + '"' + (allOpen ? ' data-rw="evall"' : '') + ' style="margin-top:8px">' +
-      '<div class="evallrow">' +
-        (p && who.portrait ? '<img class="evport" src="' + assetURL(who.portrait) + '" alt="">' : '') +
-        '<div>' +
-          '<div class="' + (ev.all || allOpen ? 'nm' : 'lock') + '">' + (ev.all ? '✓ ' : allOpen ? '● ' : '') + em.all.name + '</div>' +
-          '<div class="sub">' + gauge(em.tasks.filter(evTaskFull).length, em.tasks.length) + '</div>' +
-          '<div class="sub"><span class="star">보상</span> ' + idTxt + '' + '</div>' +
-          (evThemeKeep(em) ? '<div class="sub">＋ 색 테마 「' + evThemeKeep(em).name + '」를 이벤트가 끝난 뒤에도 계속 씁니다</div>' : '') +
-          (p && p.id.note ? '<div class="sub" style="font-style:italic">「' + p.id.note + '」</div>' : '') +
-          '<div class="sub mailfoot"' + (allOpen ? ' style="color:var(--gold)"' : '') + '>' +
-            (ev.all ? '받았습니다' : allOpen ? '<b>눌러서 받기</b>' : '미션 넷을 모두 채우면 받습니다') + '</div>' +
-        '</div>' +
-      '</div>' +
-    '</div>';
+  /* 큰 이름 — 마지막 낱말만 강조색(「흑수 권」의 권) */
+  const big = p ? p.id.title.replace(/(\S+)$/, '<b>$1</b>') : em.name;
+  const fx = art.fx && PX_SHEETS[art.fx.key], c = fx && (art.fx.cell || 0);
+  return '<div class="evposter' + (art.sky ? ' ' + art.sky : '') + '"><div class="evin">' +
+    '<div class="evrays"></div>' +
+    '<div class="evart"><div class="evsun"></div>' +
+      (src ? '<img class="evman" src="' + assetURL(src) + '" alt="">' : '') +
+      (fx ? '<i class="evfx" style="width:' + fx.w + 'px;height:' + fx.h + 'px;background:url(\'' + assetURL(fx.src) + '\') -' +
+              (c % fx.cols) * fx.w + 'px -' + Math.floor(c / fx.cols) * fx.h + 'px"></i>' : '') +
+    '</div>' +
+    '<div class="evtop"><div class="evkick">' + (em.mark ? em.mark + ' ' : '') + em.name + '</div>' +
+      '<div class="evbig">' + big + '</div>' +
+      '<div class="evdate">' + (until.getMonth() + 1) + '월 ' + until.getDate() + '일(' + "일월화수목금토"[until.getDay()] + ')까지</div>' +
+      (p && p.id.note ? '<div class="evq">“' + p.id.note + '”</div>' : '') + '</div>' +
+    '<div class="evlist">' + em.tasks.map(cell).join("") +
+      '<div class="slot evall' + (ev.all ? ' sel' : '') + '"' + (allOpen ? ' data-rw="evall"' : '') + '>' +
+        '<div class="evft"><span class="evlb">모두 달성하면</span>' + foot(ev.all, allOpen, '') + '</div>' +
+        '<div class="nm">' + (p ? stars(p.id.star) + ' ' + who.name + ' 「' + p.id.title + '」' : eventGiveText(em.all.give)) + '</div>' +
+        gauge(em.tasks.filter(evTaskFull).length, em.tasks.length) +
+        (theme ? '<div class="sub">＋ 색 테마 「' + theme.name + '」 계속 소장</div>' : '') +
+      '</div></div>' +
+  '</div></div>';
 }
 function openReward(back, note) {
+  if (!note) RW_OPEN.secWeek = RW_OPEN.secTasks = null;    // 새로 열 때마다 접을지 다시 정합니다
   $modal.classList.add("on");
   const r = rewardSync();
   const giveTxt = g => mailGiveText({ give: g });
@@ -20500,20 +20512,23 @@ function openReward(back, note) {
    * 받은 것은 칸에서 튀어 오르는 연출(pxAt)과 기록칸의 「… 획득.」이 말하고,
    * 못 받은 것은 그 칸이 이미 받은 꼴로 보이는 것이 곧 까닭입니다.
    * note 는 부르는 쪽이 아직 넘겨 주므로 받기만 하고 쓰지 않습니다. */
-  let h = '<h2>' + REWARD_RULE.title + '</h2>' +
+  const em = eventMission();
+  const noteBox =
     /* 문장마다 한 줄, 줄표(—) 없이, 상자로 묶어서 (사용자 지침 2026-11-06 — 표본실 머리 상자와 같은 꼴, .rwnote) */
     /* 줄 앞 금빛 «·» 는 글머리라 줄표 규칙과 별개(사용자 지침 2026-11-20 — 상점 배정 상자와 통일) */
     '<div class="rwnote"><ul class="dots">' +
-    (eventMission() ? '<li>' + eventMission().name + ' 기간에는 매일 출석이 쉬고, 그 자리에 미션이 섭니다.</li>'
-                    : '<li>매일 출석은 원고료, 주간 보상은 키우는 재료입니다.</li>') +
+    (em ? '' : '<li>매일 출석은 원고료, 주간 보상은 키우는 재료입니다.</li>') +
     '<li>하루는 0시에, 주는 <b>월요일 0시</b>에 갈립니다.</li>' +
     '<li>받지 않은 주간 보상은 그때 사라집니다.</li></ul></div>';
+  /* 이벤트 미션 기간에는 초상이 먼저 — 안내 상자는 그 아래로 */
+  let h = '<h2>' + REWARD_RULE.title + '</h2>' + (em ? '' : noteBox);
   /* 받을 것이 둘 이상이면 한 번에 — 둘 중 하나를 골라야 하는 「모두 달성」 보상만 빼고(v2.28.14, 사용자 지침).
    * 손잡이는 여기서 글만 지어 두고, 자리는 아래 «매일 출석» 칸 밑의 지질망치 줄 오른쪽 끝입니다
    * (사용자 지침 2026-11-17 — 예전에는 맨 위 안내 상자 바로 아래에 혼자 섰습니다). */
   const allN = rewardWaiting() - (rewardAllFull() && !r.wk.all ? 1 : 0);
   const allBtn2 = allN >= 2
-    ? '<button id="rwall" class="primary">받을 수 있는 것 모두 받기 (' + allN + ')</button>' : '';
+    ? '<button id="rwall" class="primary"><span class="w">받을 수 있는 것 </span>모두 받기 (' + allN + ')</button>'
+    : '<button class="primary off" disabled aria-hidden="true">모두 받기</button>';   // 단추가 없어도 그 높이를 비워 둡니다 — 받고 나서 아래 줄이 밀려 올라오지 않게(사용자 지침 2027-01-02)
 
   /* ── 매일 출석 — 일곱 칸 ── */
   const L = ATTEND_DAYS.length;
@@ -20528,7 +20543,6 @@ function openReward(back, note) {
              '<div class="sub">' + (got ? '✓ 받음' : now ? '<b style="color:var(--gold)">받기</b>' : '') + '</div>' +
            '</div>';
   };
-  const em = eventMission();
   if (em) h += evSection(em, r, giveTxt);
   else h += '<div class="rwhead">매일 출석</div><div class="attgrid">' + ATTEND_DAYS.map(cell).join("") + '</div>';
   /* 「오늘 몫은 받았습니다. 내일 0시에 다음 칸이 열립니다.」 는 걷었습니다 (사용자 지침 2026-11-06) —
@@ -20536,12 +20550,12 @@ function openReward(back, note) {
    * 화석 탐사가 열렸으면 «출석마다 지질망치» 한 줄만 남깁니다. */
   /* 이 줄 «오른쪽 끝» 에 [모두 받기] 가 붙습니다 (사용자 지침 2026-11-17 — .rwallrow).
    * 탐사가 아직 안 열려 설명 줄이 없으면 손잡이만 그 자리에 섭니다. */
-  const digHint = (digOpen() && !em)
-    ? iconMini(DIG_BRUSH) + '매일 출석할 때마다 ' + DIG_BRUSH + ' ' + DIG_RULE.brushDaily + '개를 함께 받습니다.'
+  const digHint = em ? em.name + ' 기간에는 매일 출석이 쉽니다.'
+    : digOpen() ? iconMini(DIG_BRUSH) + '출석마다 ' + DIG_BRUSH + ' ' + DIG_RULE.brushDaily + '개도 받습니다.'
     : '';
-  if (digHint || allBtn2)
-    h += '<div class="rwallrow">' + (digHint ? '<span class="hint">' + digHint + '</span>' : '') +
+  h += '<div class="rwallrow">' + (digHint ? '<span class="hint">' + digHint + '</span>' : '') +
          allBtn2 + '</div>';
+  if (em) h += noteBox;
 
   /* ── 이번 주 — 첫 상자 · 누적 출석 ── */
   const row = (key, title, sub, g, state) =>
@@ -20561,7 +20575,9 @@ function openReward(back, note) {
       html: row("attend:" + a.days, a.days + "일 출석", "이번 주에 게임을 연 날 " + Math.min(days, a.days) + " / " + a.days,
                 a.give, r.wk.attend[a.days] ? "got" : days >= a.days ? "open" : "lock"),
       ok: days >= a.days })));
-  h += '<div class="rwhead">이번 주 출석 — ' + days + '일</div>' + rwFoldGrid("week", wRows, "남은 출석 보상");
+  const weekN = (r.wk.first ? 0 : 1) + WEEKLY_ATTEND.filter(a => days >= a.days && !r.wk.attend[a.days]).length;
+  /* 받을 것이 없는 묶음은 통째로 접혀 있으므로, 펼치면 안에서 또 접지 않습니다(flat) */
+  h += rwSection("secWeek", '이번 주 출석 — ' + days + '일', weekN, rwFoldGrid("week", wRows, "남은 출석 보상", "", !weekN));
 
   /* ── 주간 과제 ── */
   /* 채운 과제(받을 것 · 받은 것)만 내놓고, 아직 못 채운 것은 접어 둡니다 — 좁은 화면만 (rwFoldGrid) */
@@ -20572,14 +20588,14 @@ function openReward(back, note) {
   const task = t => row("task:" + t.id, t.name + " " + t.need + "회",
                         gauge(Math.min(r.wk.prog[t.id] || 0, t.need), t.need), t.give,
                         r.wk.done[t.id] ? "got" : rewardTaskFull(t) ? "open" : "lock");
-  h += '<div class="rwhead">주간 과제</div>' +
-       rwFoldGrid("tasks", WEEKLY_TASKS.map(t => ({ html: task(t), ok: rewardTaskFull(t) })),
-                  "남은 과제", "");   // 「아직 채운 과제가 없습니다.」 는 걷었습니다 — 아래 접힌 「남은 과제 n개」 가 같은 말 (사용자 지침 2026-11-06)
-
-  /* 넷 다 채우면 — 선택권 둘 중 하나를 고릅니다 */
   const allFull = rewardAllFull();
   const fullN = WEEKLY_TASKS.filter(rewardTaskFull).length;
-  h += '<div class="slot wide' + (r.wk.all ? ' sel' : '') + '" style="margin-top:8px;cursor:default">' +
+  const taskN = WEEKLY_TASKS.filter(t => rewardTaskFull(t) && !r.wk.done[t.id]).length + (allFull && !r.wk.all ? 1 : 0);
+  let th = rwFoldGrid("tasks", WEEKLY_TASKS.map(t => ({ html: task(t), ok: rewardTaskFull(t) })),
+                  "남은 과제", "", !taskN);   // 「아직 채운 과제가 없습니다.」 는 걷었습니다 — 아래 접힌 「남은 과제 n개」 가 같은 말 (사용자 지침 2026-11-06)
+
+  /* 넷 다 채우면 — 선택권 둘 중 하나를 고릅니다 */
+  th += '<div class="slot wide' + (r.wk.all ? ' sel' : '') + '" style="margin-top:8px;cursor:default">' +
          '<div class="' + (allFull || r.wk.all ? 'nm' : 'lock') + '">' + (r.wk.all ? '✓ ' : allFull ? '● ' : '') +
            WEEKLY_ALL.name + '</div>' +
          '<div class="sub">' + gauge(fullN, WEEKLY_TASKS.length) + '</div>' +
@@ -20589,6 +20605,7 @@ function openReward(back, note) {
                '<button' + (allFull ? ' data-rw="all:' + i + '"' : ' disabled') + '>' + giveTxt(g) + '</button>').join("") +
              '</div>') +
        '</div>';
+  h += rwSection("secTasks", '주간 과제 — ' + fullN + ' / ' + WEEKLY_TASKS.length, taskN, th);
 
   h += '<div class="modalfoot"><button id="rwclose">닫기</button></div>';
   $sheet.innerHTML = h;
@@ -20636,7 +20653,7 @@ function openReward(back, note) {
   tutorOnce("reward");    /* 출석 · 보상 창에 처음 들어왔을 때 한 번 (UI-09) */
   /* 새로 열었을 때만 — 받을 칸이 화면 밖(폰에서 주간 과제 쪽)이면 그 칸까지 굴려 둡니다(v2.28.14).
    * 받은 뒤 다시 그릴 때(note)는 보던 자리를 지킵니다 */
-  if (!note) {
+  if (!note && !em) {    // 이벤트 미션 기간에는 초상이 선 맨 위에서 엽니다
     const f = $sheet.querySelector(".rwready");
     if (f) { const rc = viewRect(f); if (rc.bottom > window.innerHeight - 16) f.scrollIntoView({ block: "center" }); }
   }
