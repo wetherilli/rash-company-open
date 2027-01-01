@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.10.10";
+const VERSION = "3.10.11";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -24414,7 +24414,7 @@ let DIG_PICK = null;     // 표본실에서 눌러 본 표본 이름
     ".digsites .slot{display:flex;gap:10px;align-items:center;}" +
     ".digsites .slot.lockd{opacity:.45;cursor:default;}" +
     ".digsites .slot .sub{font-size:11.5px;}" +
-    ".digbar{display:flex;align-items:center;gap:8px;margin:6px 0 10px;flex-wrap:wrap;}" +
+    ".digbar{display:flex;align-items:center;gap:8px;margin:24px 0 10px;flex-wrap:wrap;}" +   /* 위는 판과 한 줄 띄움 */
     ".digbar .rwgauge{flex:1;min-width:90px;}" +
     ".digbar .digsta{white-space:nowrap;font-size:13px;}" +
     ".digmode{display:flex;gap:6px;}" +
@@ -24504,6 +24504,7 @@ let DIG_PICK = null;     // 표본실에서 눌러 본 표본 이름
     /* 고르는 줄의 칸도 다 같은 너비입니다 — 「비움」 만 짧아 혼자 쪼그라들어 있었습니다
      * (사용자 지침 2026-11-04). 좁아지면 한 줄에 몇 칸이 서는지만 바뀝니다. */
     ".digteampick .row{display:grid;grid-template-columns:repeat(auto-fill,140px);gap:6px;}" +
+    ".digteampick .row > .sub{grid-column:1/-1;}" +   /* 안내 글은 사람 한 칸(140px)이 아니라 줄 전체를 */
     ".digteampick .one{display:flex;align-items:center;gap:6px;padding:4px 8px;text-align:left;" +
       "min-width:0;font-size:11.5px;color:var(--text-2);}" +
     ".digteampick .one.on{border-color:var(--gold);}" +
