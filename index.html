@@ -1074,6 +1074,31 @@
   .olevent .olevc .olevno{color:var(--red);}
   .olreward .olsync{width:100%;padding:6px 10px;font-size:12.5px;}
   .packgate .pgperk .sub{font-size:12px;line-height:1.45;}
+  /* 2호선 — 특전만 고르는 갈림길(engine.js drawPerkGate). 카드 셋이 기록 칸을 굴리지 않고 다 들어와야 합니다 */
+  #log .perkgate .grid.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+  #log .perkgate .pgcard{padding:9px 8px;text-align:center;align-items:center;justify-content:flex-start;cursor:pointer;}
+  #log .perkgate .pgic{display:block;margin-bottom:5px;}
+  #log .perkgate .pgcard .nm{font-size:14px;margin:0 0 4px;line-height:1.35;word-break:keep-all;}
+  #log .perkgate .pgdesc{color:var(--text-3);font-size:12px;line-height:1.45;word-break:keep-all;}
+  #log .perkgate .pgfz{color:var(--gold);font-size:11.5px;font-weight:700;line-height:1.35;margin-top:4px;word-break:keep-all;}
+  @media (max-width:640px){
+    #log .perkgate{margin:4px 0 0;}
+    #log .perkgate .pgheld{margin-bottom:6px;}
+    #log .perkgate .pgcard{padding:5px 4px;}
+    #log .perkgate .pgic{margin-bottom:2px;zoom:.7;}
+    #log .perkgate .pgcard .nm{font-size:12px;margin-bottom:2px;}
+    #log .perkgate .pgdesc{font-size:11px;line-height:1.35;}
+    #log .perkgate .pgfz{font-size:10.5px;margin-top:2px;}
+  }
+  /* 가로 화면 — 기록 칸이 낮아 카드를 가로로 눕혀 셋을 쌓습니다 */
+  .landui #log .perkgate{margin:2px 0 0;}
+  .landui #log .perkgate .grid.three{grid-template-columns:1fr;gap:3px;}
+  .landui #log .perkgate .pgcard{flex-direction:row;align-items:center;gap:7px;padding:2px 7px;text-align:left;min-height:0;}
+  .landui #log .perkgate .pgic{margin:0;zoom:.55;flex:none;}
+  .landui #log .perkgate .pgtx{flex:1;min-width:0;font-size:10.5px;line-height:1.28;}
+  .landui #log .perkgate .pgcard .nm{display:inline;font-size:11.5px;line-height:inherit;margin:0;}
+  .landui #log .perkgate .pgdesc{display:inline;font-size:10.5px;line-height:inherit;margin-left:6px;}
+  .landui #log .perkgate .pgfz{display:inline;font-size:10.5px;line-height:inherit;margin:0 0 0 6px;}
   .packgate .pgic{display:none;}             /* 좁은 화면에서만 — 아래 @media */
   /* 특전 합성 귀띔 — 이 팩을 고르면 지닌 특전과 합쳐질 때(fuseHintHTML, 사용자 지침 2026-11-23) */
   /* 카드를 세로로 쌓아 합성 줄을 상자 아래쪽에 맞춥니다 — 세 카드의 글 길이가 달라도 줄이 한 높이에(사용자 지침 2026-11-23) */
@@ -3295,29 +3320,29 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.10.8"></script>
-<script src="data/vault.js?v=3.10.8"></script>
-<script src="data/characters.js?v=3.10.8"></script>
-<script src="data/skills.js?v=3.10.8"></script>
-<script src="data/allies.js?v=3.10.8"></script>
-<script src="data/gifts.js?v=3.10.8"></script>
-<script src="data/pickup.js?v=3.10.8"></script>
-  <script src="data/hard.js?v=3.10.8"></script>
-<script src="data/achievements.js?v=3.10.8"></script>
-<script src="data/mail.js?v=3.10.8"></script>
-<script src="data/notice.js?v=3.10.8"></script>
-<script src="data/patch.js?v=3.10.8"></script>
-<script src="data/event.js?v=3.10.8"></script>
-<script src="data/reward.js?v=3.10.8"></script>
-<script src="data/tutorial.js?v=3.10.8"></script>
-<script src="data/foes.js?v=3.10.8"></script>
-<script src="data/figfit.js?v=3.10.8"></script>
-<script src="data/story.js?v=3.10.8"></script>
-<script src="data/mirrorpacks.js?v=3.10.8"></script>
-<script src="data/outline.js?v=3.10.8"></script>
-<script src="data/guides.js?v=3.10.8"></script>
-<script src="data/bgm.js?v=3.10.8"></script>
-<script src="engine.js?v=3.10.8"></script>
+<script src="data/access.js?v=3.10.9"></script>
+<script src="data/vault.js?v=3.10.9"></script>
+<script src="data/characters.js?v=3.10.9"></script>
+<script src="data/skills.js?v=3.10.9"></script>
+<script src="data/allies.js?v=3.10.9"></script>
+<script src="data/gifts.js?v=3.10.9"></script>
+<script src="data/pickup.js?v=3.10.9"></script>
+  <script src="data/hard.js?v=3.10.9"></script>
+<script src="data/achievements.js?v=3.10.9"></script>
+<script src="data/mail.js?v=3.10.9"></script>
+<script src="data/notice.js?v=3.10.9"></script>
+<script src="data/patch.js?v=3.10.9"></script>
+<script src="data/event.js?v=3.10.9"></script>
+<script src="data/reward.js?v=3.10.9"></script>
+<script src="data/tutorial.js?v=3.10.9"></script>
+<script src="data/foes.js?v=3.10.9"></script>
+<script src="data/figfit.js?v=3.10.9"></script>
+<script src="data/story.js?v=3.10.9"></script>
+<script src="data/mirrorpacks.js?v=3.10.9"></script>
+<script src="data/outline.js?v=3.10.9"></script>
+<script src="data/guides.js?v=3.10.9"></script>
+<script src="data/bgm.js?v=3.10.9"></script>
+<script src="engine.js?v=3.10.9"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {

@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.10.8";
+const VERSION = "3.10.9";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -2553,8 +2553,8 @@ function critMultFor(who) {
  *  ■ 무엇을 들고 있는가 — 따로 저장하지 않습니다. 이번 판에서 깬 팩 목록
  *    (S.railSave.clearedPacks)과 지금 치르는 팩(S.railSave.current)에서 그때그때 읽습니다.
  *    current 는 갈림길이 열릴 때마다(openPackGate) 지워지므로, 나갔다 이어하거나 지고
- *    갈림길로 돌아가면 깬 팩 몫만 남습니다. 2호선 순환 보너스(RAIL2_BONUSES —
- *    화면에는 그쪽도 「특전」이라 적힙니다)와는 다른 것입니다.
+ *    갈림길로 돌아가면 깬 팩 몫만 남습니다.
+ *    거울굴절철도 2호선은 순환마다 이 특전을 셋 뽑아 하나 고릅니다(S.rail2.picks 에 팩 id — railPerkPick).
  *
  *  ■ effect 에 쓸 수 있는 것
  *    all: { atk, def, hp }      편성 전원 능력치 (0.15 = +15%, 음수도 됩니다)
@@ -2586,6 +2586,7 @@ function critMultFor(who) {
 function packPerks() {
   if (!S || !S.mirror || !S.railSave || typeof MIRROR_PACKS === "undefined") return [];
   const rule = mirrorRuleNow();
+  if (rule && rule.loop && S.rail2 && S.railSave.key === rule.key) return fusePackPerks(heldPackIds(), rule);   // 2호선 — 순환마다 고른 것
   if (!rule || !rule.packRounds || S.railSave.key !== rule.key) return [];
   const ids = heldPackIds();
   const cl = cloverCount();
@@ -2638,7 +2639,8 @@ function heldPackIds() {
   /* 영원의 갈림길에서 받은 특전(forkPerks)도 «들고 있는 팩» 입니다. 한 판에 같은 팩이 두 번 들 수 있어(영원에서 풀을
    * 다 쓰면) 겹친 것은 한 번만 셉니다 — 특전이 두 겹으로 붙지 않게 */
   const all = (S.railSave.clearedPacks || []).concat(S.railSave.forkPerks || [],
-                                                     S.railSave.current ? [S.railSave.current] : []);
+                                                     S.railSave.current ? [S.railSave.current] : [],
+                                                     S.rail2 ? railPerkIds() : []);
   return all.filter((id, i) => all.indexOf(id) === i);
 }
 /* 이 팩을 고르면 지닌 특전과 맞물리는 조합 — 없으면 null */
@@ -3202,7 +3204,7 @@ function grantPackPerk(packId, fromFork) {
   S.mirrorDone["fuse:" + fused.fuse] = true;   // 테마팩 도감 「특전 합성」 — 합쳐 본 조합
   say("▶ 특전 합성 — " + parts.map(k => "「" + k.name + "」").join(" + ") + " → 「" + fused.name + "」", "gain");
   say("　" + fused.desc, "sys");
-  say("　재료 팩 가운데 하나라도 넘지 못하면 다시 풀린다.", "sys");
+  if (!S.rail2) say("　재료 팩 가운데 하나라도 넘지 못하면 다시 풀린다.", "sys");   // 2호선에서 고른 것은 잃지 않습니다
 }
 /* 「이번 갈래」 스택(광신·보복)을 떠 둡니다 — 같은 객체를 물려 두면 전투에서 쌓인 것이
  * 저장해 둔 자리에도 그대로 묻어, 지고 돌아와도 되돌아가지 않습니다. */
@@ -4368,7 +4370,7 @@ function effStats(who) {
   const a = advisorEffect();                   // 보조 교육위원은 파티 전원에게 걸린다
   const gf = giftBonusFor(who);                // E.G.O 기프트
   const af = advisorBonusFor(who);             // 교육위원이 특정 인격에만 거는 보정
-  const rl = railBonus();                      // 거울굴절철도 2호선 순환 보너스 (밖에서는 전부 0)
+  const rl = railBonus();                      // 2호선의 예전 순환 보너스 — v3.10.8 까지 저장해 둔 판만 (밖에서는 전부 0)
   const sy = effSyncLevel(who) * SYNC_RULE.statPct;   // 동기화 — 단계 1당 능력치 전부 +5%
   const pk = perkStats(who);                   // 테마팩 특전 · 이야기 특전 (activePerks)
   const tb = (S.battle && S.battle.persist && S.battle.persist[who + "_tuneBoost"]) || 0;   // 「조율」 몫(tuneTrigger · tuneBoost)
@@ -7230,7 +7232,7 @@ function renderHeader() {
   const idle = !(SCENES && SCENES.length) && !S.battle;
   $chap.textContent = idle
     ? "v" + VERSION + (VERSION_NAME ? "  «" + VERSION_NAME + "»" : "")
-    : (c ? (c.no + "  " + c.title + (c.subtitle ? "  ─  " + c.subtitle : "")) : "") + "   v" + VERSION;   // subtitle — 장 묶음 부분의 한 줄 소개
+    : (c ? (c.no + "  " + c.title + (c.subtitle && !S.mirror ? "  ─  " + c.subtitle : "")) : "") + "   v" + VERSION;   // subtitle — 장 묶음 부분의 한 줄 소개(거울 갈래의 것은 길어 머리줄에서 잘리므로 뺍니다)
   /* 재화는 아이콘과 양만 — 이름 · 설명은 누르면 작은 창으로 뜹니다(WALLET_INFO · #chipinfo, 사용자 지침 2026-10-16) */
   /* 재화 둘은 한 덩이(.curs)로 묶습니다 — 좁은 화면에서는 위아래 두 줄로 쌓습니다(index.html, 사용자 지침 2026-10-17) */
   let right = (S.battle ? '<span class="fighting">전투 중</span>' : "") + '<span class="curs">' +
@@ -16592,7 +16594,7 @@ const MIRROR_RAIL2 = {
   defScale: 0,         // 1호선과 같게 — 방어는 본편 그대로 (2026-09-11)
 
   /* 입장과 보상은 1호선과 같습니다 (사용자 지침).
-   * 다만 「행운의 부적」을 고른 만큼 여기 적힌 수보다 더 받습니다 — mirrorClear 참고. */
+   * (v3.10.8 까지 저장해 둔 판에 「행운의 부적」이 있으면 그만큼 더 받습니다 — mirrorClear 참고) */
   noKillPay: true,  // 1호선과 같게 — 처치 원고료가 안 나옵니다 (victory 참고)
   bonus:  5000,     // 1000 → 5000. 1호선보다 길고(열 판) 세서 그만큼 더 칩니다
   codex:  10,
@@ -16629,9 +16631,8 @@ const MIRROR_RAIL2 = {
   camp: { who: "이형우" }
 };
 
-/* 순환을 마칠 때마다 하나씩 고르는 것.
- * 이 2호선 한 판 안에서만 살고, 유리창으로 돌아가면 사라집니다.
- * 같은 것을 여러 번 골라도 됩니다 — 그때는 더해집니다 (0.2 + 0.2 = +40%). */
+/* 순환을 마칠 때마다 하나씩 고르는 것은 이제 거울 던전의 테마팩 특전입니다 — railPerkPick (사용자 지침 2027-01-02).
+ * 아래 넷은 v3.10.8 까지의 것입니다. 새로 고를 수는 없고, 그때 고른 채 저장해 둔 판과 예전 결과 카드를 읽는 데만 씁니다. */
 const RAIL2_BONUS_PCT = 0.20;
 const RAIL2_BONUSES = [
   { key: "atk",    name: "충전식 장갑",   desc: "모든 아군의 공격력 +20%" },
@@ -16640,13 +16641,28 @@ const RAIL2_BONUSES = [
   { key: "reward", name: "행운의 부적",   desc: "클리어 보상 +20%" }
 ];
 
-/* 지금 걸려 있는 순환 보너스. 2호선 밖에서는 전부 0 입니다 —
+/* 지금 걸려 있는 예전 순환 보너스. 2호선 밖에서는 전부 0 입니다 —
  * S.mirror 가 내려가는 순간 저절로 꺼지므로, 편성 화면이나 본편에는 새어 나가지 않습니다. */
 function railBonus() {
   const z = { atk: 0, def: 0, hp: 0, reward: 0 };
   if (!S || !S.mirror || !S.rail2) return z;
   (S.rail2.picks || []).forEach(k => { if (z[k] != null) z[k] += RAIL2_BONUS_PCT; });
   return z;
+}
+
+/* 2호선에서 고른 테마팩 특전 — 팩 id (예전 보너스의 열쇠와 «받을 것이 없던» 자리는 뺍니다) */
+function railPerkIds() {
+  return ((S.rail2 && S.rail2.picks) || []).filter(id => MIRROR_PACKS.some(p => p.id === id));
+}
+/* 이번 순환에 나올 셋 — 거울 던전에서 지금 만날 수 있는 팩의 특전만, 이미 가진 것은 빼고 뽑습니다.
+ * 철도 팩은 익스트림 마지막 갈림길과 같이 그 호선을 완주해 본 것만(아직 못 본 종점의 이름이 새지 않게) */
+function railPerkDraw() {
+  const held = heldPackIds();
+  const bag = MIRROR_PACKS.filter(p => p.perk && held.indexOf(p.id) < 0 && packUnlocked(p) &&
+    (!p.railOnly || !!(S.mirrorDone && S.mirrorDone[p.tier])));
+  const out = [];
+  while (out.length < 3 && bag.length) out.push(bag.splice(rnd(bag.length), 1)[0].id);
+  return out;
 }
 
 function railCycleScale(r, cycle) { return r.loop.scale + r.loop.step * (cycle - 1); }
@@ -18743,7 +18759,7 @@ function resumeMirror() {
   if (rule.loop) {
     const saved = S.railSave.rail2;
     if (!saved || !saved.bosses || !saved.bosses.length) { S.railSave = null; return; }
-    S.rail2 = { bosses: saved.bosses.slice(), done: saved.done || 0, picks: (saved.picks || []).slice() };
+    S.rail2 = { bosses: saved.bosses.slice(), done: saved.done || 0, picks: (saved.picks || []).slice(), offer: saved.offer || null };
     let scenes = [
       { t: "place", img: mirrorBG(rule), name: rule.name },
       { t: "n", text: "유리창이 둥글게 휜다. 끝이 있어야 할 자리에 다시 출발점이 있다." },
@@ -18911,7 +18927,7 @@ SCENE_EXT.railCamp = function (s) {
    * 다시 열어도 이 순환 끝에서부터 이어할 수 있게 합니다(resumeMirror 참고).
    * 편성은 담지 않습니다(사용자 지침) — mirrorClear() 에서 지웁니다. */
   S.railSave = { key: rule.key,
-                 rail2: { bosses: r2.bosses.slice(), done: r2.done, picks: r2.picks.slice() },
+                 rail2: { bosses: r2.bosses.slice(), done: r2.done, picks: r2.picks.slice(), offer: r2.offer || null },
                  checkpoint: S.mirrorCheckpoint, turns: S.mirrorRunTurns || 0, arc: S.arc };
   saveVault();
 
@@ -18932,7 +18948,7 @@ SCENE_EXT.railCamp = function (s) {
     /* 몫을 고르라는 말은 누가 서 있든 같아야 해서 나레이션으로 흐릅니다 */
     if (sp.advisor) say("캠프에 쓸 만한 것들이 모여 있다. 하나 챙길 수 있다.", "sys");
     else speak(rule.camp.who, "순환은 어떠셨습니까. …도움이 될 만한 것들을 좀 찾아 뒀습니다. 하나 챙기시죠.");
-    return railBonusPick(rule, s.cycle);
+    return railPerkPick(rule, s.cycle);
   }
   /* 져서 되돌아온 자리입니다. 몫은 이미 받았으니 다시 주지 않습니다. */
   if (sp.advisor) speak(sp.name, railLine(sp, true, rule), sp.portrait);
@@ -19002,25 +19018,57 @@ function railLine(sp, back, rule) {
   return v ? pick(v) : "TODO";
 }
 
-function railBonusPick(rule, cycle) {
+/* 순환을 마친 몫 — 거울 던전의 테마팩 특전 셋이 갈림길처럼 카드로 서고, 그중 하나를 갖습니다(사용자 지침 2027-01-02).
+ *  · 나온 셋은 보관함에도 적어 둡니다(offer) — 창을 닫았다 열어 다시 뽑지 못하게.
+ *  · 고르면 그 자리에서 저장합니다. 이 판 안에서만 살고, 재료가 모이면 거울 던전처럼 합쳐집니다(PERK_FUSES). */
+function railPerkPick(rule, cycle) {
   S.waiting = true;
-  const have = railBonus();
+  const r2 = S.rail2;
+  if (!r2.offer || r2.offer.cycle !== cycle) r2.offer = { cycle: cycle, shown: railPerkDraw() };
+  const keep = () => {
+    if (S.railSave && S.railSave.rail2) { S.railSave.rail2.offer = r2.offer; S.railSave.rail2.picks = r2.picks.slice(); S.railSave.arc = S.arc; }
+    saveVault();
+  };
+  const shown = r2.offer.shown.map(id => MIRROR_PACKS.find(p => p.id === id)).filter(p => p && p.perk);
   divider();
-  say("순환을 하나 돌 때마다 하나씩 고른다. 같은 것을 거듭 골라도 되고, 그때는 더해진다.", "sys");
-  say("고른 것은 이 2호선 안에서만 산다 — 유리창으로 돌아가면 사라진다.", "sys");
-  buttons(RAIL2_BONUSES.map((b, i) => ({
-    label: b.name + "　" + b.desc +
-           (have[b.key] ? "　(지금 +" + Math.round(have[b.key] * 100) + "%)" : ""),
-    key: String(i + 1),
-    fn: () => {
-      S.rail2.picks.push(b.key);
-      say("→ " + b.name + " — " + b.desc, "gain");
-      /* 체력 상한이 올랐으면 오른 만큼 마저 채웁니다 */
-      S.party.forEach(w => { if (w) S.hp[w] = maxHp(w); });
-      render();
-      railFork(rule, cycle);
-    }
-  })));
+  if (!shown.length) {                       // 다 가졌으면 — 빈 자리를 적어 이 순환의 몫을 마친 것으로
+    say("더 챙길 만한 것이 남아 있지 않다.", "sys");
+    r2.picks.push(""); keep(); render();
+    return railFork(rule, cycle);
+  }
+  say("순환을 하나 돌 때마다 특전을 하나 고른다. 이 2호선을 나설 때까지 이어진다.", "sys");
+  keep();
+  render();
+  const pick = p => {
+    if (r2.picks.length >= cycle) return;    // 두 번 눌림
+    $log.querySelectorAll(".packgate").forEach(el => el.parentNode.removeChild(el));
+    r2.picks.push(p.id);
+    grantPackPerk(p.id, true);
+    S.party.forEach(w => { if (w) S.hp[w] = maxHp(w); });   // 체력 상한이 올랐으면 오른 만큼 마저
+    keep();
+    render();
+    railFork(rule, cycle);
+  };
+  drawPerkGate(shown, pick);
+  buttons(shown.map((p, i) => ({ label: p.perk.name, key: String(i + 1), fn: () => pick(p) })));
+}
+/* 특전만 고르는 갈림길 — drawPackGate 와 같은 카드에, 팩 이름 대신 특전의 이름과 효과를 세웁니다.
+ * 좁은 화면에서도 효과 글이 보입니다(.perkgate — 들어갈 길이 아니라 효과를 보고 고르는 자리라서) */
+function drawPerkGate(shown, onPick) {
+  $log.querySelectorAll(".packgate").forEach(el => el.parentNode.removeChild(el));
+  const box = document.createElement("div"), held = packPerks();
+  box.className = "packgate perkgate";
+  const fuse = id => { const f = fuseWith(id); return f ? '<div class="pgfz">합성 → ' + f.perk.name + '</div>' : ''; };
+  box.innerHTML =
+    (held.length ? '<div class="pgheld"><span class="pglabel">지닌 특전</span>' +
+      held.map(p => '<span class="perk" title="' + p.desc + '">' + iconMini(p.name) + p.name + '</span>').join("") + '</div>' : '') +
+    '<div class="grid three">' + shown.map((p, i) =>
+      '<div class="slot pgcard" data-pg="' + i + '"><div class="pgic">' + iconHTML(p.perk.name) + '</div>' +
+        '<div class="pgtx"><div class="nm">' + p.perk.name + '</div><div class="pgdesc">' + p.perk.desc + '</div>' + fuse(p.id) + '</div>' +
+      '</div>').join("") + '</div>';
+  $log.appendChild(box);
+  box.querySelectorAll("[data-pg]").forEach(el => { el.onclick = () => onPick(shown[+el.dataset.pg]); });
+  $log.scrollTop = $log.scrollHeight;
 }
 
 function railFork(rule, cycle) {
@@ -19204,9 +19252,9 @@ function mirrorRecordBuild(rule, packIds, enhIds, bindIds) {
     .map(a => ({ name: a.name, title: a.title, star: a.star }));
   const gifts = giftOnList().map(giftById).filter(Boolean)
     .map(g => ({ name: g.name, star: g.star }));   // star — 결과 카드의 아이콘 테두리 색
-  /* 2호선 순환 보너스 — 같은 것을 거듭 고르면 더해지므로 몫을 셉니다 */
+  /* 2호선에서 순환마다 고른 특전 — 팩 id. 예전 보너스는 거듭 고를 수 있어 몫을 셉니다 */
   const picks = {};
-  ((S.rail2 && S.rail2.picks) || []).forEach(k => { picks[k] = (picks[k] || 0) + 1; });
+  ((S.rail2 && S.rail2.picks) || []).filter(Boolean).forEach(k => { picks[k] = (picks[k] || 0) + 1; });
   /* 발동한 시너지 — 결과 카드용으로 이름만 얼려 둡니다(수치는 굳이 안 남깁니다) */
   const synergies = activeSynergies(S.party).map(s => s.name);
   /* 고른 테마팩 — 이름만 순서대로 얼려 둡니다(팩 자체가 나중에 없어져도 카드는 그대로 읽힙니다) */
@@ -19264,7 +19312,9 @@ function mirrorPickText(rec) {
   const keys = Object.keys(rec.picks || {});
   if (!keys.length) return null;
   return keys.map(k => {
-    const b = RAIL2_BONUSES.find(x => x.key === k);
+    const pk = MIRROR_PACKS.find(x => x.id === k);
+    if (pk && pk.perk) return pk.perk.name;             // 테마팩 특전 — 한 번씩만 고릅니다
+    const b = RAIL2_BONUSES.find(x => x.key === k);      // v3.10.8 까지의 기록
     return (b ? b.name : k) + " ×" + rec.picks[k];
   }).join(" · ");
 }
@@ -19513,7 +19563,7 @@ function mirrorClearPay(rule, clearedBinds) {
   rewardCount(rule.group === "rail" ? "rail" : "mirror", 1);
 
   /* ── 「행운의 부적」 ──────────────────────────────────────────
-   *  2호선에서 순환마다 고를 수 있는 넷 중 하나입니다. 고른 수만큼
+   *  v3.10.8 까지 2호선에서 고르던 것입니다(그때 저장해 둔 판에만 남습니다). 고른 수만큼
    *  받는 몫이 늘어납니다 — 원고료 · 황금교본 · 파편 상자 · 이벤트 재화 모두.
    *  다른 갈래에서는 railBonus() 가 0 을 돌려주므로 곱해도 그대로입니다. */
   const 부적 = 1 + railBonus().reward;
