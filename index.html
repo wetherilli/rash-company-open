@@ -1244,6 +1244,11 @@
     letter-spacing:.1em;
   }
   .codein:focus{border-color:var(--red);}
+  /* 콘첸트라트 연동 신청 — 실명 안내와 입력 셋 */
+  .kzreal{border:2px solid var(--red);border-radius:10px;padding:10px 14px;margin:12px auto 0;max-width:420px;text-align:left;line-height:1.55;}
+  .kzreal b{display:block;color:var(--red);font-size:1.12em;margin-bottom:2px;}
+  .kzform{display:flex;flex-direction:column;gap:8px;max-width:420px;margin:12px auto;}
+  .kzform .codein{width:100%;max-width:none;box-sizing:border-box;}
   /* 출입 코드 화면 — 칸과 손잡이를 가운데로 */
   #actions.mid{justify-content:center;}
   #actions.mid .codein{text-align:center;letter-spacing:.24em;}
@@ -3255,29 +3260,29 @@
 
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 
-<script src="data/access.js?v=3.10.3"></script>
-<script src="data/vault.js?v=3.10.3"></script>
-<script src="data/characters.js?v=3.10.3"></script>
-<script src="data/skills.js?v=3.10.3"></script>
-<script src="data/allies.js?v=3.10.3"></script>
-<script src="data/gifts.js?v=3.10.3"></script>
-<script src="data/pickup.js?v=3.10.3"></script>
-  <script src="data/hard.js?v=3.10.3"></script>
-<script src="data/achievements.js?v=3.10.3"></script>
-<script src="data/mail.js?v=3.10.3"></script>
-<script src="data/notice.js?v=3.10.3"></script>
-<script src="data/patch.js?v=3.10.3"></script>
-<script src="data/event.js?v=3.10.3"></script>
-<script src="data/reward.js?v=3.10.3"></script>
-<script src="data/tutorial.js?v=3.10.3"></script>
-<script src="data/foes.js?v=3.10.3"></script>
-<script src="data/figfit.js?v=3.10.3"></script>
-<script src="data/story.js?v=3.10.3"></script>
-<script src="data/mirrorpacks.js?v=3.10.3"></script>
-<script src="data/outline.js?v=3.10.3"></script>
-<script src="data/guides.js?v=3.10.3"></script>
-<script src="data/bgm.js?v=3.10.3"></script>
-<script src="engine.js?v=3.10.3"></script>
+<script src="data/access.js?v=3.10.4"></script>
+<script src="data/vault.js?v=3.10.4"></script>
+<script src="data/characters.js?v=3.10.4"></script>
+<script src="data/skills.js?v=3.10.4"></script>
+<script src="data/allies.js?v=3.10.4"></script>
+<script src="data/gifts.js?v=3.10.4"></script>
+<script src="data/pickup.js?v=3.10.4"></script>
+  <script src="data/hard.js?v=3.10.4"></script>
+<script src="data/achievements.js?v=3.10.4"></script>
+<script src="data/mail.js?v=3.10.4"></script>
+<script src="data/notice.js?v=3.10.4"></script>
+<script src="data/patch.js?v=3.10.4"></script>
+<script src="data/event.js?v=3.10.4"></script>
+<script src="data/reward.js?v=3.10.4"></script>
+<script src="data/tutorial.js?v=3.10.4"></script>
+<script src="data/foes.js?v=3.10.4"></script>
+<script src="data/figfit.js?v=3.10.4"></script>
+<script src="data/story.js?v=3.10.4"></script>
+<script src="data/mirrorpacks.js?v=3.10.4"></script>
+<script src="data/outline.js?v=3.10.4"></script>
+<script src="data/guides.js?v=3.10.4"></script>
+<script src="data/bgm.js?v=3.10.4"></script>
+<script src="engine.js?v=3.10.4"></script>
 <script>
 /* 데이터 파일을 못 읽은 경우에 대비한 안내 */
 if (typeof CHAPTERS === "undefined" || typeof SINNERS === "undefined") {

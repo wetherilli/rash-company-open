@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.10.3";
+const VERSION = "3.10.4";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -932,6 +932,7 @@ const KZ_API       = "https://konzentrat-next.dinozexal315.workers.dev/api";
 const KZ_TOKEN_KEY = "rash_company_kz_token";   // 콘첸트라트 로그인 토큰
 const KZ_USER_KEY  = "rash_company_kz_user";    // 연결한 이름 (보여 주기용)
 const KZ_LOST_KEY  = "rash_company_kz_lost";    // 서버가 연결을 푼 때(만료 · PIN 초기화 등) 그 이름 — 알려 주고 다시 연결하게 합니다
+const KZ_TRIAL_KEY = "rash_company_kz_trial";   // 연동 신청 뒤 수락 전 — 임시 연동이 끝나는 때(ISO). 수락되면 지워집니다
 const KZ_AT_KEY    = "rash_company_kz_at";      // 마지막으로 구름과 맞춘 때 — 서버가 준 updatedAt 그대로
 const KZ_OL_RANK_KEY = "rash_company_kz_ol_rank";   // 아직 못 올린 개요구축 랭킹 결과 카드 — 가장 적은 턴 하나만
 const KZ_RANK_KEY  = "rash_company_kz_rank";    // 아직 못 올린 영원 랭킹 결과 카드(오프라인이었을 때) — 하나만 남깁니다
@@ -940,6 +941,17 @@ const Cloud = {
   on()   { return !!Store.get(KZ_TOKEN_KEY); },
   user() { return Store.get(KZ_USER_KEY) || ""; },
   at()   { return Store.get(KZ_AT_KEY) || ""; },
+  /* 임시 연동의 남은 날 — 임시가 아니면 null */
+  trialDays() {
+    const t = this.on() ? Date.parse(Store.get(KZ_TRIAL_KEY) || "") : NaN;
+    return isNaN(t) ? null : Math.max(0, Math.ceil((t - Date.now()) / 86400000));
+  },
+  /* 신청으로 이어진 계정이면 서버가 임시 기한(trial)과 이름을 함께 줍니다 — 어드민이 수락했는지 여기서 압니다 */
+  noteLink(r) {
+    if (!r || r.trial === undefined) return;
+    if (r.trial) Store.set(KZ_TRIAL_KEY, r.trial); else Store.del(KZ_TRIAL_KEY);
+    if (r.name) Store.set(KZ_USER_KEY, r.name);
+  },
 
   /* 콘첸트라트 web/api.js 와 같은 규칙 — text/plain 이면 CORS 사전 요청 없이 바로 갑니다.
    * busy(서버가 잠금을 못 얻어 아무것도 안 하고 돌려보낸 것)면 2~4초 뒤 한 번만 더 보냅니다. */
@@ -968,7 +980,9 @@ const Cloud = {
       }
       throw err;
     }
-    return json.data && json.data.result;
+    const result = json.data && json.data.result;
+    if (action === "gameSaveGet" || action === "gameSavePut") this.noteLink(result);
+    return result;
   },
 
   /* 지금 보관함(또는 raw 로 준 것)을 올립니다. 성공하면 맞춘 때를 적어 둡니다.
@@ -1076,11 +1090,14 @@ const Cloud = {
   olRankList(back) { return this.call("outlineRankList", { back: back || 0 }); },
 
   lost() { return Store.get(KZ_LOST_KEY) || ""; },
-  disconnect() { Store.del(KZ_TOKEN_KEY); Store.del(KZ_USER_KEY); Store.del(KZ_AT_KEY); Store.del(KZ_LOST_KEY); }
+  disconnect() { Store.del(KZ_TOKEN_KEY); Store.del(KZ_USER_KEY); Store.del(KZ_AT_KEY); Store.del(KZ_LOST_KEY); Store.del(KZ_TRIAL_KEY); }
 };
 
 /* 연결이 풀렸다는 한 줄 — 유리창 기록칸에. 다시 연결하거나 [연결 끊기] 를 누를 때까지 유리창에 설 때마다 */
 function cloudLostSay() {
+  const left = Cloud.trialDays();
+  if (left !== null && left <= 7)
+    say("콘첸트라트 임시 연동이 " + left + "일 남았습니다. 어드민이 신청을 수락해야 계속 이어집니다.", "sys");
   if (Cloud.on() || !Cloud.lost()) return;
   say("콘첸트라트 연결이 풀렸습니다. 보관함이 올라가지 않으니 [설정] 의 «기록 · 내보내기» 에서 다시 연결해 주십시오.", "sys");
 }
@@ -1147,22 +1164,64 @@ function openCloudConnect(back) {
   };
 
   const stepWho = () => {
-    const list = people.slice().sort((a, b) => (a.graduated ? 1 : 0) - (b.graduated ? 1 : 0) || a.name.localeCompare(b.name, "ko"));   // 졸업생은 뒤에
-    frame("누구십니까", "콘첸트라트에 등록된 이름을 고르십시오. PIN 없이 이름만으로 들어오는 계정은 보관함을 올릴 수 없습니다.",
+    const away = u => u.guest ? 2 : u.graduated || u.away ? 1 : 0;   // 졸업 · 비활성은 뒤에, 신청한 사람은 맨 뒤에
+    const list = people.slice().sort((a, b) => away(a) - away(b) || a.name.localeCompare(b.name, "ko"));
+    frame("누구십니까", "콘첸트라트에 등록된 이름을 고르십시오. 이름이 없으면 <b>[연동 신청]</b>을 누르십시오. PIN 없이 이름만으로 들어오는 계정은 보관함을 올릴 수 없습니다.",
       '<div class="grid">' +
         list.map((u, i) =>
           '<div class="slot" data-kzwho="' + i + '">' +
             '<div class="nm">' + u.name + '</div>' +
-            '<div class="sub">' + ({ writer: "작성위원", edu: "교육위원", admin: "어드민", design: "디자인부원", designLead: "디자인부장" }[u.role] || u.role) +
-              (u.graduated ? " · 졸업" : "") +
+            '<div class="sub">' + ({ writer: "작성위원", edu: "교육위원", admin: "어드민", design: "디자인부원", designLead: "디자인부장", promo: "홍보팀", guest: "연동 신청" }[u.role] || u.role) +
+              (u.graduated ? " · 졸업" : u.away ? " · 비활성" : u.pending ? " · 수락 대기" : "") +
               (u.secret === "none" ? " · PIN 없음" : u.secret === "setPin" ? " · 처음 — PIN 정하기" : "") + '</div>' +
           '</div>').join("") +
       '</div>',
-      '<button id="kzprev" class="ghost">코드 다시</button>');
+      '<button id="kzprev" class="ghost">코드 다시</button><button id="kzapply" class="primary">연동 신청</button>');
     document.getElementById("kzprev").onclick = stepCode;
+    document.getElementById("kzapply").onclick = () => stepApply("");
     $sheet.querySelectorAll(".slot[data-kzwho]").forEach(el => {
       el.onclick = () => { who = list[+el.dataset.kzwho]; stepSecret(); };
     });
+  };
+
+  /* 목록에 없는 사람 — 이름과 PIN 으로 신청하면 30일 동안 임시로 이어지고, 어드민이 콘첸트라트에서 수락하면 기한이 없어집니다 */
+  const stepApply = (name) => {
+    frame("연동 신청", "콘첸트라트 목록에 이름이 없는 분이 신청합니다. 신청하면 <b>바로 30일 동안 임시로</b> 이어지고, 어드민이 수락하면 계속 쓸 수 있습니다.",
+      '<div class="kzreal">' +
+        '<b>반드시 실명을 적으십시오.</b>' +
+        '<span>어드민이 이름을 보고 누구인지 확인해 수락합니다. 별명이나 게임 이름을 적으면 수락되지 않고 30일 뒤 연결이 끊깁니다. 적은 이름은 주간 랭킹에도 보입니다.</span>' +
+      '</div>' +
+      '<div class="kzform">' +
+        '<input id="kzname" class="codein" autocomplete="off" spellcheck="false" maxlength="20" placeholder="실명 (예: 홍길동)" aria-label="실명">' +
+        '<input id="kzpin" class="codein" type="password" autocomplete="off" inputmode="numeric" maxlength="6" placeholder="새 PIN (숫자 4~6자리)" aria-label="새 PIN">' +
+        '<input id="kzpin2" class="codein" type="password" autocomplete="off" inputmode="numeric" maxlength="6" placeholder="PIN 한 번 더" aria-label="PIN 한 번 더">' +
+      '</div>' +
+      '<div class="hint"><span class="dim">PIN 은 다른 기기에서 연결할 때 씁니다. 다른 곳에서 쓰는 번호는 피하십시오.</span></div>',
+      '<button id="kzprev" class="ghost">이름 다시</button><button id="kzgo" class="primary" data-t="신청">신청</button>');
+    document.getElementById("kzprev").onclick = stepWho;
+    const nm = document.getElementById("kzname"), p1 = document.getElementById("kzpin"), p2 = document.getElementById("kzpin2"), go = document.getElementById("kzgo");
+    nm.value = name;
+    const run = async () => {
+      if (go.disabled) return;
+      const v = nm.value.trim();
+      if (v.length < 2) { alert("실명을 적으십시오."); nm.focus(); return; }
+      if (!/^\d{4,6}$/.test(p1.value)) { alert("PIN 은 숫자 4~6자리로 정하십시오."); p1.focus(); return; }
+      if (p1.value !== p2.value) { alert("두 PIN 이 다릅니다."); p2.focus(); return; }
+      if (!confirm("«" + v + "» — 실명이 맞습니까?\n이 이름으로 어드민에게 신청이 갑니다.")) { nm.focus(); return; }
+      busy(go, true);
+      try {
+        const r = await Cloud.call("gameApply", { code, name: v, pin: p1.value });
+        who = { name: r.name };
+        Store.set(KZ_TOKEN_KEY, r.token);
+        Store.del(KZ_AT_KEY);
+        Store.del(KZ_LOST_KEY);
+        Cloud.noteLink({ trial: r.expiresAt, name: r.name });
+        stepFirst();
+      } catch (e) { busy(go, false); fail(e, () => stepApply(v)); }
+    };
+    go.onclick = run;
+    [nm, p1, p2].forEach(el => el.addEventListener("keydown", e => { if (e.key === "Enter") run(); }));
+    nm.focus();
   };
 
   const stepSecret = () => {
@@ -1191,6 +1250,7 @@ function openCloudConnect(back) {
         Store.set(KZ_USER_KEY, who.name);
         Store.del(KZ_AT_KEY);
         Store.del(KZ_LOST_KEY);
+        Store.del(KZ_TRIAL_KEY);
         stepFirst();
       } catch (e) { busy(go, false); fail(e, stepSecret); }
     };
@@ -19635,6 +19695,7 @@ function openRecord(back) {
     '<h3 style="margin:18px 0 4px">콘첸트라트</h3>' +
     (Cloud.on()
       ? '<div class="hint"><b>' + Cloud.user() + '</b> 으로 연결돼 있습니다 · 마지막으로 맞춘 때 ' + cloudAtText() + '<br>' +
+          (Cloud.trialDays() === null ? '' : '<b class="warn">임시 연동 — ' + Cloud.trialDays() + '일 남음.</b> 어드민이 신청을 수락하면 계속 이어집니다.<br>') +
           '<span class="dim">장을 마칠 때·거울을 마칠 때 저절로 올라갑니다. 다른 기기에서 켜면 구름 것이 더 새로울 때 끌어옵니다.</span></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">' +
           '<button id="kzpush" class="ghost">지금 올리기</button>' +
@@ -19644,7 +19705,7 @@ function openRecord(back) {
       : (Cloud.lost() ? '<div class="hint"><b class="warn">' + Cloud.lost() + '</b> 의 연결이 풀렸습니다. 다시 연결해야 보관함이 올라갑니다. ' +
           '<span class="dim">연결할 때 이 기기에서 더 했다면 «이 기기 것을 올리기» 를 고르십시오.</span></div>' : '') +
         '<div class="hint">콘첸트라트 계정에 보관함을 맡겨 두면 다른 기기에서도 이어서 할 수 있습니다. ' +
-          '<span class="dim">라거슈타트 위원과 졸업생만 — 접속 코드와 PIN 이 필요합니다.</span></div>' +
+          '<span class="dim">접속 코드와 PIN 이 필요합니다. 목록에 이름이 없으면 그 자리에서 연동을 신청할 수 있습니다.</span></div>' +
         '<div style="margin-bottom:14px"><button id="kzon" class="ghost">콘첸트라트 연결</button></div>') +
     /* 내보내기 · 가져오기 안내 — 한 상자에 항목마다 «이름 | 짧은 줄들»(사용자 지침 2026-11-20, index.html .infobox) */
     '<div class="infobox">' +
