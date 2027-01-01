@@ -11,7 +11,7 @@
  *    가운뎃자리  장이 늘거나 기능이 추가될 때
  *    뒷자리  대사·수치 손질
  */
-const VERSION = "3.10.2";
+const VERSION = "3.10.3";
 const VERSION_NAME = "합류할 수 없는";
 
 /* ── 규칙 상수 ─ 밸런스를 만지려면 여기 ────────────────────── */
@@ -10195,7 +10195,8 @@ function battleSay(who, text, portraitSrc) {
                  (!!pt && (pt === f.img || pt === f.heavyImg || pt === f.aoeImg ||
                            pt === f.counterImg || pt === f.takeImg || pt === f.evadeImg ||
                            pt === f.breakImg || pt === f.firstImg || pt === S.battle.shown));
-  if (!적본인 && pt) showSpeaker(pt, nameOf(who));
+  /* 지원 작성위원은 예외 — 같은 그림의 적과 싸울 때도 우리 편 초상을 세웁니다(사용자 지침 2027-01-01) */
+  if ((!적본인 || isSupport(who)) && pt) showSpeaker(pt, nameOf(who));
 }
 /* ── 전투 중 끼어드는 대사 ──────────────────────────────────────────
  *  연계 선창·대답, 연계 호령, 설득 전투의 중간 대사처럼 «전투가 흐르는

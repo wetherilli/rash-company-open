@@ -1368,7 +1368,7 @@ const SUPPORTS = [
 
   { name: "윤희준", title: "아라온호 추진팀", atkType: "pierce", star: 2, tier: 2.0,
     atk: 17, def: 9, hp: 79,
-    portrait: null,
+    portrait: "assets/enemy/융합된 윤희준.png",      // 초상이 따로 없어 적 그림(사용자 지침 2027-01-01)
     note: "엔진은 멈추지 않게 하는 게 일입니다." },
 
   /* 평범한 2성보다 방어·체력이 조금 낫습니다 (2성 평균 18/8/75) */
@@ -1436,7 +1436,7 @@ const SUPPORTS = [
    *  올렸습니다. 0df956a 에서 3.1성급으로 선언한 대로 맞춘 것입니다.) */
   { name: "박상원", title: "신해수랜드 보건선생님", atkType: "pierce", star: 3, tier: 3.1,
     atk: 20, def: 21, hp: 129,
-    portrait: null,
+    portrait: "assets/enemy/신해수랜드 보건선생님 박상원.png",      // 초상이 따로 없어 적 그림(사용자 지침 2027-01-01)
     note: "…처치가, 필요하신가요…?" },
   /* 3.2성급 — 실효 예산 69.3 (data/characters.js 머리말 「잣대」 참고).
    * 공격 특화 — 3성 평균(26/12/100) 대비 atk +50%·def -25%·hp 그대로
@@ -1445,7 +1445,7 @@ const SUPPORTS = [
    *  0df956a 에서 3.2성급으로 선언한 대로 맞춘 것입니다.) */
   { name: "신해수", title: "신해수랜드 교장선생님", atkType: "pierce", star: 3, tier: 3.2,
     atk: 39, def: 9, hp: 100,
-    portrait: null,
+    portrait: "assets/enemy/신해수랜드 교장선생님 신해수.png",      // 초상이 따로 없어 적 그림(사용자 지침 2027-01-01)
     note: "파티는, 아직 끝나지 않았습니다." },
   /* 거울굴절철도 3호선을 끝까지 가야 옵니다. 지금 가장 늦게 얻는 사람이라
    * 이집티쿠스 모니터와 같은 3.4성급으로 잡았고, 결은 정반대입니다 —
@@ -1471,7 +1471,7 @@ const SUPPORTS = [
     staggerSkill: { recoverEnd: 1, line: "입으로 베나." } },
   { name: "김승채", title: "제2발톱 솔다토", star: 3, tier: 3.2, hitFx: "blast",   // hitFx — 칠 때 참격 뒤 폭발(engine.js ID_HIT_FX), 송하민 「제2발톱 카포IIII」와 같은 것
     atk: 31, def: 14, hp: 122,
-    portrait: null,
+    portrait: null,                       // 적 「제2발톱 솔다토」와 다른 사람 — 그 그림을 붙이지 않습니다(사용자 지침 2027-01-01)
     note: "제2발톱은, 낙오하지 않는다.",
     stack: { key: "heat", name: "히트", atk: 3 } },          // 고유 효과 「히트」 — 송하민 「제2발톱 카포IIII」 와 같은 줄
   /* 4호선 완주(업적 「편도 승차권」)로 옵니다 — 1·2·3호선 완주와 같은 자리.
